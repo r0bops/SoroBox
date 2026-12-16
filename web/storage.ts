@@ -1,2 +1,4 @@
-// Scope all local records so another app on this origin cannot seed the workspace.
-export const storageKey = (name: string) => 'sorobox.local.v1.' + name;
+// Keep pre-existing prototype records on their original keys. Never read
+// those records on the clean route, including after a branch switch.
+export const emptyWorkspace = location.hash.startsWith('#/new/');
+export const storageKey = (name: string) => (emptyWorkspace ? 'sorobox.local.v1.' : 'sorobox.') + name;

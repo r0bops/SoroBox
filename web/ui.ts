@@ -130,3 +130,29 @@ export async function showReport() {
       );
   }
 }
+
+// Structured dialogs shared by both themes. Mock reviews always show their
+// destination and keep the commit action separate from navigation.
+export function review(
+  title: string,
+  description: string,
+  fields: Record<string, string>,
+  badge = 'Mock preview',
+) {
+  openPanel(title, description);
+  const tag = create('div', badge);
+  tag.className = 'review-tag';
+  panel.prepend(tag);
+  const grid = create('dl');
+  for (const [label, value] of Object.entries(fields)) grid.append(create('dt', label), create('dd', value));
+  panel.append(grid);
+}
+
+export function confirmAction(label: string, action: Action, destructive = false) {
+  const footer = create('footer');
+  const cancel = option('Cancel', () => {});
+  const primary = option(label, action);
+  primary.className = destructive ? 'danger' : 'primary';
+  footer.append(cancel, primary);
+  panel.append(footer);
+}

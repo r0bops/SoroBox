@@ -87,6 +87,21 @@ export function newScenario(go: Go) {
   );
 }
 
+export function forkShock(go: Go, operation?: Operation) {
+  const retained = Number(sessionStorage.getItem('sorobox.retained') ?? 70);
+  const scenario: Scenario = {
+    id: crypto.randomUUID(),
+    name: 'Oracle price shock · local copy',
+    steps: [
+      { operation: 'oracle.put', argument: '2500000' },
+      { operation: 'oracle.put', argument: String(retained * 25000) },
+      { operation: 'consumer.eligible', argument: '2000000' },
+      { operation: 'expect.rejection' },
+    ],
+  };
+  addStep(scenario, go, operation, 2);
+}
+
 export function addStep(scenario: Scenario, go: Go, operation?: Operation, index = scenario.steps.length) {
   if (!operation) {
     openPanel('Add step', 'Choose a local operation.');

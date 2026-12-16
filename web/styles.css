@@ -1,0 +1,168 @@
+[hidden] { display: none !important }
+main div { position: relative }
+main i, main svg { display: block }
+main svg { width: 100%; height: 100% }
+main span:empty { display: none }
+main > p { color: white; padding: 1rem }
+.desktop { color-scheme: light; background: #f8fafc }
+.desktop > div > :first-child { flex-shrink: 0; overflow: auto }
+.desktop > div > :nth-child(2) { min-width: 0; overflow: auto }
+.desktop > div > :nth-child(2) > :first-child { flex-shrink: 0 }
+.workbench > div > :nth-child(2) { height: auto; min-height: 0; flex: 1 }
+.workbench > div > :last-child { flex-shrink: 0 }
+.workbench [data-layer="Project files"], .workbench [data-layer="Activity bar"] {
+  flex-shrink: 0; height: auto; overflow: auto; scrollbar-width: thin;
+}
+.workbench [data-layer="Project files"] > div,
+.workbench [data-layer="Activity bar"] > div { flex-shrink: 0 }
+.workbench > div > :nth-child(2) > :last-child { height: auto; min-height: 0 }
+.workbench [data-layer="Document tabs"] { flex-shrink: 0 }
+.workbench [data-layer="Document tabs"] + div { flex-shrink: 0 }
+.workbench [data-layer="Document tabs"] ~ div:last-child:not([data-layer="Trace console"]) { min-height: 0 }
+.workbench [data-layer="Document tabs"] ~ div:has(> [data-layer="Inspector"]) { flex: 1; min-height: 0 }
+.workbench [data-layer="Document tabs"] ~ div:has(> [data-layer="Inspector"]) > div,
+.workbench [data-layer="Document tabs"] + div + div:last-child:not([data-layer="Trace console"]) > div {
+  height: auto; overflow: auto; scrollbar-width: thin;
+}
+.workbench [data-layer="Document tabs"] ~ div > div > div { flex-shrink: 0 }
+.workbench [data-layer="Trace console"] { flex-shrink: 0; overflow: auto }
+.workbench [data-layer="Project files"] [data-layer$="group"] i:first-child { cursor: pointer }
+
+[data-layer="Shock slider"] input {
+  position: absolute; top: -10px; width: 100%; height: 24px; margin: 0;
+  appearance: none; background: transparent; cursor: pointer;
+}
+[data-layer="Shock slider"] input::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 4px;
+  background: linear-gradient(to right, #ff974d var(--retained), #45464b var(--retained));
+}
+[data-layer="Shock slider"] input::-webkit-slider-thumb {
+  appearance: none; width: 14px; height: 14px; margin-top: -5px; background: white;
+  border: 2px solid #ff974d; border-radius: 50%;
+}
+[data-layer="Shock slider"] input::-moz-range-progress { background: #ff974d }
+.collapsed > i:first-child { transform: rotate(-90deg) }
+.local-row {
+  display: flex; align-items: center; gap: 14px; padding: 12px 20px; font-size: 13px;
+  overflow-wrap: anywhere; border-bottom: 1px solid #8e939533;
+}
+.local-row small { opacity: .75; margin-left: auto }
+
+/* Adapt the fixed Kite artboards to the available workspace. */
+#app > div { width: 100%; height: 100dvh }
+.workbench .content { min-width: 0; overflow: auto }
+.workbench .content > div { flex-shrink: 0 }
+.workbench .content > :last-child:not(.trace) { min-height: 0 }
+.workbench .content > :last-child:not(.trace) > div { overflow: auto; height: auto }
+.workbench .content > :last-child:not(.trace) > div > div { flex-shrink: 0 }
+.workbench .content > .trace { overflow: auto; max-height: 30vh }
+.workbench .trace > div { flex-shrink: 0 }
+.workbench.hide-right .content > :last-child:not(.trace) > :last-child,
+.workbench.hide-right [data-layer="Inspector"],
+.workbench.toggle-trace .trace,
+.workbench.toggle-files [data-layer="Project files"] { display: none }
+.desktop > div > :nth-child(2) > :nth-child(2) { min-width: 1060px }
+.desktop .content > div { flex-shrink: 0 }
+.desktop > div > :nth-child(3) { overflow: auto; min-width: 0 }
+.desktop > div > :nth-child(3) > div { margin: auto; max-width: 98% }
+.filter { font: inherit; background: transparent; border: 0; color: inherit; width: 100% }
+@media (max-width: 1340px) {
+  .workbench:not(.toggle-files) [data-layer="Project files"] { display: none }
+  .workbench.toggle-files [data-layer="Project files"] {
+    display: flex; position: absolute; z-index: 4; left: 50px; top: 0; bottom: 0;
+    box-shadow: 12px 0 20px #0004;
+  }
+  .workbench [data-layer="Title bar"] > :first-child { width: auto }
+  .workbench [data-layer="Quick open"] { width: 275px }
+}
+@media (max-width: 1160px) {
+  .workbench [data-layer="Quick open"] { width: 190px }
+  .workbench [data-layer="Quick open"] span:first-of-type { overflow: hidden; text-overflow: ellipsis }
+  .workbench [data-layer="Title bar"] > :nth-child(2) > i { display: none }
+  .workbench [data-layer="Scenario sequence"] { min-width: 580px }
+  .desktop > div > :first-child { width: 195px; padding-inline: 10px }
+  .desktop > div > :nth-child(2) > :first-child { min-width: 910px }
+}
+@media (max-width: 930px) {
+  .workbench [data-layer="Quick open"] { width: auto; padding: 6px }
+  .workbench [data-layer="Quick open"] > :not(i) { display: none }
+  .workbench [data-layer="Status bar"] > :first-child > :nth-child(n+4) { display: none }
+  .workbench [data-layer="Title bar"] > :last-child > :nth-child(2),
+  .workbench [data-layer="Title bar"] > :last-child > :nth-child(3) { display: none }
+  .workbench .content > div:has(> [data-layer="Inspector"]) { min-width: 0; flex-direction: column; overflow: auto }
+  .workbench .content [data-layer="Inspector"] { width: 100%; flex-shrink: 0 }
+  .workbench .content [data-layer="Scenario sequence"] { flex: 0 0 auto }
+}
+@media (max-width: 730px) {
+  .workbench [data-layer="Title bar"] { padding-inline: 9px }
+  .workbench [data-layer="Title bar"] > :first-child > :nth-child(n+3),
+  .workbench [data-layer="Title bar"] > :last-child > div,
+  .workbench [data-layer="Status bar"] > :last-child > :nth-child(n+2) { display: none }
+  .workbench [data-layer="Status bar"] { padding-inline: 7px }
+  .workbench [data-layer="Status bar"] > :first-child > :first-child,
+  .workbench [data-layer="Status bar"] > :first-child > :nth-child(2) { display:none }
+  .desktop > div > :first-child { width: 56px; padding: 12px 5px; overflow-x: hidden }
+  .desktop > div > :first-child span { display: none }
+  .desktop > div > :first-child > div { justify-content: center; padding-inline: 0 }
+  .desktop > div > :first-child > div:nth-child(2) span:first-child { display:block }
+}
+@media (max-height: 660px) {
+  .workbench:not(.toggle-trace) .trace { display: none }
+  .workbench.toggle-trace .trace { display: flex }
+}
+.workbench[data-page="36"] > div > :nth-child(2) { align-items: stretch }
+.workbench .content:not(.experiment) > div { min-width: 1140px }
+.workbench .content.experiment > .trace > div { min-width: 1100px }
+@media (min-width: 931px) and (max-width: 1400px) {
+  .workbench .content.experiment > div:has(> [data-layer="Inspector"]) { min-width: 1070px }
+}
+@media (max-width: 930px) {
+  .workbench .content.experiment > div { min-width: 0; width: 100% }
+  .workbench .content.experiment [data-layer="Scenario sequence"] { min-width: 0 }
+  .workbench .content.experiment > .trace { max-height: 20vh }
+  .workbench .content.experiment > [data-layer="Document tabs"] { overflow: auto }
+  .workbench .content.experiment > [data-layer="Document tabs"] > div { flex-shrink: 0 }
+  .workbench .content.experiment [data-layer="Inspector"] { border-top: 1px solid var(--edge) }
+  .workbench .content.experiment [data-layer="Scenario sequence"] > :nth-child(2) { display: none }
+  .workbench [data-layer^="Select step"] > :first-child > :nth-child(4) { display: none }
+  .workbench [data-layer^="Select step"] > :nth-child(2) { padding: 6px 15px 16px }
+}
+@media (max-width: 570px) {
+  .workbench [data-layer="Scenario sequence"] > :first-child { padding: 10px; height: auto; gap: 8px; flex-wrap: wrap }
+  .workbench [data-layer="Scenario sequence"] > :first-child > :first-child > :first-child { font-size: 16px }
+  .workbench [data-layer="Scenario sequence"] > :first-child > :last-child > :not([data-layer="Run scenario"]),
+  .workbench [data-layer="Run scenario"] > :last-child { display: none }
+  .workbench [data-layer="Run scenario"] { padding: 0 8px; font-size: 12px }
+  .workbench [data-layer^="Select step"] > :first-child { padding: 0 10px; gap: 7px; height: 48px }
+  .workbench [data-layer^="Select step"] > :first-child > :nth-child(2) { display: none }
+  .workbench [data-layer^="Select step"] > :first-child > :nth-child(3) { font-size: 13px }
+  .workbench [data-layer^="Select step"] > :first-child > :nth-child(5) { width: 75px }
+  .workbench [data-layer^="Select step"] > :nth-child(2) > div { height: auto; flex-wrap: wrap; gap: 5px }
+  .workbench [data-layer^="Select step"] > :nth-child(2) > div > :first-child { width: 100% }
+  .workbench [data-layer="Price by step"] { zoom: .72 }
+  .workbench [data-layer="Inspector"] > div { padding-inline: 12px }
+  .workbench [data-layer="Inspector"] > :nth-child(3) > :nth-child(2) { flex-wrap: wrap }
+  .workbench .content.experiment > .trace { max-height: 110px }
+}
+
+/* Dialog and preview components use the active layout's surface palette. */
+.local-row[data-status]::before { content: '✓'; color: #18b682; font-size: 15px }
+.local-row[data-status=Pending]::before { content: '◷'; color: #d89219 }
+.local-row[data-status=Failed]::before { content: '×'; color: #ef5959 }
+[data-muted] { opacity: .62 }
+[aria-disabled=true] { opacity: .55; cursor: not-allowed }
+dialog.design-map { width: min(980px,95vw); max-height: 90dvh; padding: 24px }
+.design-map nav { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap }
+.design-map nav button { width: auto; border: 1px solid var(--line); font-size: 13px; padding-block: 6px }
+.design-map section { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(276px,100%),1fr)); gap: 12px }
+.design-map article { border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: var(--surface) }
+.design-map article > small { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase }
+.design-map h3 { margin: 2px 0 10px; font-size: 16px }
+.design-map article div { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); font-size: 13px }
+.design-map article div span { flex: 1 }
+.design-map article button { width: auto; font: 12px 'Geist Mono Variable',monospace; background: #ff974d14; color: var(--highlight); padding: 5px 7px; border: 1px solid transparent }
+.design-map article button[aria-label^="Desktop"] { background:#818cf81a; color: #a5b4fc }
+.desktop ~ .design-map article button[aria-label^="Desktop"] { color: #4f46e5 }
+.desktop ~ .design-map article button[aria-label^="Workbench"] { color: #9a460d }
+.design-map article button:hover { border-color: currentColor }
+.empty-runs { padding: 26px 20px; text-align: center; color: var(--ember,var(--accent)) }
