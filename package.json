@@ -1,0 +1,37 @@
+{
+  "name": "sorobox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SoroBox private Soroban sandbox - Checkpoint 1",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": "24.16.0",
+    "npm": "11.13.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && npm run build:web",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p web",
+    "test": "node --test dist/**/*.test.js",
+    "setup": "bash ops/setup.sh",
+    "checkpoint1": "bash ops/checkpoint1.sh",
+    "checkpoint1:live": "bash ops/checkpoint1.sh checkpoint1:live",
+    "smoke:sandbox": "bash ops/checkpoint1.sh",
+    "cleanup": "node dist/cli/main.js cleanup",
+    "dev": "vite",
+    "preview": "vite preview",
+    "build:web": "tsc -p web && vite build",
+    "test:web": "npm run build:web && playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3",
+    "vite": "^8.4.4"
+  }
+}

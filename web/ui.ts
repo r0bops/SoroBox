@@ -1,0 +1,132 @@
+export const app = document.querySelector<HTMLElement>('#app')!;
+export const panel = document.querySelector<HTMLDialogElement>('#panel')!;
+export const all = (selector: string, root: ParentNode = app) => [
+  ...root.querySelectorAll<HTMLElement>(selector),
+];
+export const layer = (name: string) => app.querySelector<HTMLElement>('[data-layer="' + name + '"]');
+export const labels = (label: string, root: ParentNode = app) =>
+  all('span', root).filter((s) => s.textContent === label);
+export const values = (node: HTMLElement) => all('span', node).map((el) => el.textContent);
+export type Action = () => void;
+
+export function bind(element: HTMLElement | null | undefined, action: Action, name?: string) {
+  if (!element) return;
+  element.setAttribute('role', 'button');
+  element.tabIndex = 0;
+  if (name) {
+    element.setAttribute('aria-label', name);
+    element.title = name;
+  }
+  element.onclick = (event) => {
+    event.stopPropagation();
+    action();
+  };
+  element.onkeydown = (event) => {
+    if (event.target === element && ['Enter', ' '].includes(event.key)) {
+      event.preventDefault();
+      element.click();
+    }
+  };
+}
+
+export function create<K extends keyof HTMLElementTagNameMap>(tag: K, text = '') {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  return element;
+}
+
+let timer: number;
+export function notify(message: string) {
+  const toast = document.querySelector('output')!;
+  toast.textContent = message;
+  clearTimeout(timer);
+  timer = window.setTimeout(() => (toast.textContent = ''), 4000);
+}
+
+export function openPanel(title: string, description?: string) {
+  panel.classList.remove('design-map');
+  const heading = create('h2', title);
+  const close = create('button', '×');
+  close.setAttribute('aria-label', 'Close');
+  close.onclick = () => panel.close();
+  heading.append(close);
+  panel.replaceChildren(heading);
+  panel.setAttribute('aria-label', title);
+  if (description) panel.append(create('p', description));
+  if (!panel.open) panel.showModal();
+  panel.scrollTop = 0;
+}
+panel.onclick = (event) => {
+  if (event.target === panel && !panel.matches(':hover')) panel.close();
+};
+
+export function option(text: string, action: Action, detail = '') {
+  const button = create('button', text);
+  if (detail) button.append(create('small', detail));
+  button.onclick = () => {
+    panel.close();
+    action();
+  };
+  panel.append(button);
+  return button;
+}
+
+export function form(
+  title: string,
+  fields: Record<string, string>,
+  save: (values: string[]) => string | void,
+  description?: string,
+) {
+  openPanel(title, description);
+  const form = create('form');
+  const inputs = Object.entries(fields).map(([name, value]) => {
+    const label = create('label', name);
+    const input = create('input');
+    input.required = true;
+    input.maxLength = 100;
+    input.value = value;
+    input.autocomplete = 'off';
+    label.append(input);
+    form.append(label);
+    return input;
+  });
+  const error = create('p');
+  error.setAttribute('role', 'alert');
+  form.append(error, create('button', 'Save'));
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const data = inputs.map((input) => input.value.trim());
+    if (data.some((v) => !v || /S[A-Z2-7]{55}/.test(v))) {
+      error.textContent = 'Enter a value for each field. Never enter private keys.';
+      return;
+    }
+    const problem = save(data);
+    if (problem) error.textContent = problem;
+    else panel.close();
+  };
+  panel.append(form);
+  inputs[0].focus();
+}
+
+export async function showReport() {
+  openPanel('Checkpoint 1', 'Reading local CLI evidence…');
+  try {
+    const response = await fetch('/api/checkpoint');
+    if (!response.ok) throw Error();
+    const report = await response.json();
+    if (!panel.open || panel.getAttribute('aria-label') !== 'Checkpoint 1') return;
+    const passed = report.checks.filter((check: { pass: boolean }) => check.pass).length;
+    openPanel('Checkpoint 1 · ' + report.disposition, report.runId + ' · ' + report.finishedAt);
+    panel.append(create('h3', passed + ' / ' + report.checks.length + ' checks passed'));
+    for (const check of report.checks)
+      panel.append(create('div', (check.pass ? '✓ ' : '✗ ') + check.description));
+    panel.append(create('h3', 'Private worker receipts'));
+    for (const hash of report.hashes) panel.append(create('code', hash));
+  } catch {
+    if (panel.getAttribute('aria-label') === 'Checkpoint 1')
+      openPanel(
+        'Checkpoint 1',
+        'No report found. Run npm run checkpoint1, then open this view through npm run dev or npm run preview.',
+      );
+  }
+}

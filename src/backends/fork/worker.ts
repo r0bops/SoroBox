@@ -1,0 +1,440 @@
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { WorkerStartupError, RpcError } from '../../core/errors.js';
+import {
+  docker,
+  dockerContainerId,
+  dockerExists,
+  dockerLogs,
+  dockerPorts,
+  sleep,
+} from '../../core/docker.js';
+import { decodeJsonRpc, parseHttpResponse, type ParsedHttpResponse } from '../../core/jsonrpc.js';
+
+export interface ForkWorkerOptions {
+  sessionId: string;
+  id: string;
+  rootDir: string;
+  forkBinary: string;
+  workerImage: string;
+  relayImage: string;
+  relayScript: string;
+  workerRpcScript: string;
+  rawHttpScript: string;
+  egressNetwork: string;
+  upstreamUrl: string;
+  expectedNetworkPassphrase: string;
+  expectedProtocol: number;
+  startupTimeoutMs: number;
+  callTimeoutMs: number;
+  /** Test-only: point the worker at an unreachable upstream to prove startup cleanup. */
+  workerUpstreamOverride?: string;
+}
+
+export interface WorkerNetworkIdentity {
+  passphrase: string;
+  protocolVersion: number;
+  networkId: string;
+}
+
+export interface WorkerVersionInfo {
+  version: string;
+  commitHash: string;
+  protocolVersion: number;
+  captiveCoreVersion: string;
+}
+
+export interface TeardownEvidence {
+  workerRemoved: boolean;
+  relayRemoved: boolean;
+  networkRemoved: boolean;
+  errors: string[];
+}
+
+export class ForkWorker {
+  readonly sessionId: string;
+  readonly id: string;
+  readonly workerName: string;
+  readonly relayName: string;
+  readonly networkName: string;
+  readonly auditDir: string;
+  readonly runDir: string;
+  readonly rpcPort = 19358;
+  readonly relayPort = 8787;
+
+  containerId = '';
+  relayContainerId = '';
+  networkDockerId = '';
+  network: WorkerNetworkIdentity | null = null;
+  version: WorkerVersionInfo | null = null;
+  latestLedger = 0;
+  startedAt = '';
+  teardown: TeardownEvidence | null = null;
+  private nextRequestId = 1;
+  private stopped = false;
+
+  private constructor(private readonly options: ForkWorkerOptions) {
+    this.sessionId = options.sessionId;
+    this.id = options.id;
+    const slug = `${options.sessionId}-${options.id}`
+      .toLowerCase()
+      .replace(/[^a-z0-9_.-]/g, '-')
+      .slice(0, 48);
+    this.workerName = `sorobox-worker-${slug}`;
+    this.relayName = `sorobox-relay-${slug}`;
+    this.networkName = `sorobox-net-${slug}`;
+    this.runDir = resolve(options.rootDir, 'artifacts/checkpoint1/runs', options.sessionId);
+    this.auditDir = resolve(this.runDir, `worker-${options.id}`);
+    mkdirSync(this.auditDir, { recursive: true, mode: 0o775 });
+  }
+
+  static async start(options: ForkWorkerOptions): Promise<ForkWorker> {
+    const worker = new ForkWorker(options);
+    try {
+      await worker.bootstrap();
+      return worker;
+    } catch (error) {
+      const logs = await worker.logs();
+      await worker.stop();
+      throw new WorkerStartupError(
+        `worker ${options.id} failed to start: ${(error as Error).message}`,
+        options.id,
+        { cause: (error as Error).message, logs },
+      );
+    }
+  }
+
+  private labels(): string[] {
+    return [
+      '--label',
+      'sorobox.managed=true',
+      '--label',
+      `sorobox.session=${this.sessionId}`,
+      '--label',
+      `sorobox.worker=${this.id}`,
+      '--label',
+      'sorobox.checkpoint=1',
+    ];
+  }
+
+  private async bootstrap(): Promise<void> {
+    this.startedAt = new Date().toISOString();
+    const upstream = this.options.upstreamUrl;
+
+    await docker([
+      'network',
+      'create',
+      '--internal',
+      '--label',
+      'sorobox.managed=true',
+      '--label',
+      `sorobox.session=${this.sessionId}`,
+      '--label',
+      `sorobox.worker=${this.id}`,
+      '--label',
+      'sorobox.checkpoint=1',
+      this.networkName,
+    ]);
+
+    await docker([
+      'run',
+      '-d',
+      '--name',
+      this.relayName,
+      ...this.labels(),
+      '--network',
+      this.networkName,
+      '--user',
+      '1000:1000',
+      '--read-only',
+      '--tmpfs',
+      '/tmp:rw,noexec,nosuid,size=16m',
+      '--cap-drop',
+      'ALL',
+      '--security-opt',
+      'no-new-privileges',
+      '--pids-limit',
+      '32',
+      '--memory',
+      '128m',
+      '--memory-swap',
+      '128m',
+      '--cpus',
+      '0.5',
+      '-v',
+      `${resolve(this.options.relayScript)}:/opt/relay-server.js:ro`,
+      '-v',
+      `${this.auditDir}:/audit:rw`,
+      '-e',
+      `SOROBOX_RELAY_PORT=${this.relayPort}`,
+      '-e',
+      `SOROBOX_UPSTREAM=${upstream}`,
+      '-e',
+      'SOROBOX_AUDIT=/audit/relay.jsonl',
+      '--entrypoint',
+      'node',
+      this.options.relayImage,
+      '/opt/relay-server.js',
+    ]);
+
+    await docker(['network', 'connect', this.options.egressNetwork, this.relayName]);
+    await this.waitForRelay();
+
+    const workerUpstream =
+      this.options.workerUpstreamOverride ?? `http://${this.relayName}:${this.relayPort}`;
+
+    await docker([
+      'run',
+      '-d',
+      '--name',
+      this.workerName,
+      ...this.labels(),
+      '--network',
+      this.networkName,
+      '--user',
+      '65534:65534',
+      '--read-only',
+      '--tmpfs',
+      '/tmp:rw,nosuid,nodev,size=32m',
+      '--cap-drop',
+      'ALL',
+      '--security-opt',
+      'no-new-privileges',
+      '--pids-limit',
+      '64',
+      '--memory',
+      '512m',
+      '--memory-swap',
+      '512m',
+      '--cpus',
+      '1',
+      '--stop-timeout',
+      '5',
+      '-v',
+      `${resolve(this.options.forkBinary)}:/opt/soroban-fork:ro`,
+      '-v',
+      `${resolve(this.options.workerRpcScript)}:/opt/worker-rpc.sh:ro`,
+      '-v',
+      `${resolve(this.options.rawHttpScript)}:/opt/raw-http.sh:ro`,
+      '-e',
+      'RUST_LOG=soroban_fork=info',
+      '--entrypoint',
+      '/opt/soroban-fork',
+      this.options.workerImage,
+      'serve',
+      '--rpc',
+      workerUpstream,
+      '--listen',
+      `127.0.0.1:${this.rpcPort}`,
+      '--accounts',
+      '0',
+    ]);
+
+    this.containerId = await dockerContainerId(this.workerName);
+    this.relayContainerId = await dockerContainerId(this.relayName);
+    this.networkDockerId = (
+      await docker(['network', 'inspect', this.networkName, '--format', '{{.Id}}'])
+    ).stdout.trim();
+
+    await this.waitForWorker();
+    const network = await this.call<WorkerNetworkIdentity>('getNetwork');
+    const version = await this.call<WorkerVersionInfo>('getVersionInfo');
+    const ledger = await this.call<{ sequence: number; protocolVersion: number }>('getLatestLedger');
+
+    if (network.passphrase !== this.options.expectedNetworkPassphrase) {
+      throw new Error(
+        `worker network passphrase mismatch: expected ${this.options.expectedNetworkPassphrase}, got ${network.passphrase}`,
+      );
+    }
+    if (version.protocolVersion !== this.options.expectedProtocol) {
+      throw new Error(
+        `worker effective protocol mismatch: expected ${this.options.expectedProtocol}, got ${version.protocolVersion}`,
+      );
+    }
+    if (network.protocolVersion !== version.protocolVersion) {
+      throw new Error(
+        `worker protocol disagreement: getNetwork=${network.protocolVersion}, getVersionInfo=${version.protocolVersion}`,
+      );
+    }
+
+    this.network = network;
+    this.version = version;
+    this.latestLedger = ledger.sequence;
+  }
+
+  private async waitForRelay(): Promise<void> {
+    const deadline = Date.now() + this.options.startupTimeoutMs;
+    const script =
+      "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))";
+    while (Date.now() < deadline) {
+      const result = await docker(['exec', this.relayName, 'node', '-e', script], {
+        allowFailure: true,
+        timeoutMs: 5_000,
+      });
+      if (result.exitCode === 0) return;
+      await sleep(200);
+    }
+    throw new Error('read relay did not become healthy within startup timeout');
+  }
+
+  private async waitForWorker(): Promise<void> {
+    const deadline = Date.now() + this.options.startupTimeoutMs;
+    let lastError = 'no attempt made';
+    while (Date.now() < deadline) {
+      const running = await docker(['inspect', this.workerName, '--format', '{{.State.Running}}'], {
+        allowFailure: true,
+        timeoutMs: 5_000,
+      });
+      if (running.exitCode !== 0 || running.stdout.trim() !== 'true') {
+        lastError = 'worker container exited during startup';
+        break;
+      }
+      try {
+        const health = await this.call<{ status: string }>('getHealth', {}, { timeoutMs: 5_000 });
+        if (health.status === 'healthy') return;
+        lastError = `unexpected health response: ${JSON.stringify(health)}`;
+      } catch (error) {
+        lastError = (error as Error).message;
+      }
+      await sleep(250);
+    }
+    throw new Error(`worker did not become healthy: ${lastError}`);
+  }
+
+  async call<T = unknown>(
+    method: string,
+    params: Record<string, unknown> = {},
+    options: { timeoutMs?: number } = {},
+  ): Promise<T> {
+    if (this.stopped) throw new Error(`worker ${this.id} is stopped`);
+    const payload = JSON.stringify({
+      jsonrpc: '2.0',
+      id: this.nextRequestId++,
+      method,
+      params,
+    });
+    const result = await docker(
+      [
+        'exec',
+        '-i',
+        '-e',
+        `RPC_PORT=${this.rpcPort}`,
+        this.workerName,
+        '/bin/bash',
+        '/opt/worker-rpc.sh',
+      ],
+      {
+        input: payload,
+        timeoutMs: options.timeoutMs ?? this.options.callTimeoutMs,
+        maxOutputBytes: 32 * 1024 * 1024,
+      },
+    );
+    return this.decodeWorkerResponse<T>(result.stdout);
+  }
+
+  private decodeWorkerResponse<T>(raw: string): T {
+    const parsed = parseHttpResponse(raw);
+    if (parsed.status !== 200) {
+      throw new RpcError(`worker HTTP ${parsed.status}: ${parsed.body.slice(0, 400)}`, undefined, {
+        status: parsed.status,
+        body: parsed.body,
+      });
+    }
+    try {
+      return decodeJsonRpc<T>(parsed.body);
+    } catch (error) {
+      if (error instanceof RpcError) throw error;
+      throw new RpcError(
+        `worker returned invalid JSON: ${(error as Error).message}`,
+        undefined,
+        parsed.body.slice(0, 400),
+      );
+    }
+  }
+
+  /** Fixed-destination raw HTTP request from inside the worker network namespace. */
+  async rawPost(host: string, port: number, body: string): Promise<ParsedHttpResponse> {
+    if (!/^[a-zA-Z0-9_.-]+$/.test(host) || !Number.isInteger(port)) {
+      throw new Error('invalid raw HTTP target');
+    }
+    const result = await docker(
+      [
+        'exec',
+        '-i',
+        '-e',
+        `TARGET_HOST=${host}`,
+        '-e',
+        `TARGET_PORT=${port}`,
+        this.workerName,
+        '/bin/bash',
+        '/opt/raw-http.sh',
+      ],
+      { input: body, timeoutMs: this.options.callTimeoutMs },
+    );
+    return parseHttpResponse(result.stdout);
+  }
+
+  async relayPost(body: string): Promise<ParsedHttpResponse> {
+    return this.rawPost(this.relayName, this.relayPort, body);
+  }
+
+  async directTcpProbe(host: string, port: number): Promise<{
+    reachable: boolean;
+    exitCode: number | null;
+    stderr: string;
+  }> {
+    if (!/^[0-9a-fA-F.:]+$/.test(host) || !Number.isInteger(port)) {
+      throw new Error('invalid direct TCP target');
+    }
+    const command = `timeout 3 bash -c 'exec 3<>/dev/tcp/${host}/${port}'`;
+    const result = await docker(
+      ['exec', this.workerName, '/bin/bash', '-c', command],
+      { allowFailure: true, timeoutMs: 10_000 },
+    );
+    return {
+      reachable: result.exitCode === 0,
+      exitCode: result.exitCode,
+      stderr: result.stderr.trim(),
+    };
+  }
+
+  async ports(): Promise<string> {
+    return dockerPorts(this.workerName);
+  }
+
+  async logs(tail = 80): Promise<string> {
+    const worker = await dockerLogs(this.workerName, tail).catch(() => '');
+    const relay = await dockerLogs(this.relayName, tail).catch(() => '');
+    return [`--- worker ${this.workerName} ---`, worker, `--- relay ${this.relayName} ---`, relay].join(
+      '\n',
+    );
+  }
+
+  async stop(): Promise<TeardownEvidence> {
+    if (this.teardown) return this.teardown;
+    const errors: string[] = [];
+    for (const name of [this.workerName, this.relayName]) {
+      const result = await docker(['rm', '-f', name], {
+        allowFailure: true,
+        timeoutMs: 20_000,
+      });
+      if (result.exitCode !== 0 && !/No such container/i.test(result.stderr)) {
+        errors.push(`remove ${name}: ${result.stderr.trim()}`);
+      }
+    }
+    const network = await docker(['network', 'rm', this.networkName], {
+      allowFailure: true,
+      timeoutMs: 20_000,
+    });
+    if (network.exitCode !== 0 && !/No such network/i.test(network.stderr)) {
+      errors.push(`remove network ${this.networkName}: ${network.stderr.trim()}`);
+    }
+
+    const workerRemoved = !(await dockerExists('container', this.workerName));
+    const relayRemoved = !(await dockerExists('container', this.relayName));
+    const networkRemoved = !(await dockerExists('network', this.networkName));
+    this.stopped = true;
+    this.teardown = { workerRemoved, relayRemoved, networkRemoved, errors };
+    return this.teardown;
+  }
+}

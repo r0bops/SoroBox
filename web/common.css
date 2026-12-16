@@ -1,0 +1,303 @@
+:root {
+  --font: 'Geist Variable', sans-serif;
+  --navy: #0b1220;
+  --radius: 12px;
+  --accent: #4f46e5;
+  --chrome: #191a1e;
+  --editor: #18191d;
+  --edge: #303238;
+  font-family: var(--font);
+  background: var(--editor);
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+* {
+  scrollbar-color: #555861 transparent;
+  scrollbar-width: thin;
+}
+
+/* Interactive controls and local workspace dialogs */
+[role='button'],
+button {
+  cursor: pointer;
+  user-select: none;
+}
+[role='button']:hover,
+[role='button'][aria-pressed='true'] {
+  box-shadow: inset 0 0 0 999px #9d9daf18;
+  filter: brightness(1.12);
+}
+.desktop [role='button']:hover {
+  filter: brightness(0.95);
+}
+:focus-visible {
+  outline: 2px solid var(--ember, #818cf8);
+  outline-offset: -2px;
+}
+[role='button'] > svg {
+  pointer-events: none;
+}
+i[role='button']::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+i[role='button'] {
+  position: relative;
+}
+dialog,
+output:not(:empty) {
+  --line: #ffffff22;
+  --highlight: #ffab70;
+  --muted: #b6b9c3;
+  color: #eff0f4;
+  background: #1e2025;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 15px 65px #0005;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.desktop ~ dialog,
+.desktop ~ output:not(:empty) {
+  --line: #dce3ee;
+  --highlight: #4f46e5;
+  --muted: #475569;
+  background: white;
+  color: var(--navy);
+}
+dialog {
+  width: min(520px, 94vw);
+  max-height: 80dvh;
+}
+dialog::backdrop {
+  background: #080b1399;
+}
+dialog h2,
+dialog button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+dialog h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+dialog h3 {
+  margin: 16px 0 6px;
+  font-size: 14px;
+}
+dialog p,
+dialog small {
+  color: var(--muted);
+}
+dialog div {
+  padding: 5px 0;
+}
+dialog code {
+  display: block;
+  font:
+    12px/1.6 'Geist Mono Variable',
+    monospace;
+  margin: 12px 0;
+}
+dialog button,
+dialog input {
+  width: 100%;
+  padding: 10px 12px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+}
+dialog input {
+  border: 1px solid var(--line);
+  margin: 6px 0 12px;
+}
+dialog button:hover,
+dialog button:focus-visible,
+dialog form button {
+  background: #88889920;
+  color: var(--highlight);
+}
+dialog h2 button {
+  width: auto;
+  padding: 0 8px;
+  font-size: 20px;
+}
+dialog form button {
+  justify-content: center;
+  font-weight: 600;
+}
+dialog [role='alert'] {
+  color: #ee634b;
+}
+dialog {
+  --surface: #17181c;
+  --action: #ff974d;
+  --ink: #241608;
+  --positive: #66e4bc;
+  --warning: #ffcd71;
+}
+.desktop ~ dialog {
+  --surface: #f8fafc;
+  --action: #4f46e5;
+  --ink: white;
+  --positive: #047857;
+  --warning: #92400e;
+}
+dialog h2 {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+  line-height: 1.3;
+}
+dialog h2 button {
+  color: var(--muted);
+}
+dialog p {
+  margin: 0 0 16px;
+}
+dialog .review-tag {
+  color: var(--highlight);
+  font: 600 11px/1.4 var(--font);
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  padding: 2px 0 8px;
+}
+dialog dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 38%) 1fr;
+  margin: 12px 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+dialog dt,
+dialog dd {
+  padding: 10px 13px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+dialog dt {
+  color: var(--muted);
+}
+dialog dd {
+  font-family: 'Geist Mono Variable', monospace;
+  font-size: 12px;
+  text-align: right;
+  align-content: center;
+}
+dialog dt:last-of-type,
+dialog dd:last-of-type {
+  border: 0;
+}
+dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+dialog footer button {
+  width: auto;
+  font-weight: 550;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  padding: 8px 14px;
+}
+dialog button.primary,
+dialog form button {
+  background: var(--action);
+  color: var(--ink);
+  font-weight: 650;
+  border: 0;
+}
+dialog button.danger {
+  background: #b42332;
+  color: white;
+}
+dialog button:is(.primary, .danger):hover {
+  filter: brightness(1.08);
+}
+dialog button:focus-visible {
+  outline-offset: 1px;
+}
+dialog input {
+  background: var(--surface);
+}
+dialog small {
+  text-align: right;
+}
+dialog hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 10px 0;
+}
+dialog .result {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 8px;
+  padding: 9px 0;
+}
+dialog .result::before {
+  content: '✓';
+  color: var(--positive);
+}
+dialog .result strong {
+  margin-left: auto;
+  color: var(--positive);
+}
+dialog .result.pending::before {
+  content: '◷';
+  color: var(--warning);
+}
+dialog .result.pending strong {
+  color: var(--warning);
+}
+dialog .result.failed::before {
+  content: '×';
+  color: #ef5959;
+}
+dialog .result.failed strong {
+  color: #ef5959;
+}
+dialog .result + .result {
+  border-top: 1px solid var(--line);
+}
+dialog button:has(small)::after {
+  content: '›';
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+}
+dialog button small {
+  margin-left: auto;
+}
+dialog hr + button {
+  margin-top: 6px;
+}
+output:not(:empty) {
+  position: fixed;
+  bottom: 44px;
+  right: 20px;
+  z-index: 5;
+  max-width: min(410px, 90vw);
+  padding: 12px 18px;
+}
+[hidden] {
+  display: none !important;
+}
