@@ -44,7 +44,7 @@ export function notify(message: string) {
 }
 
 export function openPanel(title: string, description?: string) {
-  panel.classList.remove('design-map');
+  panel.classList.remove('design-map', 'playground-detail');
   const heading = create('h2', title);
   const close = create('button', '×');
   close.setAttribute('aria-label', 'Close');

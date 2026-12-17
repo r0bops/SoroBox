@@ -5,11 +5,19 @@ import './workspace.css';
 import icons from './icons.json';
 import { appearance, themeKey } from './theme';
 import { app, panel, create, form, option, openPanel, showReport, type Action } from './ui';
-import { chooseFile, details, enableDrop, library } from './artifacts';
+import { details, library, readFile as readLegacyFile } from './artifacts';
 import { editScenario, newScenario, scenarios } from './scenarios';
+import {
+  handlePlaygroundFile,
+  initPlayground,
+  playgroundState,
+  refreshPlayground,
+  showArtifactDetail,
+} from './playground';
 import { previews, showResult } from './results';
 import { stage1 } from './stage1';
 import { storageKey } from './storage';
+import { enableWasmDrop, pickWasmFile } from './wasm-file';
 
 type Icon = keyof typeof icons;
 const sections = {
@@ -52,8 +60,16 @@ function go(destination: Section) {
 
 // The calculation editor returns the original Workbench destination IDs.
 const afterEdit = (id: number) => go(id === 11 ? 'runs' : 'scenarios');
-const upload = () => chooseFile(() => go('contracts'));
 const startScenario = () => newScenario(afterEdit);
+
+function handleFile(file: File) {
+  void (async () => {
+    if (!playgroundState().loaded) await refreshPlayground();
+    if (playgroundState().available) handlePlaygroundFile(file);
+    else void readLegacyFile(file, () => go('contracts'));
+  })();
+}
+const upload = () => pickWasmFile(handleFile);
 
 function icon(id: Icon) {
   const el = create('i');
@@ -122,9 +138,14 @@ function rows(section: Section): Row[] {
   switch (section) {
     case 'contracts':
       return [
+        ...playgroundState().artifacts.map((artifact) => ({
+          name: artifact.fileName,
+          detail: `${artifact.statusLabel} · Protocol ${artifact.requiredProtocol} · ${artifact.sha256.slice(0, 8)}…`,
+          open: () => showArtifactDetail(artifact),
+        })),
         ...library().map((item) => ({
           name: item.name,
-          detail: 'WASM · Protocol ' + item.protocol,
+          detail: 'Legacy metadata · Protocol ' + item.protocol + ' · Reattach WASM',
           open: () => details(item),
         })),
         ...byKind('Reference'),
@@ -423,11 +444,21 @@ function render() {
     create('span', 'Self-hosted'),
     icon('database'),
     create('span', 'Local data'),
-    create('span', page === 'stage1' ? 'Checkpoint 1' : 'No active runtime'),
+    create(
+      'span',
+      page === 'stage1'
+        ? 'Checkpoint 1'
+        : playgroundState().available
+          ? 'Local playground · Storage only'
+          : 'No active runtime',
+    ),
   );
   app.replaceChildren(header, body, footer);
 }
-enableDrop(() => go('contracts'));
+enableWasmDrop(handleFile);
+initPlayground(() => {
+  if (!panel.open && page !== 'stage1') render();
+});
 window.addEventListener('hashchange', render);
 window.addEventListener('storage', (event) => {
   if (event.key !== themeKey) render();

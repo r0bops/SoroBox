@@ -1,4 +1,6 @@
-import { app, create, notify, openPanel, option, panel } from './ui';
+import { reattachLegacyWasm } from './playground';
+import { create, notify, openPanel, option, panel } from './ui';
+import { pickWasmFile, enableWasmDrop } from './wasm-file';
 
 import { storageKey } from './storage';
 
@@ -32,22 +34,47 @@ export function library(): Artifact[] {
   return JSON.parse(localStorage.getItem(libraryKey) || '[]');
 }
 
-export function details(item: Artifact, save?: () => void, deploy?: () => void) {
+export function removeLegacy(hash: string) {
+  try {
+    localStorage.setItem(
+      libraryKey,
+      JSON.stringify(library().filter((item) => item.hash !== hash)),
+    );
+  } catch {
+    notify('Browser metadata could not be updated.');
+  }
+}
+
+export function details(item: Artifact, save?: () => void) {
   const compatible = item.protocol <= 25;
-  openPanel(compatible ? 'Compatible' : 'Upload rejected', item.name + ' · Protocol ' + item.protocol);
-  panel.append(
-    create('h3', 'SHA-256'),
-    create('code', item.hash),
-    create('h3', 'Exported functions'),
-    create('code', item.functions.join(', ') || 'None'),
+  openPanel(
+    item.name,
+    'Legacy browser metadata · Interface not verified by the playground',
   );
+  panel.append(
+    create(
+      'p',
+      'This older record stores only basic metadata in this browser. Reattach the compiled WASM to verify its digest and save its full Soroban interface.',
+    ),
+  );
+  panel.append(create('h3', 'SHA-256'), create('code', item.hash));
+  panel.append(create('h3', 'Exported function names (legacy metadata)'), create('code', item.functions.join(', ') || 'None'));
   if (!compatible)
     panel.append(
-      create('p', 'The local backend supports Protocol 25. Rebuild for Protocol 25 before deploying.'),
+      create('p', 'The local playground supports Protocol 25. Rebuild for Protocol 25 before saving a verified interface.'),
     );
-  else if (save) {
-    panel.append(create('p', 'Only metadata is saved in this browser. No code is executed or deployed.'));
-    option('Save to Contracts', () => {
+  option(
+    'Reattach WASM',
+    () => {
+      reattachLegacyWasm(
+        { name: item.name, hash: item.hash, protocol: item.protocol },
+        () => removeLegacy(item.hash),
+      );
+    },
+    'Verify digest and save the full interface',
+  );
+  if (save && compatible) {
+    option('Save metadata only to Contracts', () => {
       try {
         localStorage.setItem(
           libraryKey,
@@ -59,7 +86,6 @@ export function details(item: Artifact, save?: () => void, deploy?: () => void) 
       }
     });
   }
-  if (compatible && deploy) option('Deploy to environment', deploy);
   if (save) option('Choose another file', () => chooseFile(save));
 }
 
@@ -72,20 +98,13 @@ export async function readFile(file: File, save: () => void) {
 }
 
 export function chooseFile(save: () => void) {
-  const picker = create('input');
-  picker.type = 'file';
-  picker.accept = '.wasm';
-  picker.onchange = () => {
-    if (picker.files?.length) void readFile(picker.files[0], save);
-  };
-  picker.click();
+  pickWasmFile((file) => {
+    void readFile(file, save);
+  });
 }
 
 export function enableDrop(save: () => void) {
-  app.ondragover = (event) => event.preventDefault();
-  app.ondrop = (event) => {
-    event.preventDefault();
-    const file = event.dataTransfer?.files[0];
-    if (file) void readFile(file, save);
-  };
+  enableWasmDrop((file) => {
+    void readFile(file, save);
+  });
 }

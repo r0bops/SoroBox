@@ -14,7 +14,7 @@ npm run dev
 
 Open the URL printed by Vite. The workspace starts empty. Choose Workbench or Desktop in the workspace menu, switch themes with the sun and moon control, or press **Ctrl/⌘ K** to find tools and saved records.
 
-Contracts, public references, actors, variables, environment configurations, scenario drafts and the latest 50 calculation results belong to the current browser and origin. Only WASM metadata is retained. Use public addresses only. Browser scenarios are local calculations. They do not deploy contracts or submit transactions.
+Contracts, public references, actors, variables, environment configurations, scenario drafts and the latest 50 calculation results belong to the current browser and origin. In ordinary dev/preview only browser WASM metadata is retained. The opt-in Stage 2.1 playground server stores verified WASM bytes and interfaces locally on disk as described below. Use public addresses only. Browser scenarios are local calculations. They do not deploy contracts or submit transactions.
 
 ### Test Stage 1
 
@@ -59,6 +59,24 @@ SOROBOX_RELAY_TRANSPORT=host npm run dev:stage1
 ```
 
 For a terminal run, use `SOROBOX_RELAY_TRANSPORT=host npm run checkpoint1`. The worker and relay containers stay on their internal networks. Only the relays mount a temporary Unix socket. The host repeats the same four-method read policy and connects over HTTPS to the default Stellar testnet RPC. This mode rejects custom RPC destinations. The socket closes at teardown. Omit the environment variable to use direct Docker egress again.
+
+### Stage 2.1 — Upload WASM and discover functions
+
+Stage 2.1 adds an opt-in local playground server. It needs Node, Rust/Cargo and Stellar CLI, but no Docker worker for this milestone.
+
+```sh
+bash ops/setup-fixture.sh
+npm run dev:playground
+```
+
+Open [Contracts](http://127.0.0.1:5191/#/new/contracts). The playground stores verified uploads on this machine in `artifacts/playground/` (`playground.sqlite` plus `wasm/<sha256>.wasm`), outside the browser and web root. Override the storage directory with `SOROBOX_PLAYGROUND_DATA`; temporary inspection files use the system temporary directory (or `SOROBOX_PLAYGROUND_TMP`) and are removed after every request.
+
+- Use **Upload WASM** or drag-and-drop a `.wasm` of at most 1 MiB. Saving is explicit. The original bytes go to `POST /api/playground/artifacts` over loopback with same-origin, host and custom anti-CSRF checks. The server computes SHA-256, validates `contractenvmetav0` and `contractspecv0` with the pinned Stellar CLI `26.1.0`, and stores the verified interface by digest.
+- Open a saved artifact to see file name, byte size, digest, required protocol, backend ceiling (Protocol 25), compatibility, signatures, constructor, searchable functions with expandable arguments/returns, and referenced type definitions. Unsupported argument types and required constructors are labeled with reasons. Passing inspection does not execute the WASM or prove runtime worker compatibility. Execution controls are intentionally not exposed in 2.1.
+- Protocol 28, malformed WASM, missing/malformed metadata or spec, conflicting/unreasonable spec data and files over 1 MiB are rejected without creating an artifact record or leaving temporary files.
+- Legacy browser metadata records still show **Reattach WASM**. Reattach verifies the selected file's SHA-256 before saving its verified interface; a mismatch leaves the record untouched. A public address reference cannot supply a local artifact.
+- Ordinary `npm run dev` and `npm run preview` stay read-only: the API reports playground unavailable and rejects playground mutations, while the original metadata inspection path remains available.
+- `ops/setup-fixture.sh` builds Statebox, the `is_above` i64/bool fixture and the `playground_edge` constructor/Bytes fixture. See the [Stage 2.1 validation report](docs/stage-2-1-validation.md).
 
 ### Development checks
 

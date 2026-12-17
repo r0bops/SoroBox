@@ -1623,6 +1623,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sorobox-is-above"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "sorobox-playground-edge"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "sorobox-statebox"
 version = "0.1.0"
 dependencies = [

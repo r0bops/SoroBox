@@ -22,7 +22,8 @@
     "preview": "vite preview",
     "build:web": "tsc -p web && vite build",
     "test:web": "npm run build:web && playwright test",
-    "dev:stage1": "tsc -p tsconfig.json && vite --mode stage1 --port 5190 --strictPort"
+    "dev:stage1": "tsc -p tsconfig.json && vite --mode stage1 --port 5190 --strictPort",
+    "dev:playground": "tsc -p tsconfig.json && vite --mode playground --port 5191 --strictPort"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
