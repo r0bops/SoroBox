@@ -148,16 +148,41 @@ test('manual creation starts empty and only the run button executes the next ste
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#/new/stage1');
   await page.getByText('New manual run').click();
+  await expect(page.getByRole('dialog')).toContainText('No XLM or real money moves');
+  await expect(page.getByLabel('Set value')).toHaveAccessibleDescription(/Replaces the number/);
+  await expect(page.getByLabel('Add amount')).toHaveAccessibleDescription(/Increases the stored number/);
+  const guide = page.getByText('How the 9 steps work');
+  await guide.click();
+  const examples = page.locator('.manual-guide li');
+  await expect(examples).toHaveCount(9);
+  await expect(examples.nth(4)).toContainText('50 (42 + 8)');
   await page.getByLabel('Set value').fill('18446744073709551615');
   await page.getByText('Create manual run').click();
   await expect(page.getByRole('alert')).toContainText('at most');
   await page.getByLabel('Set value').fill('17');
   await page.getByLabel('Add amount').fill('5');
   await expect(page.locator('.manual-preview')).toContainText('0 → 17 → 22 → 0');
+  await expect(examples.nth(3)).toContainText('simulating set(17)');
+  await expect(examples.nth(4)).toContainText('22 (17 + 5)');
+  await guide.click();
   await page.getByText('Create manual run').click();
   await expect(page.locator('.stage-info')).toContainText('0 checks');
-  await page.getByText('View next').click();
-  await expect(page.locator('.stage-detail h2')).toHaveText('Start workers');
+  const expected = [
+    'Protocol 28',
+    'Docker container',
+    'two private receipts',
+    'simulating set(17)',
+    '22 (17 + 5)',
+    'Worker A should read 22',
+    'return to 0 from 22',
+    'deny writes through the relay',
+    'startup failure is intentional',
+  ];
+  for (const [index, text] of expected.entries()) {
+    if (index) await page.getByText('View next').click();
+    await expect(page.locator('.stage-expected')).toContainText(text);
+    await expect(page.locator('.stage-check, .stage-value')).toHaveCount(0);
+  }
   expect(actions).toEqual(['manual']);
   await page.getByText('Run 01 · Preflight').click();
   await expect(page.locator('.stage-detail')).toContainText('Node version confirmed');

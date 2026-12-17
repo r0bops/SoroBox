@@ -1,51 +1,97 @@
-import type { StageRun, StageSnapshot } from '../src/core/stage1-types';
+import type { ManualInputs, StageRun, StageSnapshot } from '../src/core/stage1-types';
 import { create, form, openPanel, panel } from './ui';
 import { testConsole } from './stage1-console';
 import './stage1.css';
 
+const defaults: ManualInputs = { setValue: '42', addValue: '8' };
+
+function total({ setValue, addValue }: ManualInputs) {
+  return BigInt(setValue) + BigInt(addValue);
+}
+
+interface Step {
+  name: string;
+  pattern: RegExp;
+  purpose: string;
+  expected: (inputs: ManualInputs) => string;
+}
+
 // The CLI emits phases 1–8 after checking the runtime and fixtures.
-const sequence = [
-  ['Preflight', 'Verify Node, the SDK, Soroban Fork and the two Statebox artifacts.', /^(runtime|fixture)\./],
-  [
-    'Start workers',
-    'Start A and B with separate containers, read relays and networks.',
-    /^(worker\.(?![ab]\.deploy)|routing\.no_host)/,
-  ],
-  [
-    'Deploy Statebox',
-    'Upload the same Protocol 25 contract to both private workers.',
-    /^worker\.[ab]\.deploy/,
-  ],
-  [
-    'Simulate a write',
-    'Read A before and after simulating set(42). A simulation should leave the value unchanged.',
-    /^(simulation|state)\./,
-  ],
-  [
-    'Apply two writes',
-    'Apply set(42) and add(8) on A. Read the stored value after each operation.',
-    /^apply\./,
-  ],
-  ['Compare workers', 'Read both workers. Only A should reflect the two writes.', /^isolation\./],
-  [
-    'Reset worker A',
-    'Replace A and deploy the same contract. Check the initial value and the previous receipt lookup.',
-    /^(reset\.|teardown\.worker_a$)/,
-  ],
-  [
-    'Check isolation',
-    'Test Protocol 28 rejection, outbound traffic restrictions, read-only relay access and public absence.',
-    /^(artifact|egress|routing)\./,
-  ],
-  [
-    'Clean up',
-    'Check worker and network removal, including cleanup after an intentionally failed startup.',
-    /^teardown\./,
-  ],
-] as const;
+const sequence: Step[] = [
+  {
+    name: 'Preflight',
+    pattern: /^(runtime|fixture)\./,
+    purpose:
+      'Check that your machine has the right tools and both versions of the Statebox contract before starting any workers.',
+    expected: () =>
+      'Node, the Stellar SDK and Soroban Fork match the required versions. The two contracts target Protocol 25 and Protocol 28.',
+  },
+  {
+    name: 'Start workers',
+    pattern: /^(worker\.(?![ab]\.deploy)|routing\.no_host)/,
+    purpose:
+      'Start two private test environments called workers. You’ll change the number on A and use B as a comparison.',
+    expected: () =>
+      'Both workers report Protocol 25. Each has its own Docker container, network and relay for reading testnet data.',
+  },
+  {
+    name: 'Deploy Statebox',
+    pattern: /^worker\.[ab]\.deploy/,
+    purpose:
+      'Install the same Statebox contract on both workers. Each copy stores one number, starting at 0.',
+    expected: () =>
+      'Each worker returns two private receipts. One confirms the upload and the other confirms deployment.',
+  },
+  {
+    name: 'Simulate a write',
+    pattern: /^(simulation|state)\./,
+    purpose:
+      'Try changing the number on A without saving the change. Read it before and after the simulation to check that it stayed the same.',
+    expected: ({ setValue }) => `Worker A should read 0 both before and after simulating set(${setValue}).`,
+  },
+  {
+    name: 'Apply two writes',
+    pattern: /^apply\./,
+    purpose:
+      'Save a new number on A, then add to it. Reading after each change shows whether the second call used the number saved by the first.',
+    expected: (inputs) =>
+      `After set(${inputs.setValue}), A should read ${inputs.setValue}. After add(${inputs.addValue}), it should read ${total(inputs)} (${inputs.setValue} + ${inputs.addValue}).`,
+  },
+  {
+    name: 'Compare workers',
+    pattern: /^isolation\./,
+    purpose: 'Read both copies of Statebox to check whether changes on A affected B.',
+    expected: (inputs) =>
+      `Worker A should read ${total(inputs)}. Worker B should still read 0 because you only changed A.`,
+  },
+  {
+    name: 'Reset worker A',
+    pattern: /^(reset\.|teardown\.worker_a$)/,
+    purpose:
+      'Replace A with a fresh worker and deploy Statebox again. Look up the earlier write to check that the old history is gone.',
+    expected: (inputs) =>
+      `A should return to 0 from ${total(inputs)}. The contract ID should match, and the new worker should find no receipt for set(${inputs.setValue}).`,
+  },
+  {
+    name: 'Check isolation',
+    pattern: /^(artifact|egress|routing)\./,
+    purpose:
+      'Try an incompatible contract and blocked network requests. Check public testnet for the private deployment and write.',
+    expected: () =>
+      'SoroBox should reject Protocol 28, block direct internet access and deny writes through the relay. The public lookup should find neither the contract nor the write.',
+  },
+  {
+    name: 'Clean up',
+    pattern: /^teardown\./,
+    purpose:
+      'Remove the test environments. Then deliberately fail one startup to check that cleanup also works when something goes wrong.',
+    expected: () =>
+      'The startup failure is intentional. Cleanup should pass with no test containers or networks left behind.',
+  },
+];
 
 function stepFor(id: string) {
-  return sequence.findIndex(([, , pattern]) => pattern.test(id));
+  return sequence.findIndex(({ pattern }) => pattern.test(id));
 }
 
 function box(className: string) {
@@ -63,11 +109,11 @@ function action(label: string, fn: () => void, primary = false) {
 
 function inspectStep(index: number, run: StageRun | null) {
   const detail = box('stage-detail');
-  const [name, purpose] = sequence[index];
-  const description = purpose
-    .replace('set(42)', 'set(' + (run?.manual?.setValue ?? 42) + ')')
-    .replace('add(8)', 'add(' + (run?.manual?.addValue ?? 8) + ')');
-  detail.append(create('strong', 'STEP 0' + (index + 1)), create('h2', name), create('p', description));
+  const step = sequence[index];
+  detail.append(create('strong', 'STEP 0' + (index + 1)), create('h2', step.name), create('p', step.purpose));
+  const expectation = box('stage-expected');
+  expectation.append(create('b', 'What to expect'), create('p', step.expected(run?.manual ?? defaults)));
+  detail.append(expectation);
   const checks = run?.checks.filter((check) => stepFor(check.id) === index) ?? [];
   const metrics = box('stage-metrics');
   for (const check of checks) {
@@ -149,7 +195,7 @@ export function stage1() {
     renderSelection();
   }
 
-  const steps = sequence.map(([name], i) => {
+  const steps = sequence.map(({ name }, i) => {
     const row = action('', () => select(i));
     row.append(create('code', '0' + (i + 1)), create('span', name), create('small'));
     list.append(row);
@@ -251,7 +297,7 @@ export function stage1() {
       actions.append(
         action('Stop & clean up', () => void load('stop', headers)),
         action(
-          'Run 0' + (pending + 1) + ' · ' + sequence[pending][0],
+          'Run 0' + (pending + 1) + ' · ' + sequence[pending].name,
           () => void load('advance', headers),
           true,
         ),
@@ -262,8 +308,8 @@ export function stage1() {
       const { setValue, addValue } = run.manual;
       const plan = create('p');
       plan.append(
-        create('code', 'set(' + setValue + ') + add(' + addValue + ')'),
-        ' · Expected after writes · A = ' + (BigInt(setValue) + BigInt(addValue)) + ', B = 0',
+        create('code', 'set(' + setValue + ') → add(' + addValue + ')'),
+        ' · Expected after writes · A = ' + total(run.manual) + ', B = 0',
       );
       if (run.expiresAt) plan.append(' · Auto-stop at ' + new Date(run.expiresAt).toLocaleTimeString());
       notice.append(plan);
@@ -312,40 +358,61 @@ export function stage1() {
     const valid = (values: string[]) => values.every((value) => /^[1-9]\d{0,19}$/.test(value));
     form(
       'New manual run',
-      { 'Set value': '42', 'Add amount': '8' },
+      { 'Set value': defaults.setValue, 'Add amount': defaults.addValue },
       ([set, add]) => {
         if (!valid([set, add])) return 'Use positive whole numbers without leading zeros.';
         if (BigInt(set) + BigInt(add) >= 2n ** 64n) return 'The total must be at most 18446744073709551615.';
         void load('manual', { 'X-SoroBox-Set': set, 'X-SoroBox-Add': add });
       },
-      'Start with zero checks. You run each step on fresh, private Docker workers. Public testnet access is read-only. A pass or failure replaces your latest local report.',
+      'Statebox stores one test number, starting at 0. No XLM or real money moves.',
     );
     const inputs = [...panel.querySelectorAll('input')];
     const preview = create('p');
     preview.className = 'manual-preview';
     preview.setAttribute('aria-live', 'polite');
+    const guide = create('details');
+    guide.className = 'manual-guide';
+    const list = create('ol');
+    guide.append(create('summary', 'How the 9 steps work'), list);
+    const examples = sequence.map((step) => {
+      const item = create('li');
+      const example = create('p');
+      item.append(create('b', step.name), create('p', step.purpose), example);
+      list.append(item);
+      return example;
+    });
     function update() {
       const values = inputs.map((el) => el.value.trim());
-      preview.textContent =
-        valid(values) && BigInt(values[0]) + BigInt(values[1]) < 2n ** 64n
-          ? 'Expected on A  ·  0 → ' +
-            values[0] +
-            ' → ' +
-            (BigInt(values[0]) + BigInt(values[1])) +
-            ' → 0 after reset'
-          : 'Enter two positive values with a total below 2⁶⁴.';
+      const operands = { setValue: values[0], addValue: values[1] };
+      const ready = valid(values) && total(operands) < 2n ** 64n;
+      preview.textContent = ready
+        ? `Expected on A · 0 → ${operands.setValue} → ${total(operands)} → 0 (reset)`
+        : 'Enter two positive whole numbers with a total below 2⁶⁴.';
+      examples.forEach((example, i) => {
+        example.textContent = ready ? sequence[i].expected(operands) : '';
+      });
     }
-    for (const input of inputs) {
+    const hints = ['Replaces the number stored on worker A.', 'Increases the stored number by this amount.'];
+    inputs.forEach((input, i) => {
+      const hint = create('p', hints[i]);
+      hint.id = 'manual-hint-' + i;
+      hint.className = 'manual-hint';
+      input.setAttribute('aria-describedby', hint.id);
+      input.closest('label')!.after(hint);
       input.inputMode = 'numeric';
       input.maxLength = 20;
       input.oninput = update;
-    }
+    });
     update();
     const submit = panel.querySelector('form button')!;
     submit.textContent = 'Create manual run';
     submit.before(
       preview,
-      create('p', 'Keep the server running. Each pause expires after 15 minutes and triggers cleanup.'),
+      guide,
+      create(
+        'p',
+        'Run each step on private Docker workers. Testnet access is read-only. A pass or failure replaces your last report. Keep the server running for cleanup after a 15-minute pause.',
+      ),
     );
   }
 

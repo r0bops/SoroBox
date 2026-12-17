@@ -281,3 +281,49 @@
 .stage-info {
   min-width: 0;
 }
+
+.stage-expected {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: var(--editor);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.stage-expected b {
+  font-weight: 600;
+  color: var(--highlight);
+}
+dialog .manual-hint {
+  margin: -7px 0 16px;
+  font-size: 13px;
+}
+dialog .manual-preview {
+  color: var(--fg);
+}
+.manual-guide {
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.manual-guide summary {
+  color: var(--highlight);
+  cursor: pointer;
+  font-weight: 600;
+}
+.manual-guide ol {
+  margin: 0;
+  padding-left: 24px;
+}
+.manual-guide li {
+  margin-top: 16px;
+}
+.manual-guide li::marker {
+  color: var(--highlight);
+}
+.manual-guide p {
+  margin: 4px 0 0;
+}
+.manual-guide p:last-child {
+  color: var(--fg);
+}
