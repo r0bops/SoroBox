@@ -8,6 +8,7 @@ import { app, panel, create, form, option, openPanel, showReport, type Action } 
 import { chooseFile, details, enableDrop, library } from './artifacts';
 import { editScenario, newScenario, scenarios } from './scenarios';
 import { previews, showResult } from './results';
+import { stage1 } from './stage1';
 import { storageKey } from './storage';
 
 type Icon = keyof typeof icons;
@@ -19,6 +20,7 @@ const sections = {
   integrations: ['Integrations', 'blocks'],
   scenarios: ['Scenarios', 'flask-conical'],
   runs: ['Run history', 'rotate-ccw-clock'],
+  stage1: ['Stage 1 tests', 'activity'],
   settings: ['Settings', 'settings-2'],
 } as const;
 type Section = keyof typeof sections;
@@ -302,11 +304,15 @@ function overview() {
     create('p', 'This workspace is stored in your browser. Local calculations do not submit transactions.'),
   );
   summary.append(note);
+  const testing = button('Test private sandbox', () => go('stage1'), 'activity', 'testing');
+  testing.append(icon('chevron-right'));
+  summary.append(testing);
   container.append(steps, summary);
   return container;
 }
 
 function sectionContent(section: Exclude<Section, 'overview'>) {
+  if (section === 'stage1') return stage1();
   const area = block('listing');
   if (section === 'settings') {
     for (const item of [
@@ -403,6 +409,8 @@ function render() {
   tabs.append(button(title, () => go(page), id));
   const heading = block('heading');
   heading.append(create('h1', page === 'overview' ? workspace : name));
+  if (page === 'stage1')
+    heading.append(create('p', 'Statebox · Protocol 25 · Two private workers · Read-only public testnet access'));
   if (page === 'overview')
     heading.append(
       create('p', fresh ? 'Set up your first contract test.' : 'Manage your local contract tests.'),
@@ -415,7 +423,7 @@ function render() {
     create('span', 'Self-hosted'),
     icon('database'),
     create('span', 'Local data'),
-    create('span', 'No active runtime'),
+    create('span', page === 'stage1' ? 'Checkpoint 1' : 'No active runtime'),
   );
   app.replaceChildren(header, body, footer);
 }
@@ -425,7 +433,7 @@ window.addEventListener('storage', (event) => {
   if (event.key !== themeKey) render();
 });
 panel.addEventListener('close', () => {
-  if (!panel.open) render();
+  if (!panel.open && page !== 'stage1') render();
 });
 window.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

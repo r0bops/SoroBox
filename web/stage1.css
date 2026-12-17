@@ -1,0 +1,187 @@
+.workspace .summary .testing {
+  color: var(--highlight);
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.testing i:last-child {
+  margin-left: auto;
+}
+.stage {
+  font-size: 13px;
+  background: var(--surface);
+  flex: 1;
+}
+.desktop .stage {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  flex: none;
+  overflow: hidden;
+}
+.stage-summary,
+.stage-info h2,
+.stage-check,
+.stage-metrics {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.stage-summary {
+  justify-content: space-between;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--edge);
+}
+.stage-info h2 span {
+  color: var(--secondary);
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 500;
+}
+.stage .actions {
+  margin-top: 0;
+}
+.stage button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.stage code,
+.stage-info p,
+.stage-detail strong {
+  font:
+    12px/1.6 'Geist Mono Variable',
+    monospace;
+  overflow-wrap: anywhere;
+}
+.stage-notice:not(:empty) {
+  background: var(--tint);
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--edge);
+}
+.stage-notice p {
+  margin: 0;
+  color: var(--secondary);
+}
+.stage-notice code {
+  color: var(--highlight);
+  font-weight: 600;
+}
+.stage-body {
+  display: grid;
+  grid-template-columns: minmax(260px, 33%) 1fr;
+}
+.stage-sequence {
+  position: relative;
+  background: var(--editor);
+  border-right: 1px solid var(--edge);
+  border-bottom: 1px solid var(--edge);
+  align-self: start;
+}
+.stage-sequence button {
+  padding: 16px 18px;
+  width: 100%;
+  border-bottom: 1px solid var(--edge);
+  border-left: 2px solid transparent;
+}
+.stage-sequence button:last-child {
+  border-bottom: 0;
+}
+.stage-sequence button[aria-pressed='true'] {
+  background: var(--tint);
+  border-left-color: var(--action);
+  color: var(--highlight);
+}
+.stage-sequence code {
+  color: var(--muted);
+  margin-right: 4px;
+}
+.stage .pass {
+  color: var(--positive);
+}
+.stage .fail {
+  color: var(--negative);
+}
+.stage .running {
+  color: var(--highlight);
+}
+.stage-inspector {
+  min-width: 0;
+  padding: 24px;
+}
+.stage-detail strong {
+  color: var(--highlight);
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+.stage-detail h2 {
+  font-size: 20px;
+  margin-top: 6px;
+}
+.stage-detail h3 {
+  font-size: 14px;
+  margin: 24px 0 8px;
+  font-weight: 600;
+}
+.stage-detail > code {
+  display: block;
+  color: var(--secondary);
+  user-select: all;
+}
+.stage-metrics {
+  margin-top: 20px;
+}
+.stage-value {
+  flex: 1;
+  min-width: 118px;
+  color: var(--muted);
+  padding: 12px 16px;
+  background: var(--editor);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.stage-value code {
+  display: block;
+  font-size: 22px;
+  color: var(--fg);
+}
+.stage-check {
+  border-top: 1px solid var(--edge);
+  padding: 11px 0;
+  line-height: 1.5;
+  align-items: start;
+  flex-wrap: nowrap;
+}
+.stage-check b {
+  width: 14px;
+  flex: none;
+  text-align: center;
+}
+.stage-inspector .actions {
+  margin-top: 24px;
+  justify-content: flex-end;
+}
+@media (max-width: 1000px) {
+  .stage-body {
+    display: block;
+  }
+  .stage-sequence {
+    display: flex;
+    overflow-x: auto;
+    border-right: 0;
+  }
+  .stage-sequence button {
+    flex: none;
+    width: auto;
+    padding: 12px;
+    border: none;
+    border-bottom: 2px solid transparent;
+  }
+  .stage-sequence button[aria-pressed='true'] {
+    border-bottom: 2px solid var(--action);
+  }
+  .stage-summary,
+  .stage-inspector,
+  .stage-notice:not(:empty) {
+    padding: 16px;
+  }
+}

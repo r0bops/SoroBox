@@ -10,15 +10,27 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The workspace starts empty. Switch between the dark Workbench and light Desktop in the workspace menu, or press **Ctrl/⌘ K** to find tools and saved records.
+Open the URL printed by Vite. The workspace starts empty. Choose Workbench or Desktop in the workspace menu, switch themes with the sun and moon control, or press **Ctrl/⌘ K** to find tools and saved records.
 
-Contracts, public references, actors, variables, environment configurations, scenario drafts and the latest 50 calculation results belong to the current browser and origin. Only WASM metadata is retained. Use public addresses only. Signing, deployment and worker control stay outside the web app.
+Contracts, public references, actors, variables, environment configurations, scenario drafts and the latest 50 calculation results belong to the current browser and origin. Only WASM metadata is retained. Use public addresses only. Browser scenarios are local calculations. They do not deploy contracts or submit transactions.
 
-**Workspace menu → Mock activity** to review the results. Pending mock submissions and workspace changes survive reload in the same browser and origin.
+### Test Stage 1
 
-The [Kite design](https://kite.new/p/v24qz4an49cpa42e) is bundled locally. Its runs, integrations, accounts, and environments are examples. The browser can inspect WASM metadata, calculate price shocks, and build and replay ordered local scenarios. It stores saved scenarios, the last 50 local results, public references, and artifact metadata in this browser. WASM bytes stay out of storage. Do not enter secrets.
+Select **Test private sandbox** on Overview or **Stage 1 tests** in navigation. The standard dev and preview servers display recorded evidence from the latest CLI run. **Refresh** picks up a new report. If a run fails, **Review last pass** opens the previous successful report when available.
 
-**Workspace menu → Checkpoint 1 report** reads the latest CLI report from `artifacts/checkpoint1/report.json` through the local dev or preview server. This is the only live backend connection. The UI does not launch workers, deploy contracts, fetch live quotes, sign, or submit transactions. Use the CLI below for actual private execution.
+To run the existing Checkpoint 1 probe from the browser, install the [sandbox prerequisites](#sandbox-backend--checkpoint-1) and run `npm run setup` once. Then start the local testing server.
+
+```sh
+npm run dev:stage1
+```
+
+Open [Stage 1 tests](http://127.0.0.1:5190/#/new/stage1), choose **Run Stage 1** or **Run again**, and confirm **Start test**. Keep the server running until cleanup finishes. Refreshing the page reconnects to a running test. Run one probe at a time, including terminal runs.
+
+The probe runs automatically from preflight through cleanup. Use **Previous** and **Next step** to inspect completed checks, state readings and private receipts. Select **Follow live** to return to the active step. The probe uses the fixed Statebox fixtures and disposable Docker workers with trusted local authorization. Public testnet access is read-only. Uploaded files, workspace records and browser scenarios stay separate. The test server accepts no browser-supplied commands, addresses or contracts.
+
+Reports are local to this machine in `artifacts/checkpoint1/`. Each run updates `report.json` and `summary.md`. Successful runs also update `last-passed.json`. If startup stalls, check the server terminal and the worker's `relay.jsonl` under `runs/`. The Docker relay needs outbound HTTPS access to Stellar testnet.
+
+### Development checks
 
 - `npm run build` compiles the CLI and builds the web app into `dist/web`. Use `npm run preview` to serve the build.
 - `npm run check` checks both TypeScript projects. Run `npm test` after building to exercise the CLI.
