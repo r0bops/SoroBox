@@ -28,6 +28,7 @@ interface Check {
 
 export interface CheckpointReport {
   schemaVersion: 1;
+  phaseIndex?: number;
   checkpoint: 1;
   runId: string;
   command: string;
@@ -145,7 +146,9 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
   const log = (...args: unknown[]): void => {
     if (!quiet) console.log(...args);
   };
+  let phaseIndex = 0;
   const phase = (index: number, total: number, label: string, detail?: string): void => {
+    phaseIndex = index;
     emit({ type: 'phase', index, total, label, detail });
     log(`\n[${index}/${total}] ${label}${detail ? ` (${detail})` : ''}`);
   };
@@ -850,6 +853,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
 
     const report: CheckpointReport = {
       schemaVersion: 1,
+      phaseIndex,
       checkpoint: 1,
       runId,
       command: 'npm run checkpoint1',
@@ -892,6 +896,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     fatal = error as Error;
     const report: CheckpointReport = {
       schemaVersion: 1,
+      phaseIndex,
       checkpoint: 1,
       runId,
       command: 'npm run checkpoint1',
@@ -964,7 +969,9 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
 
 function writeReport(report: CheckpointReport, artifactDir: string, quiet = false): void {
   mkdirSync(artifactDir, { recursive: true });
-  writeFileSync(resolve(artifactDir, 'report.json'), `${JSON.stringify(jsonSafe(report), null, 2)}\n`);
+  const json = JSON.stringify(jsonSafe(report), null, 2) + '\n';
+  writeFileSync(resolve(artifactDir, 'report.json'), json);
+  if (report.disposition === 'pass') writeFileSync(resolve(artifactDir, 'last-passed.json'), json);
 
   const rows = report.checks
     .map(
