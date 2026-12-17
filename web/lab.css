@@ -1,0 +1,246 @@
+.lab {
+  --line: var(--edge);
+  color: var(--fg);
+  font: 13px/1.55 var(--font);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.workspace .lab {
+  padding: 20px 24px 36px;
+  flex: none;
+}
+.desktop .lab {
+  padding: 0 0 22px;
+}
+.lab-dialog {
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.lab-dialog div {
+  padding: 0;
+}
+.lab .lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.lab .lab-stack {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lab .lab-card {
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 21px;
+  background: var(--surface);
+}
+.lab strong {
+  font:
+    600 11px/1.4 'Geist Mono Variable',
+    monospace;
+  letter-spacing: 1px;
+  color: var(--highlight);
+}
+.lab .lab-card h2 {
+  margin: 5px 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.lab .lab-card h3 {
+  margin: 20px 0 6px;
+  font-size: 14px;
+}
+.lab .lab-card p,
+.lab-dialog p {
+  margin: 6px 0 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.lab .lab-card > .lab-stack,
+.lab .lab-card > label,
+.lab .lab-card > .lab-inline {
+  margin-top: 16px;
+}
+.lab label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 550;
+}
+.lab label span {
+  color: var(--secondary);
+}
+.lab :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font: 13px/1.5 var(--font);
+  background: var(--editor);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  padding: 9px 10px;
+  border-radius: 6px;
+  margin: 0;
+  text-overflow: ellipsis;
+}
+.lab :is(input, select):focus-visible,
+.lab button:focus-visible,
+.lab summary:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 2px;
+}
+.lab small {
+  font: 12px/1.5 var(--font);
+  color: var(--muted);
+  text-align: left;
+}
+.lab code {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: all;
+  color: var(--secondary);
+  font:
+    12px/1.65 'Geist Mono Variable',
+    monospace;
+  margin: 6px 0 0;
+}
+.lab .lab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 14px 0 0;
+}
+.lab > .lab-actions:first-child {
+  margin: 0 0 16px;
+}
+.lab-dialog .lab-actions {
+  margin: 0;
+}
+.lab .lab-row,
+.lab .lab-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.lab .lab-row > div:first-child {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.lab .lab-row .lab-actions {
+  margin: 0;
+}
+.lab .lab-inline {
+  align-items: end;
+}
+.lab .lab-inline label {
+  flex: 1 1 120px;
+}
+.lab .lab-actions button,
+.lab .lab-inline button {
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: 6px;
+  font-weight: 550;
+  color: var(--fg);
+  width: auto;
+  border: 1px solid var(--edge);
+  background: var(--control);
+}
+.lab .lab-actions button.primary {
+  color: var(--ink);
+  background: var(--action);
+  border-color: transparent;
+}
+.lab button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.lab button.lab-link {
+  width: 100%;
+  display: block;
+  color: var(--teal);
+  padding: 10px 0 4px;
+  font-weight: 550;
+}
+.lab .lab-value,
+.lab .lab-note,
+.lab .lab-error:not(:empty) {
+  background: var(--tint);
+  padding: 12px 14px;
+  border-radius: 7px;
+  margin: 12px 0;
+}
+.lab .lab-note b {
+  color: var(--highlight);
+}
+.lab .lab-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--editor);
+  color: var(--teal);
+  font:
+    600 21px/1.5 'Geist Mono Variable',
+    monospace;
+}
+.lab .lab-error:not(:empty),
+.lab .bad {
+  color: var(--negative);
+}
+.lab .lab-error:not(:empty) {
+  background: color-mix(in srgb, var(--negative) 10%, var(--surface));
+}
+.lab details {
+  margin-top: 12px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--edge);
+}
+.lab details summary {
+  cursor: pointer;
+  font-weight: 550;
+  user-select: none;
+}
+.lab details.good summary::marker {
+  color: var(--positive);
+}
+.lab details.skipped {
+  color: var(--muted);
+}
+.lab [inert] {
+  opacity: 0.68;
+}
+.lab [hidden] {
+  display: none;
+}
+dialog a {
+  color: var(--highlight);
+}
+@media (max-width: 1100px) {
+  .lab .lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .workspace .lab {
+    padding: 12px;
+  }
+  .desktop .lab {
+    padding: 0;
+  }
+  .lab .lab-card {
+    padding: 15px;
+  }
+  .lab .lab-actions button {
+    font-size: 12px;
+    padding: 8px;
+  }
+}

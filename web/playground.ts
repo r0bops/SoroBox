@@ -146,12 +146,7 @@ async function uploadFileBytes(file: File): Promise<PlaygroundUploadResponse> {
     body = null;
   }
   if (!response.ok) throw new PlaygroundApiFailure(response.status, errorFromResponse(body));
-  if (
-    typeof body !== 'object' ||
-    body === null ||
-    !('artifact' in body) ||
-    !('created' in body)
-  ) {
+  if (typeof body !== 'object' || body === null || !('artifact' in body) || !('created' in body)) {
     throw new PlaygroundApiFailure(response.status);
   }
   return body as PlaygroundUploadResponse;
@@ -175,8 +170,7 @@ function showFailure(error: unknown): void {
     panel.append(alert, create('p', detail.recovery), create('p', 'No artifact was saved.'));
     if (
       detail.details &&
-      (detail.details.requiredProtocol !== undefined ||
-        detail.details.backendProtocol !== undefined)
+      (detail.details.requiredProtocol !== undefined || detail.details.backendProtocol !== undefined)
     ) {
       const meta = create('dl');
       meta.className = 'playground-meta';
@@ -225,7 +219,7 @@ function badge(text: string, kind: 'supported' | 'unsupported' | 'ready' | 'warn
 
 function typeStatus(type: PlaygroundTypeInfo): HTMLSpanElement {
   return badge(
-    type.supported ? 'Supported' : type.reason ?? `Unsupported type ${type.display}`,
+    type.supported ? 'Supported' : (type.reason ?? `Unsupported type ${type.display}`),
     type.supported ? 'supported' : 'unsupported',
   );
 }
@@ -245,7 +239,10 @@ function functionDetails(fn: PlaygroundFunction): HTMLDetailsElement {
   const summary = create('summary');
   summary.append(
     create('code', fn.signature),
-    badge(fn.callable ? 'Supported signature' : 'Unsupported signature', fn.callable ? 'supported' : 'unsupported'),
+    badge(
+      fn.callable ? 'Supported signature' : 'Unsupported signature',
+      fn.callable ? 'supported' : 'unsupported',
+    ),
   );
   item.append(summary);
   if (fn.doc) item.append(create('p', fn.doc));
@@ -281,16 +278,24 @@ function functionDetails(fn: PlaygroundFunction): HTMLDetailsElement {
   }
   item.append(returns);
   if (fn.unsupportedReason) item.append(create('p', fn.unsupportedReason));
-  item.append(create('p', 'Typed call controls arrive in the next milestones.'));
+
   return item;
 }
 
-function constructorDetails(constructor: PlaygroundConstructor, types: PlaygroundTypeDefinition[]): HTMLElement {
+function constructorDetails(
+  constructor: PlaygroundConstructor,
+  types: PlaygroundTypeDefinition[],
+): HTMLElement {
   if (!constructor.present) return create('p', 'No constructor declared.');
   const item = create('details');
   item.className = 'playground-function';
   const summary = create('summary');
-  summary.append(create('code', constructor.signature), badge('Unsupported constructor', 'unsupported'));
+  summary.append(
+    create('code', constructor.signature),
+    constructor.supported
+      ? badge('Supported constructor', 'supported')
+      : badge('Unsupported constructor', 'unsupported'),
+  );
   item.append(summary);
   if (constructor.doc) item.append(create('p', constructor.doc));
   const args = create('div');
@@ -340,17 +345,23 @@ function typeDefinitionDetails(type: PlaygroundTypeDefinition): HTMLDetailsEleme
 export async function reopenArtifact(id: string) {
   openPanel('Verifying saved contract…');
   try {
-    const response = await fetch('/api/playground/artifacts/' + encodeURIComponent(id), { cache: 'no-store' });
+    const response = await fetch('/api/playground/artifacts/' + encodeURIComponent(id), {
+      cache: 'no-store',
+    });
     if (!response.ok) throw Error();
-    const {artifact} = await response.json();
+    const { artifact } = await response.json();
     if (!artifact.storedBytesVerified) throw Error();
-    if (panel.open && panel.getAttribute('aria-label') === 'Verifying saved contract…') showArtifactDetail(artifact);
+    if (panel.open && panel.getAttribute('aria-label') === 'Verifying saved contract…')
+      showArtifactDetail(artifact);
   } catch {
     void refreshPlayground();
     if (!panel.open || panel.getAttribute('aria-label') !== 'Verifying saved contract…') return;
-    openPanel('Verification failed', 'Deployment blocked. Check the local service or re-upload the original file to restore this record.');
+    openPanel(
+      'Verification failed',
+      'Deployment blocked. Check the local service or re-upload the original file to restore this record.',
+    );
     const retry = create('button', 'Reattach original WASM');
-    retry.onclick = () => reattachLegacyWasm({name:'',hash:id.slice(4),protocol:25},()=>{});
+    retry.onclick = () => reattachLegacyWasm({ name: '', hash: id.slice(4), protocol: 25 }, () => {});
     panel.append(retry);
   }
 }
@@ -364,16 +375,22 @@ export function showArtifactDetail(artifact: PlaygroundArtifact): void {
   const stateRow = create('div');
   stateRow.className = 'playground-summary';
   stateRow.append(
-    badge(
-      artifact.statusLabel,
-      artifact.status === 'ready' ? 'ready' : 'unsupported',
-    ),
+    badge(artifact.statusLabel, artifact.status === 'ready' ? 'ready' : 'unsupported'),
     badge(
       artifact.deployment.ready ? 'Deployment ready' : 'Deployment blocked',
       artifact.deployment.ready ? 'supported' : 'unsupported',
     ),
   );
   panel.append(stateRow);
+  if (artifact.deployment.ready && artifact.storedBytesVerified) {
+    const start = create('button', 'Open in playground');
+    start.className = 'primary';
+    start.onclick = () => {
+      panel.close();
+      location.hash = '#/new/playground/setup/' + artifact.id;
+    };
+    panel.append(start);
+  }
 
   const meta = metaList([
     ['File name', artifact.fileName],
@@ -394,14 +411,17 @@ export function showArtifactDetail(artifact: PlaygroundArtifact): void {
 
   const notice = create(
     'p',
-    'Stage 2.1 verifies and saves this interface only. Deployment and typed calls arrive in the next milestones. Passing inspection does not prove runtime compatibility with a worker. Nothing was executed.',
+    'Interface inspection complete. Nothing was executed. Start a private worker to check runtime compatibility.',
   );
   notice.className = 'playground-notice';
   panel.append(notice);
 
   const constructorSection = create('section');
   constructorSection.className = 'playground-section';
-  constructorSection.append(create('h3', 'Constructor'), constructorDetails(artifact.constructor, artifact.types));
+  constructorSection.append(
+    create('h3', 'Constructor'),
+    constructorDetails(artifact.constructor, artifact.types),
+  );
   panel.append(constructorSection);
 
   const functionsSection = create('section');
@@ -465,10 +485,7 @@ export function showArtifactDetail(artifact: PlaygroundArtifact): void {
   panel.append(footer);
 }
 
-export function handlePlaygroundFile(
-  file: File,
-  onUploaded?: (artifact: PlaygroundArtifact) => void,
-): void {
+export function handlePlaygroundFile(file: File, onUploaded?: (artifact: PlaygroundArtifact) => void): void {
   if (file.size === 0) {
     openPanel('Upload rejected · Empty file', 'The selected WASM file is empty. No artifact was saved.');
     return;
@@ -556,7 +573,7 @@ export function reattachLegacyWasm(
   onVerified: (artifact: PlaygroundArtifact) => void,
 ): void {
   pickWasmFile(async (file) => {
-    if (file.size > state.maxBytes) return openPanel('File too large','Choose a file up to 1 MiB.');
+    if (file.size > state.maxBytes) return openPanel('File too large', 'Choose a file up to 1 MiB.');
     const bytes = await file.arrayBuffer();
     const digest = await sha256Hex(bytes);
     if (digest !== legacy.hash) {
@@ -564,9 +581,7 @@ export function reattachLegacyWasm(
         'Digest mismatch',
         'The selected file does not match this legacy browser record. The record was left unchanged.',
       );
-      panel.append(
-        create('p', `Expected ${legacy.hash.slice(0, 12)}… · Selected ${digest.slice(0, 12)}…`),
-      );
+      panel.append(create('p', `Expected ${legacy.hash.slice(0, 12)}… · Selected ${digest.slice(0, 12)}…`));
       return;
     }
     if (!state.loaded) await refreshPlayground();
@@ -581,7 +596,7 @@ export function reattachLegacyWasm(
           'Browser records stay on this port. Start npm run dev:playground, open the link below and select the file again. Only the expected digest crosses ports. Your original record stays here.',
         ),
       );
-      const link = create('a','Verify in playground');
+      const link = create('a', 'Verify in playground');
       link.href = 'http://127.0.0.1:5191/?reattach=' + encodeURIComponent(legacy.hash) + '#/new/contracts';
       link.target = '_blank';
       link.rel = 'noopener noreferrer';

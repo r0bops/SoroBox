@@ -16,6 +16,8 @@ import {
   reattachLegacyWasm,
 } from './playground';
 import { previews, showResult } from './results';
+import { playground, labRecords } from './lab';
+import { editEnvironment, syncLab, navigate } from './lab-controls';
 import { stage1 } from './stage1';
 import { storageKey } from './storage';
 import { enableWasmDrop, pickWasmFile } from './wasm-file';
@@ -24,6 +26,7 @@ type Icon = keyof typeof icons;
 const sections = {
   overview: ['Overview', 'layout-dashboard'],
   contracts: ['Contracts', 'boxes'],
+  playground: ['Playground', 'terminal'],
   environments: ['Environments', 'layers'],
   actors: ['Actors & variables', 'users'],
   integrations: ['Integrations', 'blocks'],
@@ -125,6 +128,10 @@ function add(kind: Entry['kind']) {
 }
 
 function rows(section: Section): Row[] {
+  const saved = localRows(section);
+  return playgroundState().available ? [...labRecords(section), ...saved] : saved;
+}
+function localRows(section: Section): Row[] {
   const byKind = (...kinds: Entry['kind'][]): Row[] =>
     entries()
       .filter((e) => kinds.includes(e.kind))
@@ -158,11 +165,15 @@ function rows(section: Section): Row[] {
     case 'scenarios':
       return scenarios().map((s) => ({
         name: s.name,
-        detail: s.steps.length + ' steps',
+        detail: 'Browser calculation · ' + s.steps.length + ' steps',
         open: () => editScenario(s, afterEdit),
       }));
     case 'runs':
-      return previews().map((r) => ({ name: r.name, detail: r.time, open: () => showResult(r, afterEdit) }));
+      return previews().map((r) => ({
+        name: r.name,
+        detail: 'Browser calculation · ' + r.time,
+        open: () => showResult(r, afterEdit),
+      }));
     default:
       return [];
   }
@@ -242,7 +253,15 @@ function explorer() {
   const tree = create('aside');
   tree.className = 'explorer';
   const title = block('tree-title');
-  title.append(create('strong', 'Explorer'), button('New scenario', startScenario, 'plus', 'icon-only'));
+  title.append(
+    create('strong', 'Explorer'),
+    button(
+      'New scenario',
+      () => (playgroundState().available ? navigate() : startScenario()),
+      'plus',
+      'icon-only',
+    ),
+  );
   tree.append(title);
   for (const key of ['scenarios', 'contracts', 'environments', 'actors', 'integrations'] as const) {
     const [label, id] = sections[key];
@@ -277,7 +296,9 @@ function overview() {
     [
       'environments',
       'Configure an environment',
-      'Give your private sandbox configuration a name and a description.',
+      playgroundState().available
+        ? 'Name a private sandbox and set actor balances.'
+        : 'Give your private sandbox configuration a name and a description.',
       () => add('Environment'),
       'Add environment',
       'plus',
@@ -285,7 +306,9 @@ function overview() {
     [
       'scenarios',
       'Build your first scenario',
-      'Arrange operations and assertions, then run the calculation locally.',
+      playgroundState().available
+        ? 'Simulate calls, apply private changes and save assertions.'
+        : 'Arrange operations and assertions, then run the calculation locally.',
       startScenario,
       'New scenario',
       'workflow',
@@ -302,7 +325,11 @@ function overview() {
       create('p', count ? count + ' saved in this workspace.' : description),
     );
     const actions = block('actions');
-    actions.append(button(label, action, id, key === 'contracts' ? 'primary' : ''));
+    if (playgroundState().available && key === 'environments')
+      actions.append(button('New private environment', () => editEnvironment(), 'plus'));
+    else if (playgroundState().available && key === 'scenarios')
+      actions.append(button('Build in playground', () => navigate(), 'terminal'));
+    else actions.append(button(label, action, id, key === 'contracts' ? 'primary' : ''));
     if (count)
       actions.append(button('View ' + sections[key][0].toLowerCase(), () => go(key), 'arrow-up-right'));
     else if (key === 'contracts')
@@ -323,11 +350,18 @@ function overview() {
   const note = block('note');
   note.append(
     icon('database'),
-    create('p', 'This workspace is stored in your browser. Local calculations do not submit transactions.'),
+    create(
+      'p',
+      playgroundState().available
+        ? 'Private environments and run reports are stored on this machine.'
+        : 'This workspace is stored in your browser. Local calculations do not submit transactions.',
+    ),
   );
   summary.append(note);
   const testing = button('Test private sandbox', () => go('stage1'), 'activity', 'testing');
   testing.append(icon('chevron-right'));
+  if (playgroundState().available)
+    summary.append(button('Open playground', () => navigate(), 'terminal', 'testing'));
   summary.append(testing);
   container.append(steps, summary);
   return container;
@@ -335,6 +369,7 @@ function overview() {
 
 function sectionContent(section: Exclude<Section, 'overview'>) {
   if (section === 'stage1') return stage1();
+  if (section === 'playground') return playground(upload);
   const area = block('listing');
   if (section === 'settings') {
     for (const item of [
@@ -349,8 +384,7 @@ function sectionContent(section: Exclude<Section, 'overview'>) {
   const actions = block('actions');
   const message = {
     contracts: 'Upload a compiled WASM or add a public contract address to begin.',
-    environments:
-      'Save your first environment configuration. Runtime controls are available through the CLI.',
+    environments: 'Save an environment and configure private actors in the playground.',
     actors: 'Add public identities and reusable values to the workspace.',
     integrations: 'No integration packages are installed. You can add a contract directly from the library.',
     scenarios: 'Create an ordered list of operations and assertions.',
@@ -381,6 +415,26 @@ function sectionContent(section: Exclude<Section, 'overview'>) {
     case 'runs':
       actions.append(button('Open scenarios', () => go('scenarios'), 'workflow'));
       break;
+  }
+  if (playgroundState().available) {
+    if (section === 'environments' || section === 'actors') {
+      actions.replaceChildren(
+        button(
+          section === 'actors' ? 'Configure private actors' : 'New private environment',
+          () => editEnvironment(),
+          'plus',
+          'primary',
+        ),
+      );
+      if (section === 'actors') actions.append(button('Add variable', () => add('Variable'), 'braces'));
+    }
+    if (section === 'scenarios')
+      actions.replaceChildren(
+        button('New private scenario', () => navigate(), 'plus', 'primary'),
+        button('Browser calculation', startScenario, 'workflow'),
+      );
+    if (section !== 'integrations' && section !== 'scenarios')
+      actions.append(button('Open playground', () => navigate(), 'terminal'));
   }
   const records = rows(section);
   if (records.length) {
@@ -431,8 +485,14 @@ function render() {
   tabs.append(button(title, () => go(page), id));
   const heading = block('heading');
   heading.append(create('h1', page === 'overview' ? workspace : name));
+  if (page === 'playground')
+    heading.append(
+      create('p', 'Stage 2 · Private Soroban Fork · Trusted local execution · No public writes'),
+    );
   if (page === 'stage1')
-    heading.append(create('p', 'Statebox · Protocol 25 · Two private workers · Read-only public testnet access'));
+    heading.append(
+      create('p', 'Statebox · Protocol 25 · Two private workers · Read-only public testnet access'),
+    );
   if (page === 'overview')
     heading.append(
       create('p', fresh ? 'Set up your first contract test.' : 'Manage your local contract tests.'),
@@ -450,21 +510,36 @@ function render() {
       page === 'stage1'
         ? 'Checkpoint 1'
         : playgroundState().available
-          ? 'Local playground · Storage only'
+          ? 'Private playground · Trusted local execution'
           : 'No active runtime',
     ),
   );
   app.replaceChildren(header, body, footer);
 }
+window.addEventListener('lab-refresh', () => {
+  if (page !== 'playground') return;
+  app.querySelector('.explorer')?.replaceWith(explorer());
+  const mode = app.querySelector('footer span:last-child');
+  if (mode) mode.textContent = 'Private playground · Trusted local execution';
+});
 enableWasmDrop(handleFile);
 initPlayground(() => {
-  if (!panel.open && page !== 'stage1') render();
+  if (!panel.open && page !== 'stage1' && page !== 'playground') render();
+  if (playgroundState().available)
+    void syncLab()
+      .then(() => {
+        if (!panel.open && page !== 'stage1' && page !== 'playground') render();
+      })
+      .catch(() => {});
   const hash = new URLSearchParams(location.search).get('reattach');
   if (playgroundState().available && hash && /^[a-f0-9]{64}$/.test(hash)) {
-    history.replaceState(null,'',location.pathname+location.hash);
-    openPanel('Reattach WASM','Select the original file. Its SHA-256 must match the browser record before you can save it.');
-    panel.append(create('code',hash));
-    option('Choose original WASM',()=>reattachLegacyWasm({name:'',hash,protocol:25},()=>{}));
+    history.replaceState(null, '', location.pathname + location.hash);
+    openPanel(
+      'Reattach WASM',
+      'Select the original file. Its SHA-256 must match the browser record before you can save it.',
+    );
+    panel.append(create('code', hash));
+    option('Choose original WASM', () => reattachLegacyWasm({ name: '', hash, protocol: 25 }, () => {}));
   }
 });
 window.addEventListener('hashchange', render);
@@ -472,7 +547,7 @@ window.addEventListener('storage', (event) => {
   if (event.key !== themeKey) render();
 });
 panel.addEventListener('close', () => {
-  if (!panel.open && page !== 'stage1') render();
+  if (!panel.open && page !== 'stage1' && page !== 'playground') render();
 });
 window.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

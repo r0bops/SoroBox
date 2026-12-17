@@ -66,9 +66,7 @@ test('ordinary preview rejects playground mutations and preserves legacy metadat
     ({ hash }) => {
       localStorage.setItem(
         'sorobox.local.v1.metadata',
-        JSON.stringify([
-          { name: 'statebox.wasm', protocol: 25, hash, functions: ['get', 'set'] },
-        ]),
+        JSON.stringify([{ name: 'statebox.wasm', protocol: 25, hash, functions: ['get', 'set'] }]),
       );
     },
     { hash: stateboxHash },
@@ -89,7 +87,7 @@ test('uploads real fixtures, deduplicates, rejects Protocol 28 and shows verifie
   request,
 }) => {
   await page.goto(`${playground}/#/new/contracts`);
-  await expect(page.locator('footer')).toContainText('Local playground · Storage only');
+  await expect(page.locator('footer')).toContainText('Private playground');
 
   // Choose file + explicit save: Statebox
   await chooseUpload(page, stateboxPath);
@@ -170,10 +168,9 @@ test('uploads real fixtures, deduplicates, rejects Protocol 28 and shows verifie
   await saveChosenFile(page);
   dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Unsupported signature', { timeout: 10_000 });
-  await expect(dialog).toContainText('Deployment blocked');
+  await expect(dialog).toContainText('Deployment ready');
   await expect(dialog).toContainText('__constructor(seed: u64)');
-  await expect(dialog).toContainText('Unsupported constructor');
-  await expect(dialog).toContainText('Contract declares a constructor');
+  await expect(dialog).toContainText('Supported constructor');
   const echo = dialog.locator('.playground-function').filter({ hasText: 'echo(data: bytes) -> bytes' });
   await echo.locator('summary').click();
   await expect(echo).toContainText('Unsupported type bytes.');
@@ -211,9 +208,7 @@ test('legacy browser metadata requires a matching digest to reattach', async ({ 
     ({ hash }) => {
       localStorage.setItem(
         'sorobox.local.v1.metadata',
-        JSON.stringify([
-          { name: 'is_above.wasm', protocol: 25, hash, functions: ['is_above'] },
-        ]),
+        JSON.stringify([{ name: 'is_above.wasm', protocol: 25, hash, functions: ['is_above'] }]),
       );
     },
     { hash: isAboveHash },
@@ -236,9 +231,7 @@ test('legacy browser metadata requires a matching digest to reattach', async ({ 
   await expect(dialog).toContainText('Digest mismatch');
   await expect(dialog).toContainText('record was left unchanged');
   expect(
-    await page.evaluate(() =>
-      JSON.parse(localStorage.getItem('sorobox.local.v1.metadata') ?? '[]').length,
-    ),
+    await page.evaluate(() => JSON.parse(localStorage.getItem('sorobox.local.v1.metadata') ?? '[]').length),
   ).toBe(1);
   await dialog.locator('h2 button').click();
 
@@ -256,35 +249,82 @@ test('legacy browser metadata requires a matching digest to reattach', async ({ 
   await closeDetail(page);
   await expect(page.locator('.record').filter({ hasText: 'Legacy metadata' })).toHaveCount(0);
   expect(
-    await page.evaluate(() =>
-      JSON.parse(localStorage.getItem('sorobox.local.v1.metadata') ?? '[]').length,
-    ),
+    await page.evaluate(() => JSON.parse(localStorage.getItem('sorobox.local.v1.metadata') ?? '[]').length),
   ).toBe(0);
 });
 
-test('a digest can move between origins without copying a browser record',async({page})=>{
+test('a digest can move between origins without copying a browser record', async ({ page }) => {
   await page.goto('/#/new/contracts');
-  await chooseUpload(page,isAbovePath);
-  await page.getByRole('button',{name:/Save metadata only/}).click();
-  await page.locator('.record').filter({hasText:'Legacy metadata'}).click();
-  const [file]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:/Reattach WASM/}).click()]);
+  await chooseUpload(page, isAbovePath);
+  await page.getByRole('button', { name: /Save metadata only/ }).click();
+  await page.locator('.record').filter({ hasText: 'Legacy metadata' }).click();
+  const [file] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: /Reattach WASM/ }).click(),
+  ]);
   await file.setFiles(isAbovePath);
-  const link=await page.getByRole('link',{name:'Verify in playground'}).getAttribute('href');
-  await page.goto(link!.replace('5191','5192'));
-  const [original]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Choose original WASM'}).click()]);
+  const link = await page.getByRole('link', { name: 'Verify in playground' }).getAttribute('href');
+  await page.goto(link!.replace('5191', '5192'));
+  const [original] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Choose original WASM' }).click(),
+  ]);
   await original.setFiles(isAbovePath);
   await saveChosenFile(page);
   await expect(page.getByRole('dialog')).toContainText(isAboveHash);
   await page.goto('/#/new/contracts');
-  await expect(page.locator('.record').filter({hasText:'Legacy metadata'})).toHaveCount(1);
+  await expect(page.locator('.record').filter({ hasText: 'Legacy metadata' })).toHaveCount(1);
 });
 
-test('reopening a cached row checks the saved bytes again', async ({page})=>{
-  await page.goto(playground+'/#/new/contracts');
-  const row=page.locator('.record').filter({hasText:'is_above.wasm'});
+test('reopening a cached row checks the saved bytes again', async ({ page }) => {
+  await page.goto(playground + '/#/new/contracts');
+  const row = page.locator('.record').filter({ hasText: 'is_above.wasm' });
   await expect(row).toBeVisible();
-  await page.route('**/api/playground/artifacts/art_*',route=>route.fulfill({status:500,json:{error:{code:'ARTIFACT_CORRUPT'}}}));
+  await page.route('**/api/playground/artifacts/art_*', (route) =>
+    route.fulfill({ status: 500, json: { error: { code: 'ARTIFACT_CORRUPT' } } }),
+  );
   await row.click();
   await expect(page.getByRole('dialog')).toContainText('Deployment blocked');
   await expect(page.getByRole('dialog')).not.toContainText('Deployment ready');
+});
+
+test('the playground builds and reopens a typed private plan without starting Docker', async ({
+  page,
+  request,
+}) => {
+  await page.goto(playground + '/#/new/contracts');
+  await page.locator('.record').filter({ hasText: 'sorobox_statebox.wasm' }).first().click();
+  await page.getByRole('button', { name: 'Open in playground' }).click();
+  const lab = page.locator('.center');
+  await lab.getByRole('button', { name: 'New environment', exact: true }).click();
+  await page.getByLabel('Environment name').fill('Draft environment');
+  await page.getByRole('button', { name: '+ Add actor' }).click();
+  await page.getByLabel('Initial XLM').last().fill('1.0000001');
+  await page.getByRole('button', { name: 'Save environment' }).click();
+  await lab.getByRole('button', { name: 'Build scenario' }).click();
+  await page.getByLabel('Scenario name').fill('Draft assertion');
+  const dialog = page.getByRole('dialog');
+  await lab.getByText('+ Add step').click();
+  await dialog.getByLabel('Function', { exact: true }).selectOption('get');
+  await dialog.getByText('Save step').click();
+  await lab.getByText('+ Add step').click();
+  await dialog.getByLabel('Function', { exact: true }).selectOption('set');
+  await dialog.getByLabel('Actor', { exact: true }).selectOption('Bob');
+  await dialog.getByLabel('Operation').selectOption('apply');
+  await dialog.getByLabel('value source').selectOption({ label: 'Step 1 · get result' });
+  await dialog.getByText('Save step').click();
+  await lab.getByText('Save scenario').click();
+  await expect(lab.getByText('Run all', { exact: true })).toBeEnabled();
+  await page.reload();
+  await expect(lab.getByText(/apply · Bob · set/)).toBeVisible();
+  await lab.getByText('Run all', { exact: true }).click();
+  await expect(dialog).toContainText('1 private write');
+  await dialog.getByText('Cancel').click();
+  await expect(page.getByLabel('Scenario name')).toHaveValue('Draft assertion');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await lab.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  const state = await (await request.get(playground + '/api/playground/lab')).json();
+  expect(state.live).toHaveLength(0);
+  expect(state.scenarios[0].steps[1].args[0].ref).toBe(state.scenarios[0].steps[0].id);
+  expect((await request.post('/api/playground/lab')).status()).toBe(403);
 });
