@@ -1,6 +1,7 @@
 // Run with two trusted, local Kite canvas exports in Workbench, Desktop order.
 // Keep only presentational layers. Reuse identical sections across screens.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { themedLayers } from './kite-palette.mjs';
 
 const styles = new Map();
 const icons = new Map();
@@ -62,6 +63,6 @@ for (const [html, id] of fragments) {
 for (const view of Object.values(screens)) for (const screen of Object.values(view)) screen.html = inline(screen.html);
 for (const [id, html] of original) if (counts.get(html) === 1) delete parts[id];
 const write = (name, value) => writeFileSync(new URL('../web/design/' + name, import.meta.url), value + '\n');
-write('layers.css', [...styles].map(([rules, id]) => '.' + id + '{' + rules + '}').join('\n'));
-write('vectors.json', JSON.stringify(Object.fromEntries([...icons].map(([svg, id]) => [id, svg])), null, 2));
+write('layers.css', themedLayers([...styles].map(([rules, id]) => '.' + id + '{' + rules + '}').join('\n')));
+write('vectors.json', JSON.stringify(Object.fromEntries([...icons].map(([svg, id]) => [id, themedLayers(svg)])), null, 2));
 write('screens.json', JSON.stringify({ screens, parts }, null, 2));
