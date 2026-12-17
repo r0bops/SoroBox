@@ -3,7 +3,7 @@ import '@fontsource-variable/geist-mono';
 import './common.css';
 import './workspace.css';
 import icons from './icons.json';
-import logo from './mark.svg';
+import { appearance, themeKey } from './theme';
 import { app, panel, create, form, option, openPanel, showReport, type Action } from './ui';
 import { chooseFile, details, enableDrop, library } from './artifacts';
 import { editScenario, newScenario, scenarios } from './scenarios';
@@ -38,7 +38,7 @@ function entries(): Entry[] {
   return JSON.parse(localStorage.getItem(entriesKey) ?? '[]');
 }
 const workspaceName = () => localStorage.getItem(storageKey('name')) || 'Untitled workspace';
-let light = localStorage.getItem(storageKey('layout')) === 'desktop';
+let desktop = localStorage.getItem(storageKey('layout')) === 'desktop';
 let page: Section = 'overview';
 
 function go(destination: Section) {
@@ -145,8 +145,8 @@ function rows(section: Section): Row[] {
 }
 
 function layout() {
-  light = !light;
-  localStorage.setItem(storageKey('layout'), light ? 'desktop' : 'workbench');
+  desktop = !desktop;
+  localStorage.setItem(storageKey('layout'), desktop ? 'desktop' : 'workbench');
   render();
 }
 function rename() {
@@ -159,7 +159,7 @@ function rename() {
 function workspaceMenu() {
   openPanel(workspaceName(), 'Local workspace · This browser');
   option('Rename workspace', rename);
-  option(light ? 'Workbench' : 'Desktop', layout, light ? 'Dark editor' : 'Light workspace');
+  option(desktop ? 'Workbench' : 'Desktop', layout, desktop ? 'Editor layout' : 'Dashboard layout');
   option('Checkpoint 1 report', showReport, 'Local CLI');
   option('Settings', () => go('settings'));
 }
@@ -311,7 +311,7 @@ function sectionContent(section: Exclude<Section, 'overview'>) {
   if (section === 'settings') {
     for (const item of [
       { name: 'Workspace name', detail: workspaceName(), open: rename },
-      { name: 'Switch layout', detail: light ? 'Desktop' : 'Workbench', open: layout },
+      { name: 'Switch layout', detail: desktop ? 'Desktop' : 'Workbench', open: layout },
       { name: 'Checkpoint 1 report', detail: 'Local CLI', open: showReport },
     ])
       area.append(itemRow(item, 'settings-2'));
@@ -373,20 +373,18 @@ function sectionContent(section: Exclude<Section, 'overview'>) {
 function render() {
   panel.close();
   const [, layout, route] = location.hash.split('/');
-  if (layout === 'desktop' || layout === 'workbench') light = layout === 'desktop';
+  if (layout === 'desktop' || layout === 'workbench') desktop = layout === 'desktop';
   page = pages.find((key) => key === route) ?? 'overview';
   const [name, id] = sections[page];
   const fresh = !pages.some((key) => rows(key).length);
   const title = page === 'overview' && fresh ? 'Welcome' : name;
   const workspace = workspaceName();
   document.title = title + ' · SoroBox';
-  app.className = 'workspace ' + (light ? 'desktop' : 'workbench');
+  app.className = 'workspace ' + (desktop ? 'desktop' : 'workbench');
   const header = create('header');
   const brand = button('SoroBox', () => go('overview'), undefined, 'brand');
-  const image = create('img');
-  image.src = logo;
-  image.alt = '';
-  brand.prepend(image);
+  const { logo, toggle } = appearance(desktop);
+  brand.prepend(logo);
   const menu = button(workspace, workspaceMenu, 'folder', 'menu');
   menu.append(icon('chevron-down'));
   const finder = button('Search workspace', search, 'search', 'finder');
@@ -396,6 +394,7 @@ function render() {
     menu,
     finder,
     button('Local workspace', workspaceMenu, 'database', 'location'),
+    toggle,
     button('Toggle explorer', () => app.classList.toggle('toggle-tree'), 'panel-left', 'icon-only'),
   );
   const body = block('body');
@@ -422,7 +421,9 @@ function render() {
 }
 enableDrop(() => go('contracts'));
 window.addEventListener('hashchange', render);
-window.addEventListener('storage', render);
+window.addEventListener('storage', (event) => {
+  if (event.key !== themeKey) render();
+});
 panel.addEventListener('close', () => {
   if (!panel.open) render();
 });
