@@ -1,5 +1,5 @@
 [workspace]
-members = ["statebox", "is_above", "playground_edge"]
+members = ["statebox", "is_above", "playground_edge", "balances"]
 resolver = "2"
 
 [workspace.dependencies]

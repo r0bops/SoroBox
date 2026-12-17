@@ -18,6 +18,7 @@ cp "$ROOT/contracts/target/wasm32v1-none/release/sorobox_statebox.wasm" "$ART/so
 node "$ROOT/ops/make-incompatible.mjs" "$ART/sorobox_statebox.wasm" "$ART/sorobox_statebox_protocol28.wasm"
 cp "$ROOT/contracts/target/wasm32v1-none/release/sorobox_is_above.wasm" "$FIXTURES/is_above.wasm"
 cp "$ROOT/contracts/target/wasm32v1-none/release/sorobox_playground_edge.wasm" "$FIXTURES/playground_edge.wasm"
+cp "$ROOT/contracts/target/wasm32v1-none/release/sorobox_balances.wasm" "$FIXTURES/balances.wasm"
 
 echo "fixture: $(sha256sum "$ART/sorobox_statebox.wasm" | awk '{print $1}')  $ART/sorobox_statebox.wasm"
 echo "incompatible: $(sha256sum "$ART/sorobox_statebox_protocol28.wasm" | awk '{print $1}')  $ART/sorobox_statebox_protocol28.wasm"
