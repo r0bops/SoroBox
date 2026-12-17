@@ -1,15 +1,7 @@
 .workspace {
-  --bg: #18191d;
-  --surface: #191a1e;
-  --rail: #121315;
-  --side: #16171a;
-  --line: #303238;
-  --fg: #e5e6e9;
-  --sub: #acafba;
-  --action: #ff974d;
-  --tint: #ff974d15;
-  --control: #24252a;
-  --button-text: #21170f;
+  --bg: var(--editor);
+  --line: var(--edge);
+  --sub: var(--muted);
   display: flex;
   flex-direction: column;
   height: 100dvh;
@@ -17,22 +9,7 @@
   color: var(--fg);
   font-size: 14px;
 }
-.workspace.desktop {
-  color-scheme: light;
-  --bg: #f8fafc;
-  --surface: white;
-  --line: #e2e8f0;
-  --fg: #0f172a;
-  --sub: #526177;
-  --action: #4f46e5;
-  --tint: #4f46e512;
-  --control: white;
-  --button-text: white;
-}
-.desktop ~ dialog {
-  color-scheme: light;
-}
-.workspace button {
+.workspace button:where(:not(.theme-switch)) {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -45,8 +22,8 @@
   text-align: left;
   min-width: 0;
 }
-.workspace button:hover {
-  background-color: #969aab18;
+.workspace button:where(:not(.theme-switch)):hover {
+  background-color: var(--hover);
 }
 .workspace button span {
   white-space: nowrap;
@@ -82,7 +59,7 @@
   height: 50px;
   flex: none;
   gap: 10px;
-  background: var(--surface);
+  background: var(--chrome);
   border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
@@ -94,14 +71,11 @@
   border-right: 1px solid var(--line);
   flex: none;
 }
-.workspace .brand img {
-  width: 26px;
-}
 .workspace .menu {
   max-width: 265px;
   padding-inline: 5px;
 }
-.workspace header button:not(.brand) {
+.workspace header button:not(.brand, .theme-switch) {
   border-radius: 5px;
 }
 .workspace .finder {
@@ -120,10 +94,7 @@
     monospace;
 }
 .workspace .location {
-  color: #56d8c5;
-}
-.desktop.workspace .location {
-  color: #087465;
+  color: var(--teal);
 }
 .workspace .icon-only {
   padding: 7px;
@@ -148,7 +119,7 @@
   padding: 8px 0;
   background: var(--rail);
   border-right: 1px solid var(--line);
-  color: #a8abb5;
+  color: var(--muted);
   overflow: auto;
 }
 .workspace nav button {
@@ -166,14 +137,14 @@
 }
 .workspace nav button[aria-current],
 .workspace .explorer button[aria-current] {
-  border-color: var(--action);
+  border-color: var(--highlight);
   background: var(--tint);
-  color: var(--action);
+  color: var(--highlight);
 }
 .workspace .explorer {
   width: 224px;
   background: var(--side);
-  color: #d0d2d9;
+  color: var(--secondary);
   font-size: 13.5px;
   padding: 0;
 }
@@ -233,7 +204,7 @@
 }
 .workspace .tabs i,
 .workspace .steps strong {
-  color: var(--action);
+  color: var(--highlight);
 }
 .workspace .heading {
   padding: 20px 24px;
@@ -282,7 +253,7 @@
     monospace;
 }
 .workspace .steps strong:has(i) {
-  color: #26b49b;
+  color: var(--positive);
 }
 .workspace .actions {
   margin-top: 18px;
@@ -299,11 +270,11 @@
 }
 .workspace .actions button.primary {
   background: var(--action);
-  color: var(--button-text);
+  color: var(--ink);
   font-weight: 650;
 }
 .workspace .actions button:hover {
-  filter: brightness(1.12);
+  border-color: var(--highlight);
 }
 .workspace .summary {
   background: var(--surface);
@@ -355,7 +326,7 @@
   padding: clamp(42px, 12vh, 130px) 20px;
 }
 .workspace .empty > i {
-  color: var(--action);
+  color: var(--highlight);
   margin-bottom: 18px;
   width: 32px;
   height: 32px;
@@ -389,21 +360,16 @@
   margin-left: auto;
 }
 .desktop.workspace nav {
-  background: #0b1220;
+  background: var(--side);
   width: 232px;
   padding: 22px 16px;
-  color: #c1cde0;
+  color: var(--secondary);
   gap: 5px;
 }
 .desktop.workspace nav button {
   border-radius: 8px;
   justify-content: start;
   gap: 13px;
-}
-.desktop.workspace nav button[aria-current] {
-  background: #252653;
-  color: #fff;
-  border-color: #958aff;
 }
 .desktop.workspace nav i {
   width: 17px;
@@ -429,7 +395,7 @@
   align-items: start;
 }
 .desktop.workspace :is(.summary, .steps, .listing) {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
@@ -512,6 +478,9 @@
   }
   .workspace .brand {
     padding-right: 8px;
+  }
+  .workspace .menu span {
+    max-width: 24vw;
   }
   .workspace .brand span,
   .workspace footer span:first-of-type,

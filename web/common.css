@@ -1,14 +1,95 @@
 :root {
   --font: 'Geist Variable', sans-serif;
-  --navy: #0b1220;
   --radius: 12px;
-  --accent: #4f46e5;
-  --chrome: #191a1e;
-  --editor: #18191d;
-  --edge: #303238;
+  --brand: #ff7100;
+  --action: #ff821f;
+  --ink: #201205;
+  --editor: #141416;
+  --chrome: #19191c;
+  --rail: #0d0d0f;
+  --side: #111113;
+  --surface: #1c1c20;
+  --control: #252529;
+  --edge: #323236;
+  --border: #45454c;
+  --fg: #f3f3f5;
+  --secondary: #d1d1d8;
+  --muted: #aaabb5;
+  --highlight: #ffa056;
+  --tint: #382619;
+  --positive: #77d9a2;
+  --teal: #65d7ca;
+  --warning: #f4c476;
+  --negative: #ff8983;
+  --scroll: #525259;
+  --hover: #a1a1aa18;
   font-family: var(--font);
   background: var(--editor);
   color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --action: #ff7914;
+  --editor: #f7f7f8;
+  --chrome: #fff;
+  --rail: #fafafa;
+  --side: #fff;
+  --surface: #fff;
+  --control: #f3f3f5;
+  --edge: #e1e1e6;
+  --border: #cdced5;
+  --fg: #19191e;
+  --secondary: #373842;
+  --muted: #5c5e6b;
+  --highlight: #aa4500;
+  --tint: #ffeedf;
+  --positive: #167345;
+  --teal: #067367;
+  --warning: #8b4e05;
+  --negative: #ba2b2b;
+  --scroll: #c3c3ca;
+  --hover: #27272a0d;
+  color-scheme: light;
+}
+.brand-mark {
+  display: block;
+  width: 38px;
+  height: 38px;
+  margin-inline: -5px;
+  flex: none;
+  mix-blend-mode: screen;
+}
+[data-theme='light'] .brand-mark {
+  mix-blend-mode: multiply;
+}
+button.theme-switch {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  padding: 2px;
+  border-radius: 18px;
+  color: var(--muted);
+  background: var(--rail);
+  border: 1px solid var(--edge);
+}
+button.theme-switch:hover {
+  border-color: var(--border);
+}
+button.theme-switch svg {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: 50%;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.theme-switch[aria-checked='true'] svg:last-child,
+.theme-switch[aria-checked='false'] svg:first-child {
+  background: var(--action);
+  color: var(--ink);
 }
 * {
   box-sizing: border-box;
@@ -17,7 +98,7 @@ body {
   margin: 0;
 }
 * {
-  scrollbar-color: #555861 transparent;
+  scrollbar-color: var(--scroll) transparent;
   scrollbar-width: thin;
 }
 
@@ -29,14 +110,14 @@ button {
 }
 [role='button']:hover,
 [role='button'][aria-pressed='true'] {
-  box-shadow: inset 0 0 0 999px #9d9daf18;
+  box-shadow: inset 0 0 0 999px var(--hover);
   filter: brightness(1.12);
 }
-.desktop [role='button']:hover {
+[data-theme='light'] [role='button']:hover {
   filter: brightness(0.95);
 }
 :focus-visible {
-  outline: 2px solid var(--ember, #818cf8);
+  outline: 2px solid var(--brand);
   outline-offset: -2px;
 }
 [role='button'] > svg {
@@ -52,11 +133,9 @@ i[role='button'] {
 }
 dialog,
 output:not(:empty) {
-  --line: #ffffff22;
-  --highlight: #ffab70;
-  --muted: #b6b9c3;
-  color: #eff0f4;
-  background: #1e2025;
+  --line: var(--edge);
+  color: var(--fg);
+  background: var(--surface);
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -64,14 +143,6 @@ output:not(:empty) {
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
-}
-.desktop ~ dialog,
-.desktop ~ output:not(:empty) {
-  --line: #dce3ee;
-  --highlight: #4f46e5;
-  --muted: #475569;
-  background: white;
-  color: var(--navy);
 }
 dialog {
   width: min(520px, 94vw);
@@ -140,21 +211,7 @@ dialog form button {
   font-weight: 600;
 }
 dialog [role='alert'] {
-  color: #ee634b;
-}
-dialog {
-  --surface: #17181c;
-  --action: #ff974d;
-  --ink: #241608;
-  --positive: #66e4bc;
-  --warning: #ffcd71;
-}
-.desktop ~ dialog {
-  --surface: #f8fafc;
-  --action: #4f46e5;
-  --ink: white;
-  --positive: #047857;
-  --warning: #92400e;
+  color: var(--negative);
 }
 dialog h2 {
   font-size: 20px;
@@ -178,7 +235,7 @@ dialog dl {
   display: grid;
   grid-template-columns: minmax(100px, 38%) 1fr;
   margin: 12px 0;
-  background: var(--surface);
+  background: var(--editor);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
@@ -235,7 +292,7 @@ dialog button:focus-visible {
   outline-offset: 1px;
 }
 dialog input {
-  background: var(--surface);
+  background: var(--editor);
 }
 dialog small {
   text-align: right;
@@ -270,10 +327,10 @@ dialog .result.pending strong {
 }
 dialog .result.failed::before {
   content: '×';
-  color: #ef5959;
+  color: var(--negative);
 }
 dialog .result.failed strong {
-  color: #ef5959;
+  color: var(--negative);
 }
 dialog .result + .result {
   border-top: 1px solid var(--line);
