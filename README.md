@@ -30,7 +30,17 @@ The probe runs automatically from preflight through cleanup. Use **Previous** an
 
 **Test logs** follows the current run. Scroll up to pause automatic scrolling. **Issues only** filters for warnings and errors, and **Copy logs** copies the visible entries with the run ID and UTC timestamps. The panel displays local time. Older checks without a recorded time show a dash. Relay retries appear during startup. Expected relay denials in the isolation test are informational. The console shows up to 500 entries and omits raw request bodies, machine paths and upstream addresses.
 
-Reports are local to this machine in `artifacts/checkpoint1/`. Each run updates `report.json` and `summary.md`. Successful runs also update `last-passed.json`. If startup stalls, check the server terminal and the worker's `relay.jsonl` under `runs/`. The Docker relay needs outbound HTTPS access to Stellar testnet.
+Reports are local to this machine in `artifacts/checkpoint1/`. Each run updates `report.json` and `summary.md`. Successful runs also update `last-passed.json`. If startup stalls, check the server terminal and the worker's `relay.jsonl` under `runs/`. By default the Docker relay needs outbound HTTPS access to Stellar testnet.
+
+#### Docker connection timeouts
+
+If both relays report `UND_ERR_CONNECT_TIMEOUT` on `getLatestLedger` while the host can reach Stellar testnet, Linux users with a local Docker daemon can opt into host-assisted reads. Start the dashboard with this command after stopping any existing server on port 5190.
+
+```sh
+SOROBOX_RELAY_TRANSPORT=host npm run dev:stage1
+```
+
+For a terminal run, use `SOROBOX_RELAY_TRANSPORT=host npm run checkpoint1`. The worker and relay containers stay on their internal networks. Only the relays mount a temporary Unix socket. The host repeats the same four-method read policy and connects over HTTPS to the default Stellar testnet RPC. This mode rejects custom RPC destinations. The socket closes at teardown. Omit the environment variable to use direct Docker egress again.
 
 ### Development checks
 

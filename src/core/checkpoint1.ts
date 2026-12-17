@@ -9,7 +9,8 @@ import { dockerImageId, dockerOutput } from './docker.js';
 import { assertCompatible, inspectArtifact } from './artifacts.js';
 import { ArtifactCompatibilityError, WorkerStartupError } from './errors.js';
 import { firstLine } from './process.js';
-import { PublicReadClient, TESTNET_PASSPHRASE } from './public-rpc.js';
+import { startHostReads } from '../backends/fork/host-reads.js';
+import { DEFAULT_PUBLIC_RPC, PublicReadClient, TESTNET_PASSPHRASE } from './public-rpc.js';
 import { ForkWorker } from '../backends/fork/worker.js';
 import { PrivateSandbox } from '../backends/fork/private-sandbox.js';
 import type { CheckpointEvent, CheckpointEventInput } from './checkpoint-events.js';
@@ -107,7 +108,13 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     .toString(36)
     .slice(2, 8)}`;
   const publicRpcUrl =
-    options.publicRpcUrl ?? process.env.SOROBOX_PUBLIC_RPC ?? 'https://soroban-testnet.stellar.org';
+    options.publicRpcUrl ?? process.env.SOROBOX_PUBLIC_RPC ?? DEFAULT_PUBLIC_RPC;
+  const transport = process.env.SOROBOX_RELAY_TRANSPORT ?? 'docker';
+  if (transport !== 'docker' && transport !== 'host')
+    throw Error('Expected SOROBOX_RELAY_TRANSPORT=docker or host');
+  if (transport === 'host' && (process.platform !== 'linux' || publicRpcUrl !== DEFAULT_PUBLIC_RPC))
+    throw Error('Host reads require Linux and the default Stellar testnet RPC');
+  let hostReads: Awaited<ReturnType<typeof startHostReads>> | undefined;
   const artifactDir = resolve(root, 'artifacts/checkpoint1');
   const stateboxPath = resolve(artifactDir, 'sorobox_statebox.wasm');
   const incompatiblePath = resolve(artifactDir, 'sorobox_statebox_protocol28.wasm');
@@ -275,7 +282,12 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
       { sha256: incompatible.sha256, bytes: incompatible.bytes, envMeta: incompatible.envMetaRaw },
     );
 
+    if (transport === 'host') {
+      hostReads = await startHostReads();
+      limitations.push('The read relays used the local host for HTTPS via a private Unix socket.');
+    }
     const baseWorkerOptions = {
+      readSocket: hostReads?.path,
       sessionId: runId,
       rootDir: root,
       forkBinary,
@@ -292,7 +304,11 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
       callTimeoutMs: 20_000,
     };
 
-    phase(1, 8, 'starting two isolated workers', runId);
+    phase(
+      1, 8,
+      hostReads ? 'starting two isolated workers with host-assisted testnet reads' : 'starting two isolated workers',
+      runId,
+    );
     const started = await Promise.allSettled([
       ForkWorker.start({ ...baseWorkerOptions, id: 'a' }),
       ForkWorker.start({ ...baseWorkerOptions, id: 'b' }),
@@ -960,6 +976,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
         // Preserve the original failure; teardown evidence is recorded where possible.
       }
     }
+    await hostReads?.close();
     for (const name of ['bad-startup']) {
       const workerNames = await dockerOutput([
         'ps',

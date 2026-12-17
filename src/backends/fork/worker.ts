@@ -22,6 +22,7 @@ export interface ForkWorkerOptions {
   workerRpcScript: string;
   rawHttpScript: string;
   egressNetwork: string;
+  readSocket?: string;
   upstreamUrl: string;
   expectedNetworkPassphrase: string;
   expectedProtocol: number;
@@ -119,7 +120,15 @@ export class ForkWorker {
 
   private async bootstrap(): Promise<void> {
     this.startedAt = new Date().toISOString();
-    const upstream = this.options.upstreamUrl;
+    const {readSocket, upstreamUrl} = this.options;
+    const destination = readSocket
+      ? [
+          '--mount',
+          `type=bind,src=${readSocket},dst=/opt/rpc.sock,readonly`,
+          '-e',
+          'SOROBOX_READ_SOCKET=/opt/rpc.sock',
+        ]
+      : ['-e', 'SOROBOX_UPSTREAM=' + upstreamUrl];
 
     await docker([
       'network',
@@ -167,8 +176,7 @@ export class ForkWorker {
       `${this.auditDir}:/audit:rw`,
       '-e',
       `SOROBOX_RELAY_PORT=${this.relayPort}`,
-      '-e',
-      `SOROBOX_UPSTREAM=${upstream}`,
+      ...destination,
       '-e',
       'SOROBOX_AUDIT=/audit/relay.jsonl',
       '--entrypoint',
@@ -177,7 +185,7 @@ export class ForkWorker {
       '/opt/relay-server.js',
     ]);
 
-    await docker(['network', 'connect', this.options.egressNetwork, this.relayName]);
+    if (!readSocket) await docker(['network', 'connect', this.options.egressNetwork, this.relayName]);
     await this.waitForRelay();
 
     const workerUpstream =

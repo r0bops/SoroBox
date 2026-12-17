@@ -7,11 +7,9 @@
  * URL. Batches, writes, arbitrary methods, redirects and oversized payloads
  * are rejected locally and never forwarded.
  */
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import { appendFileSync } from 'node:fs';
 import { setDefaultResultOrder } from 'node:dns';
-
-setDefaultResultOrder('ipv4first');
 
 const PORT = Number(process.env.SOROBOX_RELAY_PORT ?? '8787');
 const UPSTREAM = process.env.SOROBOX_UPSTREAM ?? '';
@@ -19,11 +17,6 @@ const AUDIT_PATH = process.env.SOROBOX_AUDIT ?? '';
 const MAX_REQUEST_BYTES = 2 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const ALLOWED = new Set(['getNetwork', 'getLatestLedger', 'getLedgers', 'getLedgerEntries']);
-
-if (!UPSTREAM) {
-  console.error('relay: SOROBOX_UPSTREAM is required');
-  process.exit(2);
-}
 
 type AuditEvent = {
   ts: string;
@@ -52,23 +45,12 @@ function audit(event: AuditEvent): void {
   }
 }
 
-function jsonRpcError(
-  res: ServerResponse,
-  id: unknown,
-  code: number,
-  message: string,
-): void {
+function jsonRpcError(res: ServerResponse, id: unknown, code: number, message: string): void {
   res.writeHead(200, { 'content-type': 'application/json' });
   res.end(JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code, message } }));
 }
 
-function deny(
-  res: ServerResponse,
-  event: AuditEvent,
-  id: unknown,
-  code: number,
-  message: string,
-): void {
+function deny(res: ServerResponse, event: AuditEvent, id: unknown, code: number, message: string): void {
   audit({ ...event, decision: 'deny', forwarded: false, reason: message });
   jsonRpcError(res, id, code, message);
 }
@@ -91,7 +73,47 @@ function collect(req: IncomingMessage): Promise<{ body: string; bytes: number; t
   });
 }
 
-const server = createServer(async (req, res) => {
+// The relay container can reach a second, equally restricted read relay on
+// a per-run Unix socket. Never pass request headers or a URL from the worker.
+export function socketRead(socketPath: string, body: string): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(
+      {
+        socketPath,
+        path: '/',
+        method: 'POST',
+        signal: AbortSignal.timeout(20_000),
+        headers: { 'content-type': 'application/json' },
+      },
+      (response) => {
+        const chunks: Buffer[] = [];
+        let bytes = 0;
+        response.on('data', (chunk: Buffer) => {
+          bytes += chunk.length;
+          if (bytes > MAX_RESPONSE_BYTES) response.destroy(new Error('Relay response too large'));
+          else chunks.push(chunk);
+        });
+        response.on('error', reject);
+        response.on('end', () =>
+          resolve(new Response(Buffer.concat(chunks), { status: response.statusCode ?? 502 })),
+        );
+      },
+    );
+    request.on('error', reject);
+    request.end(body);
+  });
+}
+
+export function createReadRelay(upstreamUrl: string, socketPath?: string) {
+  return createServer((req, res) => void handleRead(req, res, upstreamUrl, socketPath));
+}
+
+async function handleRead(
+  req: IncomingMessage,
+  res: ServerResponse,
+  upstreamUrl: string,
+  socketPath?: string,
+) {
   if (req.method === 'GET' && req.url === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, service: 'sorobox-read-relay', version: '0.1.0' }));
@@ -119,13 +141,7 @@ const server = createServer(async (req, res) => {
   };
 
   if (collected.tooLarge) {
-    deny(
-      res,
-      base,
-      null,
-      -32600,
-      `SOROBOX_RELAY_REQUEST_TOO_LARGE: limit ${MAX_REQUEST_BYTES} bytes`,
-    );
+    deny(res, base, null, -32600, `SOROBOX_RELAY_REQUEST_TOO_LARGE: limit ${MAX_REQUEST_BYTES} bytes`);
     return;
   }
 
@@ -169,13 +185,7 @@ const server = createServer(async (req, res) => {
   if (method === 'getLedgerEntries') {
     const keys = (params as Record<string, unknown>).keys;
     if (!Array.isArray(keys) || keys.length === 0 || keys.length > 200) {
-      deny(
-        res,
-        base,
-        id,
-        -32602,
-        'SOROBOX_RELAY_INVALID_PARAMS: getLedgerEntries requires 1..200 keys',
-      );
+      deny(res, base, id, -32602, 'SOROBOX_RELAY_INVALID_PARAMS: getLedgerEntries requires 1..200 keys');
       return;
     }
     keyCount = keys.length;
@@ -191,20 +201,28 @@ const server = createServer(async (req, res) => {
     // transport a few times before surfacing an upstream error.
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
-        upstream = await fetch(UPSTREAM, {
-          method: 'POST',
-          redirect: 'error',
-          signal: AbortSignal.timeout(20_000),
-          headers: { 'content-type': 'application/json' },
-          body: forwardedBody,
-        });
+        upstream = socketPath
+          ? await socketRead(socketPath, forwardedBody)
+          : await fetch(upstreamUrl, {
+              method: 'POST',
+              redirect: 'error',
+              signal: AbortSignal.timeout(20_000),
+              headers: { 'content-type': 'application/json' },
+              body: forwardedBody,
+            });
         break;
       } catch (error) {
         lastError = error;
         if (attempt === 3) break;
         const failure = error as { name?: string; cause?: { code?: string } };
-        audit({ ...base, method, decision: 'retry', attempt: attempt + 1,
-          cause: failure.cause?.code ?? failure.name, durationMs: Date.now() - started });
+        audit({
+          ...base,
+          method,
+          decision: 'retry',
+          attempt: attempt + 1,
+          cause: failure.cause?.code ?? failure.name,
+          durationMs: Date.now() - started,
+        });
         await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
       }
     }
@@ -242,7 +260,7 @@ const server = createServer(async (req, res) => {
       keyCount,
       decision: 'allow',
       forwarded: true,
-      upstream: UPSTREAM,
+      upstream: socketPath ? 'host-read-socket' : upstreamUrl,
       upstreamStatus: upstream.status,
       responseBytes,
       durationMs: Date.now() - started,
@@ -252,22 +270,33 @@ const server = createServer(async (req, res) => {
   } catch (error) {
     deny(
       res,
-      { ...base, method, keyCount, durationMs: Date.now() - started,
-        cause: (error as { cause?: { code?: string } }).cause?.code ?? (error as Error).name },
+      {
+        ...base,
+        method,
+        keyCount,
+        durationMs: Date.now() - started,
+        cause: (error as { cause?: { code?: string } }).cause?.code ?? (error as Error).name,
+      },
       id,
       -32000,
       `SOROBOX_RELAY_UPSTREAM_ERROR: ${(error as Error).message}`,
     );
   }
-});
+}
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`relay: listening on 0.0.0.0:${PORT} -> ${UPSTREAM}`);
-});
-
-for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  process.on(signal, () => {
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 2_000).unref();
+if (import.meta.main) {
+  setDefaultResultOrder('ipv4first');
+  const socket = process.env.SOROBOX_READ_SOCKET;
+  if (!UPSTREAM && !socket) throw Error('Missing read relay destination');
+  const server = createReadRelay(UPSTREAM, socket);
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`relay: listening on 0.0.0.0:${PORT} -> ${socket ? 'host read socket' : 'configured RPC'}`);
   });
+
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 2_000).unref();
+    });
+  }
 }
