@@ -138,3 +138,26 @@ test('new and populated workspaces stay isolated on the same origin', async ({ p
   await expect(page.locator('.record')).toContainText('My private configuration');
   await expect(page.locator('main')).not.toContainText('Private sandbox A');
 });
+
+test('changing theme keeps edits and applies across the prototype and empty workspace', async ({ page }) => {
+  await page.setViewportSize({width: 375, height: 812});
+  await page.goto('/#/workbench/1');
+  const toggle = page.getByRole('switch', {name: 'Dark mode'});
+  const slider = page.getByRole('slider');
+  await slider.press('End');
+  const value = await slider.inputValue();
+  await expect(toggle).toBeInViewport();
+  await toggle.click();
+  await expect(slider).toHaveValue(value);
+  await expect(page.locator('.brand-mark')).toHaveAttribute('src', /sorobox-light\.png$/);
+  await page.goto('/#/desktop/1');
+  await expect(page.locator('.desktop-header .theme-switch')).toBeInViewport();
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  await expect(page.locator('.brand-mark')).toHaveAttribute('src', /sorobox-dark\.png$/);
+  await toggle.click();
+  await page.goto('/#/new/overview');
+  await expect(page.locator('.workspace .theme-switch')).not.toBeChecked();
+  await expect(page.locator('.workspace .brand-mark')).toHaveAttribute('src', /sorobox-light\.png$/);
+});

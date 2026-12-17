@@ -4,15 +4,17 @@ Open [Design map](http://127.0.0.1:5187/#/design) on the running preview. With a
 
 ## Design decisions
 
-Use **Workbench** as the default experience for editing and debugging. Its explorer, sequence, inspector and trace keep inputs and evidence visible together. **Desktop** provides the light, task-oriented presentation. Desktop actions retain that layout wherever a matching screen exists. A Workbench-only screen opens in Workbench.
+Use **Workbench** as the default experience for editing and debugging. Its explorer, sequence, inspector and trace keep inputs and evidence visible together. **Desktop** groups environments, runs and integrations in a dashboard. Desktop actions retain that layout wherever a matching screen exists. A Workbench-only screen opens in Workbench.
 
-| Element | Workbench | Desktop |
+The sun and moon switch in the header controls the theme. Workbench starts dark and Desktop starts light. After the first change, both layouts and the empty workspace follow the same preference, stored in `sorobox.theme` for this browser origin. Switching preserves the current screen and any edits.
+
+| Element | Dark | Light |
 | --- | --- | --- |
-| Canvas and chrome | `#18191d` and `#191a1e` | `#f8fafc` and white |
-| Navigation | 50 px activity bar and 224 px explorer | 232 px navy rail |
-| Primary action | `#ff974d` with dark text | `#4f46e5` with white text |
-| Typography | Geist for interface text, Geist Mono for data | Same fonts |
-| Dialog | Dark raised surface with key-value grid | White surface with a light gray grid |
+| Canvas and header | `#141416` and `#19191c` | `#f7f7f8` and white |
+| Logo and favicon | Orange on black | Orange on white |
+| Primary action | `#ff821f` with dark text | `#ff7914` with dark text |
+| Accent text | `#ffa056` | `#aa4500` |
+| Dialog | Charcoal with an inset grid | White with a light gray grid |
 
 At narrow widths the explorer becomes a drawer. The shock editor stacks the inspector below the steps. Dense tables remain horizontally scrollable. Use the original 1440 × 1024 artboards as the visual reference.
 
@@ -40,6 +42,7 @@ Use a labeled destination, explicit action and visible result for every write. A
 | Source | Responsibility |
 | --- | --- |
 | `web/design/`, `ops/import-kite.mjs` | Generated layers, icons and shared fragments. Keep route numbers and named layers stable when regenerating. |
+| `web/theme.ts`, `web/common.css`, `ops/kite-palette.mjs` | Theme controls, shared colors and palette mapping for Kite imports. |
 | `web/main.ts`, `web/design-map.ts` | Layout selection, navigation, shortcuts and screen catalog. |
 | `web/ui.ts`, `web/styles.css` | Common controls, review dialogs, confirmation footers and responsive behavior. |
 | `web/pages.ts`, `web/controls.ts` | Bind screen labels and layers to actions and project mock state into the active view. |

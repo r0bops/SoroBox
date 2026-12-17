@@ -3,6 +3,7 @@ import '@fontsource-variable/geist-mono';
 import './design/layers.css';
 import './common.css';
 import './styles.css';
+import { appearance } from './theme';
 import screenUrl from './design/screens.json?url';
 import vectors from './design/vectors.json';
 import { app, all, bind, labels, layer, notify, openPanel, option, panel, showReport, create } from './ui';
@@ -73,8 +74,8 @@ function workspace() {
     },
     'Separate local data',
   );
-  option('Workbench', () => navigate('workbench', 1), 'Dark editor');
-  option('Desktop', () => navigate('desktop', 1), 'Light workspace');
+  option('Workbench', () => navigate('workbench', 1), 'Editor layout');
+  option('Desktop', () => navigate('desktop', 1), 'Dashboard layout');
   option('Design map', mapScreens, '70 screens · Shift D');
   option('Mock activity', () => activity(go), String(demo.events.length));
   option('Find a screen', search, 'Ctrl K');
@@ -251,7 +252,12 @@ function wireShell() {
     search,
     'Open document',
   );
-  for (const n of labels('SoroBox')) bind(n, () => go(26));
+  const { logo, toggle: themeSwitch } = appearance(view === 'desktop');
+  const wordmark = labels('SoroBox')[0];
+  wordmark.previousElementSibling!.replaceWith(logo);
+  bind(wordmark, () => go(26), 'SoroBox');
+  logo.onclick = () => go(26);
+  if (view === 'workbench') layer('Title bar')!.lastElementChild!.append(themeSwitch);
   for (const n of labels('RL')) bind(n, workspace);
   for (const n of labels('Sample data')) bind(n, mapScreens, 'Design map · Sample data');
   if (view === 'desktop') {
@@ -263,6 +269,8 @@ function wireShell() {
       if (n.textContent === 'Protocol Lab') bind(n.parentElement!.parentElement, workspace, 'Protocol Lab');
     }
     const header = app.firstElementChild!.children[1].firstElementChild!;
+    header.classList.add('desktop-header');
+    header.lastElementChild!.append(themeSwitch);
     bind(labels('Search workspace…', header)[0]?.parentElement, search, 'Quick open');
     for (const el of all('span', header)) {
       if (/sandbox|testnet/i.test(el.textContent)) bind(el.parentElement, environments);

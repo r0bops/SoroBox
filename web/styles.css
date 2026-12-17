@@ -3,8 +3,48 @@ main div { position: relative }
 main i, main svg { display: block }
 main svg { width: 100%; height: 100% }
 main span:empty { display: none }
-main > p { color: white; padding: 1rem }
-.desktop { color-scheme: light; background: #f8fafc }
+main > p { color: var(--fg); padding: 1rem }
+.desktop { background: var(--editor) }
+:root {
+  --blue: #89b9ff;
+  --purple: #c0a4ff;
+  --positive-bg: #152d26;
+  --warning-bg: #332716;
+  --negative-bg: #351f23;
+  --blue-bg: #172842;
+  --purple-bg: #2b213d;
+}
+:root[data-theme='light'] {
+  --blue: #225db3;
+  --purple: #6931c7;
+  --positive-bg: #e3f8f4;
+  --warning-bg: #fff6df;
+  --negative-bg: #fef0f0;
+  --blue-bg: #edf5ff;
+  --purple-bg: #f2edff;
+}
+.brand-mark { cursor: pointer }
+.desktop [role="button"] > i { stroke: currentColor }
+[data-layer="Workspace navigation"] { border-right: 1px solid var(--edge) }
+[data-layer="Workspace navigation"] .brand-mark { width: 44px; height: 44px }
+.desktop-header > :last-child { flex-shrink: 0 }
+@media (max-width: 1160px) {
+  .desktop .desktop-header { position: sticky; left: 0; min-width: 0; padding-inline: 14px }
+  .desktop-header > :first-child { min-width: 0; overflow: hidden; white-space: nowrap }
+  .desktop-header > :last-child > :first-child > span { display: none }
+}
+@media (max-width: 850px) {
+  .desktop-header > :last-child > :nth-child(2) > :not(:first-child) { display: none }
+}
+@media (max-width: 620px) {
+  .desktop-header > :first-child, .desktop-header > :last-child > span { display: none }
+  .desktop-header > :last-child { width: 100%; justify-content: space-between; gap: 4px }
+  .desktop-header > :last-child > :first-child { margin: 0 }
+}
+@media (max-width: 420px) {
+  .desktop-header > :last-child > :nth-child(2) span,
+  .workbench [data-layer="Title bar"] > :last-child > [data-icon="panel-bottom"] { display: none }
+}
 .desktop > div > :first-child { flex-shrink: 0; overflow: auto }
 .desktop > div > :nth-child(2) { min-width: 0; overflow: auto }
 .desktop > div > :nth-child(2) > :first-child { flex-shrink: 0 }
@@ -34,13 +74,13 @@ main > p { color: white; padding: 1rem }
 }
 [data-layer="Shock slider"] input::-webkit-slider-runnable-track {
   height: 4px; border-radius: 4px;
-  background: linear-gradient(to right, #ff974d var(--retained), #45464b var(--retained));
+  background: linear-gradient(to right, var(--brand) var(--retained), var(--border) var(--retained));
 }
 [data-layer="Shock slider"] input::-webkit-slider-thumb {
   appearance: none; width: 14px; height: 14px; margin-top: -5px; background: white;
-  border: 2px solid #ff974d; border-radius: 50%;
+  border: 2px solid var(--brand); border-radius: 50%;
 }
-[data-layer="Shock slider"] input::-moz-range-progress { background: #ff974d }
+[data-layer="Shock slider"] input::-moz-range-progress { background: var(--brand) }
 .collapsed > i:first-child { transform: rotate(-90deg) }
 .local-row {
   display: flex; align-items: center; gap: 14px; padding: 12px 20px; font-size: 13px;
@@ -81,7 +121,7 @@ main > p { color: white; padding: 1rem }
   .workbench [data-layer="Title bar"] > :nth-child(2) > i { display: none }
   .workbench [data-layer="Scenario sequence"] { min-width: 580px }
   .desktop > div > :first-child { width: 195px; padding-inline: 10px }
-  .desktop > div > :nth-child(2) > :first-child { min-width: 910px }
+
 }
 @media (max-width: 930px) {
   .workbench [data-layer="Quick open"] { width: auto; padding: 6px }
@@ -104,7 +144,8 @@ main > p { color: white; padding: 1rem }
   .desktop > div > :first-child { width: 56px; padding: 12px 5px; overflow-x: hidden }
   .desktop > div > :first-child span { display: none }
   .desktop > div > :first-child > div { justify-content: center; padding-inline: 0 }
-  .desktop > div > :first-child > div:nth-child(2) span:first-child { display:block }
+  .desktop > div > :first-child > div:nth-child(2) span:first-child { display:flex }
+  .desktop > div > :first-child > div:nth-child(2) > i { display:none }
 }
 @media (max-height: 660px) {
   .workbench:not(.toggle-trace) .trace { display: none }
@@ -145,10 +186,10 @@ main > p { color: white; padding: 1rem }
   .workbench .content.experiment > .trace { max-height: 110px }
 }
 
-/* Dialog and preview components use the active layout's surface palette. */
-.local-row[data-status]::before { content: '✓'; color: #18b682; font-size: 15px }
-.local-row[data-status=Pending]::before { content: '◷'; color: #d89219 }
-.local-row[data-status=Failed]::before { content: '×'; color: #ef5959 }
+/* Dialog and preview components use the active theme's surface palette. */
+.local-row[data-status]::before { content: '✓'; color: var(--positive); font-size: 15px }
+.local-row[data-status=Pending]::before { content: '◷'; color: var(--warning) }
+.local-row[data-status=Failed]::before { content: '×'; color: var(--negative) }
 [data-muted] { opacity: .62 }
 [aria-disabled=true] { opacity: .55; cursor: not-allowed }
 dialog.design-map { width: min(980px,95vw); max-height: 90dvh; padding: 24px }
@@ -160,9 +201,7 @@ dialog.design-map { width: min(980px,95vw); max-height: 90dvh; padding: 24px }
 .design-map h3 { margin: 2px 0 10px; font-size: 16px }
 .design-map article div { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); font-size: 13px }
 .design-map article div span { flex: 1 }
-.design-map article button { width: auto; font: 12px 'Geist Mono Variable',monospace; background: #ff974d14; color: var(--highlight); padding: 5px 7px; border: 1px solid transparent }
-.design-map article button[aria-label^="Desktop"] { background:#818cf81a; color: #a5b4fc }
-.desktop ~ .design-map article button[aria-label^="Desktop"] { color: #4f46e5 }
-.desktop ~ .design-map article button[aria-label^="Workbench"] { color: #9a460d }
+.design-map article button { width: auto; font: 12px 'Geist Mono Variable',monospace; background: var(--tint); color: var(--highlight); padding: 5px 7px; border: 1px solid transparent }
+.design-map article button[aria-label^="Desktop"] { background:var(--blue-bg); color:var(--blue) }
 .design-map article button:hover { border-color: currentColor }
-.empty-runs { padding: 26px 20px; text-align: center; color: var(--ember,var(--accent)) }
+.empty-runs { padding: 26px 20px; text-align: center; color: var(--highlight) }
