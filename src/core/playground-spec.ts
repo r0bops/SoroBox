@@ -157,7 +157,8 @@ function parseType(raw: unknown, ctx: SpecContext, depth = 0): PlaygroundTypeInf
       return { display, kind: 'complex', supported: false, reason: `Unsupported type ${display}.` };
     }
     case 'bytes_n':
-      if (typeof value.n !== 'number' || !Number.isInteger(value.n) || value.n < 0 || value.n > 0xffffffff) invalid('Invalid fixed byte length.');
+      if (typeof value.n !== 'number' || !Number.isInteger(value.n) || value.n < 0 || value.n > 0xffffffff)
+        invalid('Invalid fixed byte length.');
       return {
         display: 'BytesN<' + value.n + '>',
         kind: 'complex',
@@ -169,12 +170,7 @@ function parseType(raw: unknown, ctx: SpecContext, depth = 0): PlaygroundTypeInf
   }
 }
 
-function parseInput(
-  raw: unknown,
-  ctx: SpecContext,
-  label: string,
-  seenNames: Set<string>,
-): PlaygroundInput {
+function parseInput(raw: unknown, ctx: SpecContext, label: string, seenNames: Set<string>): PlaygroundInput {
   if (!isRecord(raw)) invalid(`${label} is malformed.`);
   const name = nameText(raw.name, 128, `${label} argument`);
   if (seenNames.has(name)) invalid(`${label} declares duplicate argument "${name}".`);
@@ -187,7 +183,10 @@ function parseInput(
   return { name, doc: docText(raw.doc), type };
 }
 
-function parseFunction(raw: Record<string, unknown>, ctx: SpecContext): {
+function parseFunction(
+  raw: Record<string, unknown>,
+  ctx: SpecContext,
+): {
   name: string;
   doc: string;
   inputs: PlaygroundInput[];
@@ -229,10 +228,7 @@ function parseCase(raw: unknown, label: string, seen: Set<string>): PlaygroundCa
   return { name, doc: docText(raw.doc), ...(value !== undefined ? { value } : {}) };
 }
 
-function parseStruct(
-  raw: Record<string, unknown>,
-  ctx: SpecContext,
-): PlaygroundTypeDefinition {
+function parseStruct(raw: Record<string, unknown>, ctx: SpecContext): PlaygroundTypeDefinition {
   const name = nameText(raw.name, 128, 'Struct');
   const doc = docText(raw.doc);
   if (!Array.isArray(raw.fields)) invalid(`Struct "${name}" is missing its fields.`);
@@ -257,10 +253,7 @@ function parseStruct(
   };
 }
 
-function parseEnum(
-  raw: Record<string, unknown>,
-  kind: 'enum' | 'error_enum',
-): PlaygroundTypeDefinition {
+function parseEnum(raw: Record<string, unknown>, kind: 'enum' | 'error_enum'): PlaygroundTypeDefinition {
   const label = kind === 'enum' ? 'Enum' : 'Error enum';
   const name = nameText(raw.name, 128, label);
   const doc = docText(raw.doc);
@@ -335,9 +328,7 @@ function evaluateFunction(
   if (outputs.length > 1) reasons.push('Multiple return values are not supported.');
   for (const output of outputs) {
     if (!output.type.supported) {
-      reasons.push(
-        `Return value: ${output.type.reason ?? `Unsupported type ${output.type.display}.`}`,
-      );
+      reasons.push(`Return value: ${output.type.reason ?? `Unsupported type ${output.type.display}.`}`);
     }
   }
   const returnText = outputs.length === 0 ? 'void' : outputs.map((output) => output.type.display).join(', ');
@@ -389,6 +380,7 @@ export function normalizeContractSpec(raw: unknown): NormalizedContractSpec {
         }
         seenFunctions.add(parsed.name);
         if (parsed.name === '__constructor') {
+          const supported = parsed.inputs.every((arg) => arg.type.supported) && !parsed.outputs.length;
           constructor = {
             present: true,
             doc: parsed.doc,
@@ -396,9 +388,10 @@ export function normalizeContractSpec(raw: unknown): NormalizedContractSpec {
             signature: `__constructor(${parsed.inputs
               .map((input) => `${input.name}: ${input.type.display}`)
               .join(', ')})`,
-            supported: false,
-            reason:
-              'Contract declares a constructor. Constructor arguments are not supported yet, so deployment is blocked.',
+            supported,
+            reason: supported
+              ? undefined
+              : 'Unsupported constructor signature. Private deployment is blocked.',
           };
         } else {
           if (functions.length >= PLAYGROUND_MAX_FUNCTIONS) {
@@ -443,15 +436,13 @@ export function normalizeContractSpec(raw: unknown): NormalizedContractSpec {
     ...(constructor.present ? [constructor.signature] : []),
     ...functions.map((fn) => fn.signature),
   ];
-  const deployment = constructor.present
-    ? { ready: false, reason: constructor.reason }
-    : { ready: true };
+  const deployment = !constructor.supported ? { ready: false, reason: constructor.reason } : { ready: true };
   return {
     functions,
     constructor,
     types,
     signatures,
-    status: constructor.present ? 'unsupported_signature' : 'ready',
+    status: !constructor.supported ? 'unsupported_signature' : 'ready',
     deployment,
   };
 }

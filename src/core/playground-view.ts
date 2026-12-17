@@ -1,3 +1,4 @@
+import type { Lab } from './lab.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { PlaygroundError } from './playground-errors.js';
 import type { PlaygroundService } from './playground-service.js';
@@ -79,8 +80,10 @@ function readBoundedBody(req: IncomingMessage, maxBytes: number): Promise<Buffer
           new PlaygroundError(
             'ARTIFACT_TOO_LARGE',
             413,
-            'The artifact exceeds the 1 MiB (1,048,576-byte) limit.',
-            'Compile a smaller contract or reduce the uploaded WASM to 1 MiB or less.',
+            maxBytes === PLAYGROUND_MAX_BYTES
+              ? 'The artifact exceeds the 1 MiB (1,048,576-byte) limit.'
+              : 'This action exceeds the 128 KiB limit.',
+            'Reduce the request size and retry.',
             { maxBytes, receivedBytes: total },
           ),
         );
@@ -140,7 +143,7 @@ function decodeFileName(raw: string | undefined): string {
   }
 }
 
-export function playgroundMiddleware(service?: PlaygroundService) {
+export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const path = requestPath(req);
     if (path !== PREFIX && !path.startsWith(`${PREFIX}/`)) {
@@ -161,7 +164,74 @@ export function playgroundMiddleware(service?: PlaygroundService) {
       return;
     }
 
-    if (path === `${PREFIX}/artifacts`) {
+    if (path === PREFIX + '/lab' || path.startsWith(PREFIX + '/lab/')) {
+      if (!lab || !service) return sendError(res, unavailableError());
+      const base = PREFIX + '/lab';
+      const get = req.method === 'GET';
+      if (
+        req.headers.host !== expectedHost(req) ||
+        (!get && (!originAllowed(req) || headerText(req, 'x-sorobox-session') !== lab.csrf))
+      ) {
+        req.resume();
+        return sendError(
+          res,
+          new PlaygroundError(
+            'FORBIDDEN',
+            403,
+            'The local session changed.',
+            'Reload this page and review the latest state.',
+          ),
+        );
+      }
+      try {
+        if (get) {
+          if (path === base) return sendJson(res, 200, { ...lab.snapshot(), csrf: lab.csrf });
+          return sendJson(res, 200, { run: lab.report(path.slice(base.length + 1)) });
+        }
+        if (req.method !== 'POST' || path !== base || req.headers['content-type'] !== 'application/json') {
+          req.resume();
+          throw new PlaygroundError(
+            'BAD_REQUEST',
+            400,
+            'Expected a JSON action.',
+            'Use the private playground controls.',
+          );
+        }
+        const raw = await readBoundedBody(req, 128 * 1024);
+        let data: unknown;
+        try {
+          data = JSON.parse(raw.toString('utf8'));
+        } catch {
+          throw new PlaygroundError('BAD_REQUEST', 400, 'Invalid JSON.', 'Review your request.');
+        }
+        if (/S[A-Z2-7]{55}/.test(JSON.stringify(data)))
+          throw new PlaygroundError(
+            'BAD_REQUEST',
+            400,
+            'Secret keys are forbidden.',
+            'Choose a sandbox actor.',
+          );
+        const result = await lab.command(data);
+        return sendJson(res, 200, result);
+      } catch (error) {
+        if (error instanceof PlaygroundError) return sendError(res, error);
+        console.error(
+          'Private sandbox action failed',
+          error instanceof Error ? error.name : 'Unknown failure',
+        );
+        return sendError(
+          res,
+          new PlaygroundError(
+            'LAB_ERROR',
+            500,
+            'Unable to complete sandbox operation.',
+            'Refresh and inspect the latest report before retrying.',
+          ),
+        );
+      }
+    }
+
+    if (path === PREFIX + '/artifacts') {
       if (req.method === 'GET') {
         if (!service) {
           sendJson(res, 200, availabilityBody());
@@ -280,10 +350,7 @@ export function playgroundMiddleware(service?: PlaygroundService) {
           if (error instanceof PlaygroundError) {
             sendError(res, error);
           } else {
-            console.error(
-              'Playground save failed:',
-              error instanceof Error ? error.name : 'unknown error',
-            );
+            console.error('Playground save failed:', error instanceof Error ? error.name : 'unknown error');
             sendJson(res, 500, {
               error: {
                 code: 'PLAYGROUND_INTERNAL_ERROR',
@@ -347,10 +414,7 @@ export function playgroundMiddleware(service?: PlaygroundService) {
         if (error instanceof PlaygroundError) {
           sendError(res, error);
         } else {
-          console.error(
-            'Playground read failed:',
-            error instanceof Error ? error.name : 'unknown error',
-          );
+          console.error('Playground read failed:', error instanceof Error ? error.name : 'unknown error');
           sendJson(res, 500, {
             error: {
               code: 'PLAYGROUND_INTERNAL_ERROR',

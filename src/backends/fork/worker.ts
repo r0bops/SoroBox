@@ -13,6 +13,7 @@ import { decodeJsonRpc, parseHttpResponse, type ParsedHttpResponse } from '../..
 
 export interface ForkWorkerOptions {
   sessionId: string;
+  playground?: boolean;
   id: string;
   rootDir: string;
   forkBinary: string;
@@ -84,7 +85,7 @@ export class ForkWorker {
     this.workerName = `sorobox-worker-${slug}`;
     this.relayName = `sorobox-relay-${slug}`;
     this.networkName = `sorobox-net-${slug}`;
-    this.runDir = resolve(options.rootDir, 'artifacts/checkpoint1/runs', options.sessionId);
+    this.runDir = resolve(options.rootDir, options.playground ? 'artifacts/playground/runs' : 'artifacts/checkpoint1/runs', options.sessionId);
     this.auditDir = resolve(this.runDir, `worker-${options.id}`);
     mkdirSync(this.auditDir, { recursive: true, mode: 0o775 });
   }
@@ -114,7 +115,7 @@ export class ForkWorker {
       '--label',
       `sorobox.worker=${this.id}`,
       '--label',
-      'sorobox.checkpoint=1',
+      this.options.playground ? 'sorobox.checkpoint=2' : 'sorobox.checkpoint=1',
     ];
   }
 
@@ -141,7 +142,7 @@ export class ForkWorker {
       '--label',
       `sorobox.worker=${this.id}`,
       '--label',
-      'sorobox.checkpoint=1',
+      this.options.playground ? 'sorobox.checkpoint=2' : 'sorobox.checkpoint=1',
       this.networkName,
     ]);
 

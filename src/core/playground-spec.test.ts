@@ -53,11 +53,7 @@ test('normalizes Statebox callable functions and typed signatures', () => {
   assert.equal(spec.constructor.supported, true);
   assert.equal(spec.status, 'ready');
   assert.deepEqual(spec.deployment, { ready: true });
-  assert.deepEqual(spec.signatures, [
-    'add(delta: u64) -> u64',
-    'get() -> u64',
-    'set(value: u64) -> void',
-  ]);
+  assert.deepEqual(spec.signatures, ['add(delta: u64) -> u64', 'get() -> u64', 'set(value: u64) -> void']);
   assert.ok(spec.functions.every((fn) => fn.callable));
   assert.deepEqual(
     spec.functions[2]?.inputs.map((input) => [input.name, input.type.display]),
@@ -72,7 +68,7 @@ test('keeps constructors separate and blocks deployment for unsupported construc
       function_v0: {
         doc: 'Builds the contract.',
         name: '__constructor',
-        inputs: [{ doc: '', name: 'seed', type_: 'u64' }],
+        inputs: [{ doc: '', name: 'seed', type_: 'bytes' }],
         outputs: [],
       },
     },
@@ -87,7 +83,7 @@ test('keeps constructors separate and blocks deployment for unsupported construc
   ]);
   assert.equal(spec.constructor.present, true);
   assert.equal(spec.constructor.supported, false);
-  assert.equal(spec.constructor.signature, '__constructor(seed: u64)');
+  assert.equal(spec.constructor.signature, '__constructor(seed: bytes)');
   assert.match(spec.constructor.reason ?? '', /deployment is blocked/);
   assert.equal(spec.status, 'unsupported_signature');
   assert.equal(spec.deployment.ready, false);
@@ -96,7 +92,7 @@ test('keeps constructors separate and blocks deployment for unsupported construc
     spec.functions.map((fn) => fn.name),
     ['ping'],
   );
-  assert.deepEqual(spec.signatures, ['__constructor(seed: u64)', 'ping() -> u32']);
+  assert.deepEqual(spec.signatures, ['__constructor(seed: bytes)', 'ping() -> u32']);
 });
 
 test('retains referenced type definitions and disables unsupported signatures with reasons', () => {
@@ -182,8 +178,14 @@ test('retains referenced type definitions and disables unsupported signatures wi
 });
 
 test('bounds and rejects malformed, conflicting or unreasonable specs', () => {
-  assert.match(invalidMessage(() => normalizeContractSpec({})), /JSON array/);
-  assert.match(invalidMessage(() => normalizeContractSpec([])), /missing/);
+  assert.match(
+    invalidMessage(() => normalizeContractSpec({})),
+    /JSON array/,
+  );
+  assert.match(
+    invalidMessage(() => normalizeContractSpec([])),
+    /missing/,
+  );
   assert.match(
     invalidMessage(() =>
       normalizeContractSpec([
@@ -196,7 +198,13 @@ test('bounds and rejects malformed, conflicting or unreasonable specs', () => {
   assert.match(
     invalidMessage(() =>
       normalizeContractSpec([
-        { function_v0: { name: 'bad', inputs: [{ name: 'x', type_: { udt: { name: 'Missing' } } }], outputs: [] } },
+        {
+          function_v0: {
+            name: 'bad',
+            inputs: [{ name: 'x', type_: { udt: { name: 'Missing' } } }],
+            outputs: [],
+          },
+        },
       ]),
     ),
     /undefined type "Missing"/,
@@ -210,7 +218,11 @@ test('bounds and rejects malformed, conflicting or unreasonable specs', () => {
     /unsupported type shape/,
   );
   assert.match(
-    invalidMessage(() => normalizeContractSpec(Array.from({ length: PLAYGROUND_MAX_SPEC_ENTRIES + 1 }, () => ({ event_v0: {} })))),
+    invalidMessage(() =>
+      normalizeContractSpec(
+        Array.from({ length: PLAYGROUND_MAX_SPEC_ENTRIES + 1 }, () => ({ event_v0: {} })),
+      ),
+    ),
     /more than 200 entries/,
   );
   let deeplyNested: unknown = 'u32';
@@ -226,7 +238,13 @@ test('bounds and rejects malformed, conflicting or unreasonable specs', () => {
   assert.match(
     invalidMessage(() =>
       normalizeContractSpec([
-        { function_v0: { name: 'bad', inputs: [{ name: 'x', type_: { tuple: { value_types: 'nope' } } }], outputs: [] } },
+        {
+          function_v0: {
+            name: 'bad',
+            inputs: [{ name: 'x', type_: { tuple: { value_types: 'nope' } } }],
+            outputs: [],
+          },
+        },
       ]),
     ),
     /tuple type is malformed/,
@@ -251,12 +269,12 @@ test('treats names and documentation as bounded untrusted text', () => {
   assert.match(fn.doc, /Read s value/);
 });
 
-test('fixed-width byte signatures retain their distinct lengths',()=>{
-  const sizes = [16,32].map(n=>({name:'arg'+n,type_:{bytes_n:{n}}}));
-  const entry={function_v0:{name:'sizes',inputs:sizes,outputs:[sizes[1]!.type_]}};
-  const spec=normalizeContractSpec([entry]);
-  assert.equal(spec.signatures[0],'sizes(arg16: BytesN<16>, arg32: BytesN<32>) -> BytesN<32>');
-  assert.equal(spec.functions[0]?.callable,false);
-  sizes[0]!.type_.bytes_n.n=-1;
-  assert.throws(()=>normalizeContractSpec([entry]));
+test('fixed-width byte signatures retain their distinct lengths', () => {
+  const sizes = [16, 32].map((n) => ({ name: 'arg' + n, type_: { bytes_n: { n } } }));
+  const entry = { function_v0: { name: 'sizes', inputs: sizes, outputs: [sizes[1]!.type_] } };
+  const spec = normalizeContractSpec([entry]);
+  assert.equal(spec.signatures[0], 'sizes(arg16: BytesN<16>, arg32: BytesN<32>) -> BytesN<32>');
+  assert.equal(spec.functions[0]?.callable, false);
+  sizes[0]!.type_.bytes_n.n = -1;
+  assert.throws(() => normalizeContractSpec([entry]));
 });

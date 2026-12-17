@@ -67,10 +67,10 @@ test('inspects real Statebox and independent fixtures without executing them', a
 
   const edge = await inspectWasmBytes(fixtureBytes(FIXTURE_PATHS.playgroundEdge), { tempRoot });
   assert.equal(edge.sha256, expectedHashes.playgroundEdge);
-  assert.equal(edge.spec.status, 'unsupported_signature');
+  assert.equal(edge.spec.status, 'ready');
   assert.equal(edge.spec.constructor.present, true);
-  assert.equal(edge.spec.constructor.supported, false);
-  assert.equal(edge.spec.deployment.ready, false);
+  assert.equal(edge.spec.constructor.supported, true);
+  assert.equal(edge.spec.deployment.ready, true);
   const echo = edge.spec.functions.find((fn) => fn.name === 'echo');
   assert.equal(echo?.callable, false);
   assert.match(echo?.unsupportedReason ?? '', /bytes/);
@@ -167,15 +167,12 @@ test('persists deduplicated digest-addressed artifacts across service restarts',
 
     const edge = await service.saveArtifact(edgeBytes, 'playground_edge.wasm');
     assert.equal(edge.created, true);
-    assert.equal(edge.artifact.status, 'unsupported_signature');
-    assert.equal(edge.artifact.deployment.ready, false);
-    assert.match(edge.artifact.deployment.reason ?? '', /constructor/);
+    assert.equal(edge.artifact.status, 'ready');
+    assert.equal(edge.artifact.deployment.ready, true);
+    assert.equal(edge.artifact.deployment.reason, undefined);
     assert.equal(service.list().artifacts.length, 3);
 
-    const traversal = await service.saveArtifact(
-      fixtureBytes(FIXTURE_PATHS.isAbove),
-      '../../outside.wasm',
-    );
+    const traversal = await service.saveArtifact(fixtureBytes(FIXTURE_PATHS.isAbove), '../../outside.wasm');
     assert.equal(traversal.created, false);
     assert.equal(traversal.artifact.fileName, 'sorobox_statebox.wasm');
     assert.equal(sanitizeDisplayFileName('../../outside.wasm'), 'outside.wasm');
@@ -208,20 +205,18 @@ test('persists deduplicated digest-addressed artifacts across service restarts',
     assert.equal(artifact.sha256, expectedHashes.statebox);
     assert.equal(artifact.fileName, 'sorobox_statebox.wasm');
     assert.equal(artifact.sizeBytes, 2111);
-    assert.deepEqual(
-      artifact.signatures,
-      ['add(delta: u64) -> u64', 'get() -> u64', 'set(value: u64) -> void'],
-    );
+    assert.deepEqual(artifact.signatures, [
+      'add(delta: u64) -> u64',
+      'get() -> u64',
+      'set(value: u64) -> void',
+    ]);
     assert.equal(artifact.storedBytesVerified, true);
     assert.deepEqual(
       artifact.functions.map((fn) => fn.name),
       ['add', 'get', 'set'],
     );
     const stored = reopened.store.getArtifactWithBytes(stateboxId);
-    assert.equal(
-      createHash('sha256').update(stored.bytes).digest('hex'),
-      expectedHashes.statebox,
-    );
+    assert.equal(createHash('sha256').update(stored.bytes).digest('hex'), expectedHashes.statebox);
     assert.equal(stored.bytes.length, 2111);
   } finally {
     reopened.close();
@@ -260,10 +255,7 @@ test('rejections leave no artifact record, stored bytes or temporary files', asy
   assert.equal(service.list().artifacts.length, 1);
   assert.equal(service.list().artifacts[0]?.id, statebox.artifact.id);
   assert.deepEqual(readdirSync(service.store.wasmDir).sort(), wasmFilesBefore);
-  assert.equal(
-    existsSync(join(service.store.wasmDir, `${expectedHashes.protocol28}.wasm`)),
-    false,
-  );
+  assert.equal(existsSync(join(service.store.wasmDir, `${expectedHashes.protocol28}.wasm`)), false);
   assert.deepEqual(readdirSync(tempRoot), []);
 });
 
@@ -289,19 +281,18 @@ test('detects stored bytes that no longer match persisted metadata', async (t) =
   assert.equal(repaired.created, false);
   assert.equal(repaired.artifact.storedBytesVerified, true);
   assert.equal(service.get(saved.artifact.id).sha256, expectedHashes.statebox);
-  assert.equal(
-    createHash('sha256').update(readFileSync(storedPath)).digest('hex'),
-    expectedHashes.statebox,
-  );
+  assert.equal(createHash('sha256').update(readFileSync(storedPath)).digest('hex'), expectedHashes.statebox);
 });
 
-test('rejects invalid function bodies even with readable Soroban metadata', async t => {
-  const {dataDir,tempRoot}=tempWorkspace(t);
-  const service=new PlaygroundService({dataDir,tempRoot});
-  t.after(()=>service.close());
-  await assert.rejects(service.saveArtifact(brokenCode(fixtureBytes(FIXTURE_PATHS.statebox)), 'invalid.wasm'),
-    (error:unknown)=>expectError(error,'INVALID_ARTIFACT').status===422);
-  assert.equal(service.list().artifacts.length,0);
-  assert.deepEqual(readdirSync(service.store.wasmDir),[]);
-  assert.deepEqual(readdirSync(tempRoot),[]);
+test('rejects invalid function bodies even with readable Soroban metadata', async (t) => {
+  const { dataDir, tempRoot } = tempWorkspace(t);
+  const service = new PlaygroundService({ dataDir, tempRoot });
+  t.after(() => service.close());
+  await assert.rejects(
+    service.saveArtifact(brokenCode(fixtureBytes(FIXTURE_PATHS.statebox)), 'invalid.wasm'),
+    (error: unknown) => expectError(error, 'INVALID_ARTIFACT').status === 422,
+  );
+  assert.equal(service.list().artifacts.length, 0);
+  assert.deepEqual(readdirSync(service.store.wasmDir), []);
+  assert.deepEqual(readdirSync(tempRoot), []);
 });

@@ -178,7 +178,7 @@ export class PrivateSandbox {
     };
   }
 
-  async deploy(wasm: Buffer, salt: Buffer): Promise<DeployResult> {
+  async deploy(wasm: Buffer, salt: Buffer, constructorArgs: xdr.ScVal[] = []): Promise<DeployResult> {
     if (salt.length !== 32) throw new Error('deployment salt must be 32 bytes');
     const wasmHash = createHash('sha256').update(wasm).digest();
     const upload = await this.apply(Operation.uploadContractWasm({ wasm }));
@@ -197,6 +197,7 @@ export class PrivateSandbox {
         address: new Address(this.source),
         wasmHash,
         salt,
+        constructorArgs,
       }),
     );
     const contractId = String(deploy.returnValue);

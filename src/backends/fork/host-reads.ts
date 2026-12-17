@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -7,8 +7,10 @@ import { DEFAULT_PUBLIC_RPC } from '../../core/public-rpc.js';
 
 // Private to this checkpoint. A bind mount gives only the relay containers
 // access to this socket. No TCP listener or Docker API is exposed.
-export async function startHostReads() {
-  const directory = await mkdtemp(join(tmpdir(), 'sorobox-reads-'));
+export async function startHostReads(sessionId?: string) {
+  if (sessionId && !/^lab-[a-f0-9]{32}$/.test(sessionId)) throw Error('Invalid read socket ID');
+  const directory = sessionId ? join(tmpdir(),'sorobox-reads-'+sessionId) : await mkdtemp(join(tmpdir(), 'sorobox-reads-'));
+  if (sessionId) await mkdir(directory,{mode:0o700});
   const path = join(directory, 'rpc.sock');
   const server = createReadRelay(DEFAULT_PUBLIC_RPC);
   const close = async () => {
