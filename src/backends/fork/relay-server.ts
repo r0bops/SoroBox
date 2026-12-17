@@ -28,7 +28,9 @@ if (!UPSTREAM) {
 type AuditEvent = {
   ts: string;
   method?: string;
-  decision: 'allow' | 'deny';
+  decision: 'allow' | 'deny' | 'retry';
+  attempt?: number;
+  cause?: string;
   reason?: string;
   forwarded: boolean;
   upstream?: string;
@@ -199,6 +201,10 @@ const server = createServer(async (req, res) => {
         break;
       } catch (error) {
         lastError = error;
+        if (attempt === 3) break;
+        const failure = error as { name?: string; cause?: { code?: string } };
+        audit({ ...base, method, decision: 'retry', attempt: attempt + 1,
+          cause: failure.cause?.code ?? failure.name, durationMs: Date.now() - started });
         await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
       }
     }
@@ -246,7 +252,8 @@ const server = createServer(async (req, res) => {
   } catch (error) {
     deny(
       res,
-      { ...base, method, keyCount, durationMs: Date.now() - started },
+      { ...base, method, keyCount, durationMs: Date.now() - started,
+        cause: (error as { cause?: { code?: string } }).cause?.code ?? (error as Error).name },
       id,
       -32000,
       `SOROBOX_RELAY_UPSTREAM_ERROR: ${(error as Error).message}`,
