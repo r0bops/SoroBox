@@ -1,15 +1,19 @@
+import { ManualSession, ManualStop, parseInputs } from './manual-stage1.js';
 import { eventLog, withLogs } from './stage1-logs.js';
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { CheckpointReport } from './checkpoint1.js';
 import type { CheckpointEvent } from './checkpoint-events.js';
-import type { StageCheck, StageRun, StageSnapshot } from './stage1-types.js';
+import type { ManualInputs, StageCheck, StageRun, StageSnapshot } from './stage1-types.js';
 
-type Runner = (onEvent: (event: CheckpointEvent) => void) => Promise<CheckpointReport>;
+type Runner = (
+  onEvent: (event: CheckpointEvent) => void,
+  manual?: ManualSession,
+) => Promise<CheckpointReport>;
 type Check = Pick<CheckpointReport['checks'][number], 'id' | 'description' | 'observed' | 'pass'>;
 
 // Never send raw evidence, error strings, project paths or worker configuration.
-function projectCheck({ id, description, observed, pass }: Check): StageCheck {
+function projectCheck({ id, description, observed, pass }: Check, inputs?: ManualInputs): StageCheck {
   const readings: Record<string, string> = {};
   function read(label: string, value: unknown) {
     if (typeof value === 'string' && /^\d{1,20}$/.test(value)) readings[label] = value;
@@ -23,10 +27,10 @@ function projectCheck({ id, description, observed, pass }: Check): StageCheck {
       read('After simulate', observed);
       break;
     case 'apply.visible':
-      read('After set(42)', observed);
+      read('After set(' + (inputs?.setValue ?? 42) + ')', observed);
       break;
     case 'apply.sequential_state':
-      read('After add(8)', data?.nextRead);
+      read('After add(' + (inputs?.addValue ?? 8) + ')', data?.nextRead);
       break;
     case 'isolation.second_worker':
       read('Worker A', data?.workerA);
@@ -47,14 +51,16 @@ function addReceipt(run: StageRun, worker: string, action: string, receipt: unkn
 export function projectReport(report: CheckpointReport): StageRun {
   if (report.schemaVersion !== 1 || report.checkpoint !== 1 || !['pass', 'fail'].includes(report.disposition))
     throw Error('Unsupported checkpoint report');
+  const manual = parseInputs(report.manual?.setValue, report.manual?.addValue);
   const run: StageRun = {
+    manual,
     runId: report.runId,
     startedAt: report.startedAt,
     finishedAt: report.finishedAt,
     status: report.disposition,
     phase: report.phaseIndex ?? 0,
     logs: report.logs,
-    checks: report.checks.map(projectCheck),
+    checks: report.checks.map((check) => projectCheck(check, manual)),
     receipts: [],
   };
   const { deployA, deployB, set, add, resetDeploy } = report.receipts;
@@ -65,8 +71,8 @@ export function projectReport(report: CheckpointReport): StageRun {
   }
   deployment('A', deployA);
   deployment('B', deployB);
-  addReceipt(run, 'A', 'apply set(42)', set);
-  addReceipt(run, 'A', 'apply add(8)', add);
+  addReceipt(run, 'A', 'apply set(' + (manual?.setValue ?? 42) + ')', set);
+  addReceipt(run, 'A', 'apply add(' + (manual?.addValue ?? 8) + ')', add);
   deployment('A-reset', resetDeploy);
   if (run.status === 'fail') {
     run.message = 'Check the local terminal and artifacts/checkpoint1/summary.md for details.';
@@ -95,16 +101,16 @@ function permitted(req: IncomingMessage) {
     req.socket.remoteAddress === '127.0.0.1' &&
     req.headers.host === host &&
     req.headers.origin === 'http://' + host &&
-    req.headers['x-sorobox-action'] === 'checkpoint1' &&
     !req.headers['transfer-encoding'] &&
     (req.headers['content-length'] ?? '0') === '0'
   );
 }
 
 // One server-owned job, independent of browser navigation or disconnects.
-// No browser-supplied contracts, destinations, commands or arguments.
+// No browser-supplied contracts, destinations, commands or file paths.
 export function stage1Middleware(runner?: Runner) {
   let current: StageRun | null = null;
+  let session: ManualSession | undefined;
   async function execute(run: StageRun, start: Runner) {
     try {
       const report = await start((event) => {
@@ -119,16 +125,22 @@ export function stage1Middleware(runner?: Runner) {
             run.phase = event.index;
             break;
           case 'check':
-            run.checks.push(projectCheck(event));
+            run.checks.push(projectCheck(event, run.manual));
             break;
           case 'receipt':
             addReceipt(run, event.worker, event.action, event);
             break;
         }
-      });
+      }, session);
       Object.assign(run, projectReport(report));
       current = null; // Subsequent GETs also pick up newer terminal runs.
     } catch (error) {
+      if (error instanceof ManualStop) {
+        run.status = 'stopped';
+        run.finishedAt = new Date().toISOString();
+        run.message = error.message + ' Cleanup finished. Your last report is unchanged.';
+        return;
+      }
       console.error('Stage 1 stopped', error);
       const saved = await recorded().catch(() => null);
       if (saved && saved.runId === run.runId) {
@@ -138,6 +150,8 @@ export function stage1Middleware(runner?: Runner) {
       run.status = 'fail';
       run.finishedAt = new Date().toISOString();
       run.message = 'The test stopped. Check Docker, the setup prerequisites and the server terminal.';
+    } finally {
+      session = undefined;
     }
   }
 
@@ -150,8 +164,29 @@ export function stage1Middleware(runner?: Runner) {
     }
     if (req.method === 'POST' && runner && !legacy) {
       if (!permitted(req)) return send(403);
+      const action = req.headers['x-sorobox-action'];
+      if (action === 'dismiss') {
+        if (current?.status !== 'stopped' || req.headers['x-sorobox-run'] !== current.runId) return send(409);
+        current = null;
+        return send(202);
+      }
+      if (action === 'advance' || action === 'stop') {
+        const accepted = session?.respond(
+          req.headers['x-sorobox-run'],
+          req.headers['x-sorobox-phase'],
+          action === 'stop',
+        );
+        return send(accepted ? 202 : 409);
+      }
+      if (action !== 'checkpoint1' && action !== 'manual') return send(403);
       if (current?.status === 'running') return send(409);
+      const manual =
+        action === 'manual'
+          ? parseInputs(req.headers['x-sorobox-set'], req.headers['x-sorobox-add'])
+          : undefined;
+      if (action === 'manual' && !manual) return send(400);
       current = {
+        manual,
         runId: '',
         startedAt: new Date().toISOString(),
         phase: 0,
@@ -159,6 +194,7 @@ export function stage1Middleware(runner?: Runner) {
         checks: [],
         receipts: [],
       };
+      if (manual) session = new ManualSession(current, manual);
       void execute(current, runner);
       return send(202);
     }

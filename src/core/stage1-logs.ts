@@ -130,7 +130,7 @@ export async function withLogs(run: StageRun): Promise<StageRun> {
     logs.push({
       at: run.finishedAt,
       source: 'Runner',
-      level: run.status === 'pass' ? 'pass' : 'error',
+      level: run.status === 'pass' ? 'pass' : run.status === 'stopped' ? 'warn' : 'error',
       text: run.status === 'pass' ? 'Checkpoint 1 passed' : (run.message ?? 'Checkpoint 1 failed'),
     });
   logs.sort((a, b) => (a.at || run.startedAt).localeCompare(b.at || run.startedAt));

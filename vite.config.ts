@@ -15,9 +15,9 @@ export default defineConfig(({ mode }) => ({
         server.middlewares.use(
           stage1Middleware(
             mode === 'stage1'
-              ? async (onEvent) => {
+              ? async (onEvent, manual) => {
                   const { runCheckpoint1 } = await import('./src/core/checkpoint1.js');
-                  return runCheckpoint1({ onEvent });
+                  return runCheckpoint1({ onEvent, manual });
                 }
               : undefined,
           ),

@@ -1,5 +1,6 @@
+import { ManualStop, type ManualSession } from './manual-stage1.js';
 import { eventLog } from './stage1-logs.js';
-import type { StageLog } from './stage1-types.js';
+import type { ManualInputs, StageLog } from './stage1-types.js';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { lookup } from 'node:dns/promises';
@@ -32,6 +33,7 @@ interface Check {
 export interface CheckpointReport {
   schemaVersion: 1;
   phaseIndex?: number;
+  manual?: ManualInputs;
   logs?: StageLog[];
   checkpoint: 1;
   runId: string;
@@ -79,6 +81,7 @@ export interface CheckpointReport {
 }
 
 interface CheckpointOptions {
+  manual?: ManualSession;
   rootDir?: string;
   publicRpcUrl?: string;
   onEvent?: (event: CheckpointEvent) => void;
@@ -129,14 +132,11 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
   const relayImage = process.env.SOROBOX_RELAY_IMAGE ?? 'node:24-alpine';
   const egressNetwork = process.env.SOROBOX_EGRESS_NETWORK ?? 'bridge';
 
-  for (const required of [stateboxPath, incompatiblePath, forkBinary, forkLock, relayScript]) {
-    if (!existsSync(required)) {
-      throw new Error(
-        `missing prerequisite ${required}; run "npm run setup" (or "npm run checkpoint1" from a clean checkout)`,
-      );
-    }
-  }
-
+  const manual = options.manual;
+  const setValue = BigInt(manual?.inputs.setValue ?? 42);
+  const addValue = BigInt(manual?.inputs.addValue ?? 8);
+  const sum = setValue + addValue;
+  const command = manual ? 'Stage 1 manual run' : 'npm run checkpoint1';
   const checks: Check[] = [];
   const workers: ForkWorker[] = [];
   const workerEvidence: Record<string, any> = {};
@@ -170,7 +170,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     type: 'run-start',
     runId,
     startedAt,
-    command: 'npm run checkpoint1',
+    command,
   });
 
   const record = (
@@ -231,6 +231,15 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
 
   let fatal: Error | null = null;
   try {
+    await manual?.wait(0);
+    for (const required of [stateboxPath, incompatiblePath, forkBinary, forkLock, relayScript]) {
+      if (!existsSync(required)) {
+        throw new Error(
+          `missing prerequisite ${required}; run "npm run setup" (or "npm run checkpoint1" from a clean checkout)`,
+        );
+      }
+    }
+
     const versions = {
       node: process.version,
       npm: await firstLine('npm', ['--version']),
@@ -282,6 +291,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
       { sha256: incompatible.sha256, bytes: incompatible.bytes, envMeta: incompatible.envMetaRaw },
     );
 
+    await manual?.wait(1);
     if (transport === 'host') {
       hostReads = await startHostReads();
       limitations.push('The read relays used the local host for HTTPS via a private Unix socket.');
@@ -402,6 +412,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     assertCompatible(statebox, workerA.version!.protocolVersion, `soroban-fork ${workerA.version!.version}`);
     const wasm = readFileSync(stateboxPath);
 
+    await manual?.wait(2);
     phase(2, 8, 'uploading and deploying the fixture on both workers');
     const deployA = await sandboxA.deploy(wasm, salt);
     const deployB = await sandboxB.deploy(wasm, salt);
@@ -444,79 +455,82 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     emit({ type: 'receipt', worker: 'B', action: 'upload', hash: deployB.upload.hash, ledger: deployB.upload.ledger });
     emit({ type: 'receipt', worker: 'B', action: 'deploy', hash: deployB.deploy.hash, ledger: deployB.deploy.ledger });
 
+    await manual?.wait(3);
     phase(3, 8, 'proving simulation does not mutate state');
     const initialA = await sandboxA.invokeRead(contractId, 'get');
     const initialAValue = asBigInt(initialA.native);
     emit({ type: 'state', worker: 'A', label: 'initial get()', value: initialAValue.toString(), contractId });
     must('state.a.initial', 'worker A fixture starts at 0', '0', initialAValue.toString(), initialAValue === 0n, initialA);
 
-    const setOp = new Contract(contractId).call('set', sandboxA.u64(42));
+    const setOp = new Contract(contractId).call('set', sandboxA.u64(setValue));
     const simulatedSet = await sandboxA.simulate(setOp);
     const afterSimulation = await sandboxA.invokeRead(contractId, 'get');
     const afterSimulationValue = asBigInt(afterSimulation.native);
-    emit({ type: 'state', worker: 'A', label: 'after simulate set(42)', value: afterSimulationValue.toString() });
+    emit({ type: 'state', worker: 'A', label: `after simulate set(${setValue})`, value: afterSimulationValue.toString() });
     must(
       'simulation.no_mutation',
-      'simulating set(42) leaves the next read at 0',
+      `simulating set(${setValue}) leaves the next read at 0`,
       '0',
       afterSimulationValue.toString(),
       afterSimulationValue === 0n,
       { simulation: simulatedSet, read: afterSimulation },
     );
 
+    await manual?.wait(4);
     phase(4, 8, 'applying the write and proving the next call sees it');
     const setReceipt = await sandboxA.apply(setOp);
     const afterApply = await sandboxA.invokeRead(contractId, 'get');
     const afterApplyValue = asBigInt(afterApply.native);
-    emit({ type: 'receipt', worker: 'A', action: 'apply set(42)', hash: setReceipt.hash, ledger: setReceipt.ledger });
+    emit({ type: 'receipt', worker: 'A', action: `apply set(${setValue})`, hash: setReceipt.hash, ledger: setReceipt.ledger });
     emit({
       type: 'state',
       worker: 'A',
-      label: 'after apply set(42)',
+      label: `after apply set(${setValue})`,
       value: afterApplyValue.toString(),
       contractId,
       receipt: setReceipt.hash,
     });
     must(
       'apply.visible',
-      'applying set(42) makes the next read return 42',
-      '42',
+      `applying set(${setValue}) makes the next read return ${setValue}`,
+      setValue.toString(),
       afterApplyValue.toString(),
-      afterApplyValue === 42n,
+      afterApplyValue === setValue,
       { receipt: setReceipt, read: afterApply },
     );
     receipts.set = setReceipt;
 
-    const addResult = await sandboxA.invokeWrite(contractId, 'add', [sandboxA.u64(8)]);
+    const addResult = await sandboxA.invokeWrite(contractId, 'add', [sandboxA.u64(addValue)]);
     const addReturn = asBigInt(addResult.receipt.returnValue);
     const afterAdd = await sandboxA.invokeRead(contractId, 'get');
     const afterAddValue = asBigInt(afterAdd.native);
-    emit({ type: 'state', worker: 'A', label: 'add(8) return', value: addReturn.toString(), receipt: addResult.receipt.hash });
+    emit({ type: 'state', worker: 'A', label: `add(${addValue}) return`, value: addReturn.toString(), receipt: addResult.receipt.hash });
     emit({
       type: 'receipt',
       worker: 'A',
-      action: 'apply add(8)',
+      action: `apply add(${addValue})`,
       hash: addResult.receipt.hash,
       ledger: addResult.receipt.ledger,
     });
     emit({
       type: 'state',
       worker: 'A',
-      label: 'after apply add(8)',
+      label: `after apply add(${addValue})`,
       value: afterAddValue.toString(),
       contractId,
       receipt: addResult.receipt.hash,
     });
     must(
       'apply.sequential_state',
-      'the next state-changing call observes the prior write (42 + 8 = 50)',
-      { addReturn: '50', nextRead: '50' },
+      `the next state-changing call observes the prior write (${setValue} + ${addValue} = ${sum})`,
+      { addReturn: sum.toString(), nextRead: sum.toString() },
       { addReturn: addReturn.toString(), nextRead: afterAddValue.toString() },
-      addReturn === 50n && afterAddValue === 50n,
+      addReturn === sum && afterAddValue === sum,
       { simulation: addResult.simulation, receipt: addResult.receipt, read: afterAdd },
     );
     receipts.add = addResult.receipt;
 
+    await manual?.wait(5);
     phase(5, 8, 'proving the second worker kept its original state');
     const bInitial = await sandboxB.invokeRead(contractId, 'get');
     const bInitialValue = asBigInt(bInitial.native);
@@ -526,16 +540,19 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     emit({ type: 'state', worker: 'B', label: 'after A writes', value: bInitialValue.toString(), contractId });
     must(
       'isolation.second_worker',
-      'worker B still reads 0 while worker A reads 50',
-      { workerA: '50', workerB: '0' },
+      `worker B still reads 0 while worker A reads ${sum}`,
+      { workerA: sum.toString(), workerB: '0' },
       { workerA: aBeforeBReadValue.toString(), workerB: bInitialValue.toString() },
-      bInitialValue === 0n && aBeforeBReadValue === 50n,
+      bInitialValue === 0n && aBeforeBReadValue === sum,
       { workerARead: aBeforeBRead, workerBRead: bInitial },
     );
 
+    await manual?.wait(6);
     phase(6, 8, 'resetting worker A and verifying initial state');
     const teardownA = await stopWorker(workerA, 'teardown.worker_a');
     workerEvidence.a.teardown = teardownA;
+    if (teardownA.workerRemoved && teardownA.relayRemoved && teardownA.networkRemoved && !teardownA.errors.length)
+      workers.splice(workers.indexOf(workerA), 1);
 
     const workerAReset = await ForkWorker.start({ ...baseWorkerOptions, id: 'a-reset' });
     workers.push(workerAReset);
@@ -573,6 +590,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
       contractId: deployReset.contractId,
     });
 
+    await manual?.wait(7);
     phase(7, 8, 'incompatible artifact and egress containment');
     let compatibilityRejection: ArtifactCompatibilityError | null = null;
     try {
@@ -789,12 +807,13 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
       { footprint, publicReceipt, publicNetwork },
     );
 
+    await manual?.wait(8);
+    phase(8, 8, 'teardown and failed-startup cleanup');
     const teardownReset = await workerAReset.stop();
     workerEvidence.aReset.teardownAfterReset = teardownReset;
     emit({ type: 'teardown', target: 'worker_a_reset', ...teardownReset });
     workers.splice(workers.indexOf(workerAReset), 1);
 
-    phase(8, 8, 'teardown and failed-startup cleanup');
     const teardownB = await stopWorker(workerB, 'teardown.worker_b');
     workerEvidence.b.teardown = teardownB;
     workers.splice(workers.indexOf(workerB), 1);
@@ -877,10 +896,11 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     const report: CheckpointReport = {
       schemaVersion: 1,
       phaseIndex,
+      manual: manual?.inputs,
       logs,
       checkpoint: 1,
       runId,
-      command: 'npm run checkpoint1',
+      command,
       startedAt,
       finishedAt: new Date().toISOString(),
       disposition: checks.every((check) => check.pass) ? 'pass' : 'fail',
@@ -917,14 +937,16 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     writeReport(report, artifactDir, quiet);
     return report;
   } catch (error) {
+    if (error instanceof ManualStop) throw error;
     fatal = error as Error;
     const report: CheckpointReport = {
       schemaVersion: 1,
       phaseIndex,
+      manual: manual?.inputs,
       logs,
       checkpoint: 1,
       runId,
-      command: 'npm run checkpoint1',
+      command,
       startedAt,
       finishedAt: new Date().toISOString(),
       disposition: 'fail',
@@ -969,14 +991,20 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     writeReport(report, artifactDir, quiet);
     throw error;
   } finally {
+    let cleanupFailed = false;
     for (const worker of [...workers]) {
       try {
-        await worker.stop();
+        const result = await worker.stop();
+        if (manual) emit({ type: 'teardown', target: 'worker', ...result });
+        if (!result.workerRemoved || !result.relayRemoved || !result.networkRemoved || result.errors.length)
+          cleanupFailed = true;
       } catch {
+        cleanupFailed = true;
         // Preserve the original failure; teardown evidence is recorded where possible.
       }
     }
     await hostReads?.close();
+    if (manual && cleanupFailed && !fatal) throw Error('Manual worker cleanup incomplete');
     for (const name of ['bad-startup']) {
       const workerNames = await dockerOutput([
         'ps',
