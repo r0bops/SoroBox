@@ -84,3 +84,20 @@ export function stripCustomSection(wasm: Buffer, name: string): Buffer {
   }
   return Buffer.concat(parts);
 }
+
+// Damage the first function body while preserving both custom sections.
+export function brokenCode(original: Buffer) {
+  const bytes = Buffer.from(original);
+  for (let i = 8; i < bytes.length;) {
+    const section = bytes[i++];
+    const size = readUleb(bytes,i);
+    if (section === 10) {
+      const count = readUleb(bytes,size.next);
+      const body = readUleb(bytes,count.next);
+      bytes[body.next + body.value - 1] = 0;
+      return bytes;
+    }
+    i = size.next + size.value;
+  }
+  throw Error('Missing code section');
+}

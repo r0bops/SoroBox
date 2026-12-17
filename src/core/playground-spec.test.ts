@@ -250,3 +250,13 @@ test('treats names and documentation as bounded untrusted text', () => {
   assert.ok(!fn.doc.includes('\u0000'));
   assert.match(fn.doc, /Read s value/);
 });
+
+test('fixed-width byte signatures retain their distinct lengths',()=>{
+  const sizes = [16,32].map(n=>({name:'arg'+n,type_:{bytes_n:{n}}}));
+  const entry={function_v0:{name:'sizes',inputs:sizes,outputs:[sizes[1]!.type_]}};
+  const spec=normalizeContractSpec([entry]);
+  assert.equal(spec.signatures[0],'sizes(arg16: BytesN<16>, arg32: BytesN<32>) -> BytesN<32>');
+  assert.equal(spec.functions[0]?.callable,false);
+  sizes[0]!.type_.bytes_n.n=-1;
+  assert.throws(()=>normalizeContractSpec([entry]));
+});

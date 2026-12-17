@@ -12,7 +12,8 @@ import {
   initPlayground,
   playgroundState,
   refreshPlayground,
-  showArtifactDetail,
+  reopenArtifact,
+  reattachLegacyWasm,
 } from './playground';
 import { previews, showResult } from './results';
 import { stage1 } from './stage1';
@@ -141,7 +142,7 @@ function rows(section: Section): Row[] {
         ...playgroundState().artifacts.map((artifact) => ({
           name: artifact.fileName,
           detail: `${artifact.statusLabel} · Protocol ${artifact.requiredProtocol} · ${artifact.sha256.slice(0, 8)}…`,
-          open: () => showArtifactDetail(artifact),
+          open: () => void reopenArtifact(artifact.id),
         })),
         ...library().map((item) => ({
           name: item.name,
@@ -458,6 +459,13 @@ function render() {
 enableWasmDrop(handleFile);
 initPlayground(() => {
   if (!panel.open && page !== 'stage1') render();
+  const hash = new URLSearchParams(location.search).get('reattach');
+  if (playgroundState().available && hash && /^[a-f0-9]{64}$/.test(hash)) {
+    history.replaceState(null,'',location.pathname+location.hash);
+    openPanel('Reattach WASM','Select the original file. Its SHA-256 must match the browser record before you can save it.');
+    panel.append(create('code',hash));
+    option('Choose original WASM',()=>reattachLegacyWasm({name:'',hash,protocol:25},()=>{}));
+  }
 });
 window.addEventListener('hashchange', render);
 window.addEventListener('storage', (event) => {

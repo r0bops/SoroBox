@@ -157,11 +157,12 @@ function parseType(raw: unknown, ctx: SpecContext, depth = 0): PlaygroundTypeInf
       return { display, kind: 'complex', supported: false, reason: `Unsupported type ${display}.` };
     }
     case 'bytes_n':
+      if (typeof value.n !== 'number' || !Number.isInteger(value.n) || value.n < 0 || value.n > 0xffffffff) invalid('Invalid fixed byte length.');
       return {
-        display: 'bytes_n',
+        display: 'BytesN<' + value.n + '>',
         kind: 'complex',
         supported: false,
-        reason: 'Unsupported type bytes_n.',
+        reason: 'Unsupported type BytesN<' + value.n + '>.',
       };
     default:
       invalid('Contract spec contains an unsupported type shape.');

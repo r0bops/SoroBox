@@ -10,6 +10,7 @@ import { PlaygroundService } from './playground-service.js';
 import { sanitizeDisplayFileName } from './playground-store.js';
 import {
   ensureFixtures,
+  brokenCode,
   FIXTURE_PATHS,
   fixtureBytes,
   makeTempDir,
@@ -278,6 +279,7 @@ test('detects stored bytes that no longer match persisted metadata', async (t) =
   assert.equal(listed.length, 1);
   assert.equal(listed[0]?.storedBytesVerified, false);
   assert.equal(listed[0]?.status, 'invalid_artifact');
+  assert.equal(listed[0]?.deployment.ready, false);
   assert.throws(
     () => service.get(saved.artifact.id),
     (error: unknown) => expectError(error, 'ARTIFACT_CORRUPT').status === 500,
@@ -291,4 +293,15 @@ test('detects stored bytes that no longer match persisted metadata', async (t) =
     createHash('sha256').update(readFileSync(storedPath)).digest('hex'),
     expectedHashes.statebox,
   );
+});
+
+test('rejects invalid function bodies even with readable Soroban metadata', async t => {
+  const {dataDir,tempRoot}=tempWorkspace(t);
+  const service=new PlaygroundService({dataDir,tempRoot});
+  t.after(()=>service.close());
+  await assert.rejects(service.saveArtifact(brokenCode(fixtureBytes(FIXTURE_PATHS.statebox)), 'invalid.wasm'),
+    (error:unknown)=>expectError(error,'INVALID_ARTIFACT').status===422);
+  assert.equal(service.list().artifacts.length,0);
+  assert.deepEqual(readdirSync(service.store.wasmDir),[]);
+  assert.deepEqual(readdirSync(tempRoot),[]);
 });

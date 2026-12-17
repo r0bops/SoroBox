@@ -15,8 +15,8 @@ function hashOf(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
 
-const stateboxHash = hashOf(stateboxPath);
-const isAboveHash = hashOf(isAbovePath);
+let stateboxHash: string;
+let isAboveHash: string;
 
 async function chooseUpload(page: Page, path: string) {
   const [chooser] = await Promise.all([
@@ -39,6 +39,8 @@ test.beforeAll(() => {
   for (const path of [stateboxPath, protocol28Path, isAbovePath, edgePath]) {
     expect(existsSync(path), `run bash ops/setup-fixture.sh; missing ${path}`).toBe(true);
   }
+  stateboxHash = hashOf(stateboxPath);
+  isAboveHash = hashOf(isAbovePath);
 });
 
 test('ordinary preview rejects playground mutations and preserves legacy metadata inspection', async ({
@@ -258,4 +260,31 @@ test('legacy browser metadata requires a matching digest to reattach', async ({ 
       JSON.parse(localStorage.getItem('sorobox.local.v1.metadata') ?? '[]').length,
     ),
   ).toBe(0);
+});
+
+test('a digest can move between origins without copying a browser record',async({page})=>{
+  await page.goto('/#/new/contracts');
+  await chooseUpload(page,isAbovePath);
+  await page.getByRole('button',{name:/Save metadata only/}).click();
+  await page.locator('.record').filter({hasText:'Legacy metadata'}).click();
+  const [file]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:/Reattach WASM/}).click()]);
+  await file.setFiles(isAbovePath);
+  const link=await page.getByRole('link',{name:'Verify in playground'}).getAttribute('href');
+  await page.goto(link!.replace('5191','5192'));
+  const [original]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Choose original WASM'}).click()]);
+  await original.setFiles(isAbovePath);
+  await saveChosenFile(page);
+  await expect(page.getByRole('dialog')).toContainText(isAboveHash);
+  await page.goto('/#/new/contracts');
+  await expect(page.locator('.record').filter({hasText:'Legacy metadata'})).toHaveCount(1);
+});
+
+test('reopening a cached row checks the saved bytes again', async ({page})=>{
+  await page.goto(playground+'/#/new/contracts');
+  const row=page.locator('.record').filter({hasText:'is_above.wasm'});
+  await expect(row).toBeVisible();
+  await page.route('**/api/playground/artifacts/art_*',route=>route.fulfill({status:500,json:{error:{code:'ARTIFACT_CORRUPT'}}}));
+  await row.click();
+  await expect(page.getByRole('dialog')).toContainText('Deployment blocked');
+  await expect(page.getByRole('dialog')).not.toContainText('Deployment ready');
 });

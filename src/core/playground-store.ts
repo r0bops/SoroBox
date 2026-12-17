@@ -10,7 +10,7 @@ import {
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PlaygroundError } from './playground-errors.js';
-import type { WasmInspection } from './playground-inspect.js';
+import { validModule, type WasmInspection } from './playground-inspect.js';
 import {
   playgroundStatusLabel,
   type PlaygroundArtifact,
@@ -212,11 +212,6 @@ export class PlaygroundStore {
       .prepare('SELECT * FROM artifacts WHERE id = ?')
       .get(id) as unknown as ArtifactRow | undefined;
 
-    if (existing) {
-      if (!this.bytesVerified(sha256, bytes)) this.writeBytesAtomic(sha256, bytes);
-      return { created: false, artifact: this.rowToArtifact(existing, true) };
-    }
-
     const now = new Date().toISOString();
     const spec: PersistedSpec = {
       functions: inspection.spec.functions,
@@ -225,6 +220,13 @@ export class PlaygroundStore {
       signatures: inspection.spec.signatures,
       deployment: inspection.spec.deployment,
     };
+    if (existing) {
+      if (!this.bytesVerified(sha256, bytes)) this.writeBytesAtomic(sha256, bytes);
+      this.db.prepare('UPDATE artifacts SET spec_json=?, status=?, backend_ceiling=?, updated_at=? WHERE id=?')
+        .run(JSON.stringify(spec),inspection.spec.status,inspection.backendCeiling,now,id);
+      return { created:false, artifact:this.getArtifact(id) };
+    }
+
     this.writeBytesAtomic(sha256, bytes);
     try {
       this.db
@@ -271,6 +273,7 @@ export class PlaygroundStore {
         : {
             ...artifact,
             status: 'invalid_artifact',
+            deployment: {ready:false, reason:'Re-upload the original WASM to verify the file and interface.'},
             statusLabel: playgroundStatusLabel('invalid_artifact'),
           };
     });
@@ -300,8 +303,8 @@ export class PlaygroundStore {
       throw new PlaygroundError(
         'ARTIFACT_CORRUPT',
         500,
-        'Stored contract bytes do not match the saved digest.',
-        'Remove this saved record or re-upload the verified WASM to restore it.',
+        'Stored contract bytes or interface failed verification.',
+        'Re-upload the original WASM to restore the verified interface.',
         { id, sha256: row.sha256 },
       );
     }
@@ -315,8 +318,8 @@ export class PlaygroundStore {
       throw new PlaygroundError(
         'ARTIFACT_CORRUPT',
         500,
-        'Stored contract bytes do not match the saved digest.',
-        'Remove this saved record or re-upload the verified WASM to restore it.',
+        'Stored contract bytes or interface failed verification.',
+        'Re-upload the original WASM to restore the verified interface.',
       );
     }
     return { artifact, bytes };
@@ -327,7 +330,7 @@ export class PlaygroundStore {
     if (!existsSync(path)) return false;
     try {
       const stored = readFileSync(path);
-      return stored.length === row.size_bytes && hashBytes(stored) === row.sha256;
+      return stored.length === row.size_bytes && hashBytes(stored) === row.sha256 && validModule(stored) && !row.spec_json.includes('"display":"bytes_n"');
     } catch {
       return false;
     }

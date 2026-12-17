@@ -337,6 +337,24 @@ function typeDefinitionDetails(type: PlaygroundTypeDefinition): HTMLDetailsEleme
   return item;
 }
 
+export async function reopenArtifact(id: string) {
+  openPanel('Verifying saved contract…');
+  try {
+    const response = await fetch('/api/playground/artifacts/' + encodeURIComponent(id), { cache: 'no-store' });
+    if (!response.ok) throw Error();
+    const {artifact} = await response.json();
+    if (!artifact.storedBytesVerified) throw Error();
+    if (panel.open && panel.getAttribute('aria-label') === 'Verifying saved contract…') showArtifactDetail(artifact);
+  } catch {
+    void refreshPlayground();
+    if (!panel.open || panel.getAttribute('aria-label') !== 'Verifying saved contract…') return;
+    openPanel('Verification failed', 'Deployment blocked. Check the local service or re-upload the original file to restore this record.');
+    const retry = create('button', 'Reattach original WASM');
+    retry.onclick = () => reattachLegacyWasm({name:'',hash:id.slice(4),protocol:25},()=>{});
+    panel.append(retry);
+  }
+}
+
 export function showArtifactDetail(artifact: PlaygroundArtifact): void {
   openPanel(
     artifact.fileName,
@@ -538,6 +556,7 @@ export function reattachLegacyWasm(
   onVerified: (artifact: PlaygroundArtifact) => void,
 ): void {
   pickWasmFile(async (file) => {
+    if (file.size > state.maxBytes) return openPanel('File too large','Choose a file up to 1 MiB.');
     const bytes = await file.arrayBuffer();
     const digest = await sha256Hex(bytes);
     if (digest !== legacy.hash) {
@@ -559,9 +578,14 @@ export function reattachLegacyWasm(
       panel.append(
         create(
           'p',
-          'Start npm run dev:playground, open http://127.0.0.1:5191/, then reattach this file to save the verified interface.',
+          'Browser records stay on this port. Start npm run dev:playground, open the link below and select the file again. Only the expected digest crosses ports. Your original record stays here.',
         ),
       );
+      const link = create('a','Verify in playground');
+      link.href = 'http://127.0.0.1:5191/?reattach=' + encodeURIComponent(legacy.hash) + '#/new/contracts';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      panel.append(link);
       return;
     }
     handlePlaygroundFile(file, onVerified);

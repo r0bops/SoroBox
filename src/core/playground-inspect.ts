@@ -171,6 +171,12 @@ function parseEnvMeta(raw: string): { protocol: number; preRelease: number } {
   return versions[0]!;
 }
 
+// Node exposes WebAssembly without the DOM lib. Validate without instantiating.
+export function validModule(bytes: Buffer) {
+  const { WebAssembly } = globalThis as unknown as { WebAssembly: { validate(data: Buffer): boolean } };
+  return WebAssembly.validate(bytes);
+}
+
 export async function inspectWasmBytes(
   bytes: Buffer,
   options: InspectOptions = {},
@@ -186,6 +192,7 @@ export async function inspectWasmBytes(
     );
   }
 
+  if (!validModule(bytes)) throw invalid('File is not a valid compiled WASM module.');
   installExitHook();
   const stellarBin = options.stellarBin ?? process.env.SOROBOX_STELLAR_BIN ?? 'stellar';
   const tempRoot = options.tempRoot ?? process.env.SOROBOX_PLAYGROUND_TMP ?? tmpdir();
