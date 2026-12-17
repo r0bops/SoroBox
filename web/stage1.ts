@@ -1,5 +1,6 @@
 import type { StageRun, StageSnapshot } from '../src/core/stage1-types';
 import { create, openPanel, panel } from './ui';
+import { testConsole } from './stage1-console';
 import './stage1.css';
 
 // The CLI emits phases 1–8 after checking the runtime and fixtures.
@@ -123,7 +124,10 @@ export function stage1() {
   const body = box('stage-body');
   const list = box('stage-sequence');
   const inspector = box('stage-inspector');
-  body.append(list, inspector);
+  const logs = testConsole();
+  const column = box('stage-column');
+  column.append(inspector, logs.element);
+  body.append(list, column);
   area.append(summary, notice, body);
 
   let selected = 0;
@@ -170,6 +174,7 @@ export function stage1() {
 
   function display(snapshot: StageSnapshot, historical = false) {
     run = historical ? snapshot.lastPassed! : snapshot.run;
+    logs.update(run);
     const running = run?.status === 'running';
     const passed = run?.checks.filter((check) => check.pass).length ?? 0;
     const title = create(
@@ -316,6 +321,7 @@ export function stage1() {
     }
   }
 
+  logs.update(null);
   queueMicrotask(() => void load());
   return area;
 }

@@ -65,3 +65,47 @@ test('an empty machine offers a test without displaying sample results', async (
   await page.getByText('Next step').click();
   await expect(page.locator('.stage-detail h2')).toHaveText('Start workers');
 });
+
+test('live logs update, filter issues and copy only the visible run', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  let polls = 0;
+  const first = { at: '2026-12-17T13:02:25Z', level: 'info', source: 'Runner', text: 'Starting workers' };
+  const timeout = {
+    at: '2026-12-17T13:03:08Z',
+    level: 'error',
+    source: 'Relay B',
+    text: 'getLatestLedger · upstream fetch failed · 44231 ms',
+  };
+  await page.route('**/api/stage1', (route) => {
+    const running = polls++ === 0;
+    return route.fulfill({
+      json: {
+        enabled: true,
+        run: {
+          runId: 'run-logs',
+          phase: 1,
+          startedAt: first.at,
+          status: running ? 'running' : 'fail',
+          checks: [],
+          receipts: [],
+          logs: running ? [first] : [first, timeout],
+        },
+      },
+    });
+  });
+  await page.goto('/#/new/stage1');
+  const logs = page.getByRole('log');
+  await expect(logs).toContainText('Starting workers');
+  await expect(logs).toContainText('getLatestLedger');
+  await page.getByRole('button', { name: 'Issues only' }).click();
+  await expect(logs).not.toContainText(first.text);
+  await page.getByRole('button', { name: 'Copy logs' }).click();
+  await expect(page.getByText('Test logs copied')).toBeVisible();
+  const pasted = await page.evaluate(() => navigator.clipboard.readText());
+  expect(pasted).toContain('run-logs');
+  expect(pasted).toContain('Relay B');
+  expect(pasted).toContain('44231 ms');
+  expect(pasted).not.toContain(first.text);
+  await page.reload();
+  await expect(logs).toContainText(timeout.text);
+});

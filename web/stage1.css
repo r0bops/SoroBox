@@ -185,3 +185,82 @@
     padding: 16px;
   }
 }
+.stage-column {
+  min-width: 0;
+}
+.test-console {
+  margin: 0 24px 24px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--editor);
+}
+.test-console > :first-child {
+  background: var(--chrome);
+  padding: 7px 10px 7px 14px;
+  border-bottom: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.test-console h3 {
+  font-size: 13px;
+  margin: 0 auto 0 0;
+}
+.test-console button {
+  padding: 6px 9px;
+  font-size: 12px;
+  border-radius: 5px;
+  color: var(--secondary);
+}
+.test-console button[aria-pressed='true'] {
+  color: var(--highlight);
+  background: var(--tint);
+}
+.test-console [role='log'] {
+  font:
+    12px/1.55 'Geist Mono Variable',
+    monospace;
+  padding: 8px 14px;
+  max-height: 206px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.test-console [role='log'] > div {
+  display: grid;
+  grid-template-columns: 62px 42px 74px 1fr;
+  gap: 10px;
+  padding: 4px 0;
+}
+.test-console time {
+  color: var(--muted);
+}
+.test-console b {
+  font-weight: 600;
+}
+.test-console .info b {
+  color: var(--muted);
+}
+.test-console .warn {
+  color: var(--warning);
+}
+.test-console .error {
+  color: var(--negative);
+}
+.test-console .pass span {
+  color: var(--secondary);
+}
+@media (max-width: 1100px) {
+  .test-console {
+    margin: 0 16px 16px;
+  }
+  .test-console [role='log'] > div {
+    grid-template-columns: 62px 42px 1fr;
+    row-gap: 2px;
+    padding-block: 7px;
+  }
+  .test-console [role='log'] span:last-child {
+    grid-column: 1 / -1;
+  }
+}

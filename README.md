@@ -28,6 +28,8 @@ Open [Stage 1 tests](http://127.0.0.1:5190/#/new/stage1), choose **Run Stage 1**
 
 The probe runs automatically from preflight through cleanup. Use **Previous** and **Next step** to inspect completed checks, state readings and private receipts. Select **Follow live** to return to the active step. The probe uses the fixed Statebox fixtures and disposable Docker workers with trusted local authorization. Public testnet access is read-only. Uploaded files, workspace records and browser scenarios stay separate. The test server accepts no browser-supplied commands, addresses or contracts.
 
+**Test logs** follows the current run. Scroll up to pause automatic scrolling. **Issues only** filters for warnings and errors, and **Copy logs** copies the visible entries with the run ID and UTC timestamps. The panel displays local time. Older checks without a recorded time show a dash. Relay retries appear during startup. Expected relay denials in the isolation test are informational. The console shows up to 500 entries and omits raw request bodies, machine paths and upstream addresses.
+
 Reports are local to this machine in `artifacts/checkpoint1/`. Each run updates `report.json` and `summary.md`. Successful runs also update `last-passed.json`. If startup stalls, check the server terminal and the worker's `relay.jsonl` under `runs/`. The Docker relay needs outbound HTTPS access to Stellar testnet.
 
 ### Development checks
