@@ -1,3 +1,5 @@
+import { eventLog } from './stage1-logs.js';
+import type { StageLog } from './stage1-types.js';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { lookup } from 'node:dns/promises';
@@ -29,6 +31,7 @@ interface Check {
 export interface CheckpointReport {
   schemaVersion: 1;
   phaseIndex?: number;
+  logs?: StageLog[];
   checkpoint: 1;
   runId: string;
   command: string;
@@ -139,8 +142,12 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     'Public testnet is used read-only for the absence and receipt checks. No public transaction is submitted.',
   ];
 
+  const logs: StageLog[] = [];
   const emit = (event: CheckpointEventInput): void => {
-    options.onEvent?.({ ...event, at: new Date().toISOString() } as CheckpointEvent);
+    const timed = { ...event, at: new Date().toISOString() } as CheckpointEvent;
+    const line = eventLog(timed);
+    if (line) logs.push(line);
+    options.onEvent?.(timed);
   };
   const quiet = Boolean(options.onEvent);
   const log = (...args: unknown[]): void => {
@@ -854,6 +861,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     const report: CheckpointReport = {
       schemaVersion: 1,
       phaseIndex,
+      logs,
       checkpoint: 1,
       runId,
       command: 'npm run checkpoint1',
@@ -897,6 +905,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     const report: CheckpointReport = {
       schemaVersion: 1,
       phaseIndex,
+      logs,
       checkpoint: 1,
       runId,
       command: 'npm run checkpoint1',

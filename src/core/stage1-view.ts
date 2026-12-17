@@ -1,3 +1,4 @@
+import { eventLog, withLogs } from './stage1-logs.js';
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { CheckpointReport } from './checkpoint1.js';
@@ -52,6 +53,7 @@ export function projectReport(report: CheckpointReport): StageRun {
     finishedAt: report.finishedAt,
     status: report.disposition,
     phase: report.phaseIndex ?? 0,
+    logs: report.logs,
     checks: report.checks.map(projectCheck),
     receipts: [],
   };
@@ -70,8 +72,9 @@ export function projectReport(report: CheckpointReport): StageRun {
     run.message = 'Check the local terminal and artifacts/checkpoint1/summary.md for details.';
     if (/^worker [ab] failed to start/.test(report.error ?? '')) {
       run.phase = 1;
-      run.message =
-        'Worker startup failed. Check Docker and verify that the read relay can reach Stellar testnet.';
+      run.message = report.error?.includes('Connection refused')
+        ? 'Worker startup failed. The local worker refused the health check. See the relay logs for upstream errors.'
+        : 'Worker startup failed. Check Docker and verify that the read relay can reach Stellar testnet.';
     }
   }
   return run;
@@ -105,6 +108,8 @@ export function stage1Middleware(runner?: Runner) {
   async function execute(run: StageRun, start: Runner) {
     try {
       const report = await start((event) => {
+        const line = eventLog(event);
+        if (line) (run.logs ??= []).push(line);
         switch (event.type) {
           case 'run-start':
             run.runId = event.runId;
@@ -171,9 +176,10 @@ export function stage1Middleware(runner?: Runner) {
         });
       }
       const snapshot: StageSnapshot = { enabled: !!runner, run: current ?? (await recorded()) };
+      if (snapshot.run) snapshot.run = await withLogs(snapshot.run);
       if (snapshot.run?.status === 'fail') {
         const previous = await recorded('last-passed').catch(() => null);
-        if (previous?.status === 'pass') snapshot.lastPassed = previous;
+        if (previous?.status === 'pass') snapshot.lastPassed = await withLogs(previous);
       }
       send(200, snapshot);
     } catch {

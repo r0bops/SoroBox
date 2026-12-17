@@ -6,7 +6,15 @@ export interface StageCheck {
   readings: Record<string, string>;
 }
 
+export interface StageLog {
+  at: string;
+  source: string;
+  text: string;
+  level: 'info' | 'pass' | 'warn' | 'error';
+}
+
 export interface StageRun {
+  logs?: StageLog[];
   runId: string;
   startedAt: string;
   finishedAt?: string;

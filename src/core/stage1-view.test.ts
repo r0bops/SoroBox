@@ -1,3 +1,4 @@
+import { relayLog } from './stage1-logs.js';
 import type { StageSnapshot } from './stage1-types.js';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -59,4 +60,36 @@ test('only a same-origin empty request can launch one fixed test at a time', asy
   assert(snapshot.run);
   assert.equal(snapshot.run.status, 'running');
   assert.equal(snapshot.run.phase, 1);
+});
+
+test('relay logs show timing and failures while excluding endpoints, payloads and raw errors', () => {
+  const row = {
+    ts: '2026-12-17T13:02:24.337Z',
+    decision: 'deny',
+    method: 'getLatestLedger',
+    durationMs: 44237,
+    reason: 'SOROBOX_RELAY_UPSTREAM_ERROR: secret',
+    upstream: 'https://example.org/secret',
+    payload: 'secret',
+    cause: 'secret',
+  };
+  assert.deepEqual(relayLog('A', JSON.stringify(row)), {
+    source: 'Relay A',
+    text: 'getLatestLedger · upstream fetch failed · 44237 ms',
+    at: '2026-12-17T13:03:08.574Z',
+    level: 'error',
+  });
+  const retry = relayLog(
+    'B',
+    JSON.stringify({ ...row, decision: 'retry', cause: 'UND_ERR_CONNECT_TIMEOUT', attempt: 2 }),
+  );
+  assert.equal(retry?.level, 'warn');
+  assert.match(retry!.text, /attempt 2.*UND_ERR_CONNECT_TIMEOUT/);
+  assert.equal(relayLog('A', '{"partial":'), undefined);
+  const denied = relayLog(
+    'A',
+    JSON.stringify({ ...row, method: 'sendTransaction', reason: 'SOROBOX_RELAY_METHOD_DENIED: rejected' }),
+  );
+  assert.equal(denied?.level, 'info');
+  assert.doesNotMatch(JSON.stringify(denied), /secret/);
 });
