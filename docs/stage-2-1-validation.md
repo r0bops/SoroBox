@@ -1,5 +1,7 @@
 # Stage 2.1 validation report — WASM upload and interface discovery
 
+> Historical document. See the [Stage 2.1–2.5 validation report](stage-2-validation.md) for the current behavior, implementation commits and reproduction steps.
+
 **Milestone:** Stage 2.1 only (Builder Slice 2.1). **Disposition: PASS.**
 **Implementation commit:** `746b7d80a1a6f41bcf9724a59a45a1250f3dab86` (`feat(playground): implement Stage 2.1 WASM upload and interface discovery`). This report is committed separately after that implementation commit.
 

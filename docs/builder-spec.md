@@ -2,13 +2,13 @@
 
 Build a single-user Stellar development workspace. Its first useful workflow lets a developer deploy compiled Soroban WASM into an isolated environment, execute several stateful steps under controlled conditions, inspect the results, and rerun from a fresh fixture. Extend the working sandbox to uploaded contracts before building the Reflector scenario. Add Trustless Work as a separate signed public-testnet collection through the same scenario runner.
 
-The [Stage 2 implementation brief](stage-2-smart-contract-playground.md) determines current work and review order. The original slices below describe engineering responsibilities. Stage 2 combines parts of A and C before starting B in Stage 3. See the [product specification](product-spec.md#6-build-parts-and-confirmation-checkpoints) for longer-term acceptance criteria.
+The [Stage 2 validation report](stage-2-validation.md) records the implemented playground and its limits. The original slices below describe engineering responsibilities. Stage 2 combines parts of A and C before starting B in Stage 3. See the [product specification](product-spec.md#6-build-parts-and-confirmation-checkpoints) for longer-term acceptance criteria.
 
 ## 1. Start here
 
 1. Work in the Git repository at `SoroBox/`, inside the hackathon workspace. Read any applicable `AGENTS.md` and inspect Git status before editing. The project was greenfield when this specification was written. Preserve existing documentation and unrelated edits.
 2. Read the Stage 2 brief and inspect the existing TypeScript workspace, private adapter and tests. Treat the [P0 plan](p0-implementation-plan.md) as historical evidence and the [sandbox roadmap](sandbox-roadmap.md) as product context.
-3. Start with 2.1. Keep each milestone runnable through a documented entry point. Retain the existing Vite and TypeScript DOM UI. Public signing and integration credentials are outside this stage.
+3. Preserve the Stage 2 regression tests. Keep each milestone runnable through a documented entry point. Retain the existing Vite and TypeScript DOM UI. Public signing and integration credentials are outside this stage.
 4. Record commands, versions, outputs and remaining blockers in the validation log. Commit real fixture source and lockfiles as part of implementation. Demo evidence must come from actual executions. Preserve upstream notices.
 
 ### Work order and exit criteria
@@ -242,4 +242,4 @@ The disposable probe was stored in `/tmp/sorobox-spike.buH8xg/`. If present, ref
 
 ## 9. Current implementation assignment
 
-Follow [Stage 2.1](stage-2-smart-contract-playground.md). Use the existing Statebox fixture and a second compiled test contract to demonstrate typed function discovery. Present the results for review before implementing deployment.
+Review [Stage 2.1 through 2.5](stage-2-validation.md) using the Statebox and balance transfer walkthroughs. Keep the Stage 1 regression suite and the playground smoke test available for Stage 3.

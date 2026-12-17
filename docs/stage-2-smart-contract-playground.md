@@ -1,5 +1,7 @@
 # SoroBox Stage 2 — Smart Contract Playground
 
+> Historical document. See the [Stage 2.1–2.5 validation report](stage-2-validation.md) for the current behavior, implementation commits and reproduction steps.
+
 **Implementation brief for DeepSeek** · 17 December 2026 · [SoroBox repository](https://github.com/r0bops/SoroBox)
 
 ## Start here

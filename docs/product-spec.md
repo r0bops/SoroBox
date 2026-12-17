@@ -246,4 +246,4 @@ Prefer upstream contributions for reproducible builds, structured diagnostics an
 
 ## 10. Handoff
 
-The next assignment is [Stage 2.1 — Upload and discover functions](stage-2-smart-contract-playground.md). Demonstrate both compiled interfaces, persistence and rejection evidence before moving on to deployment. Preserve the Stage 1 automatic and manual tests.
+Review the [Stage 2 validation report](stage-2-validation.md) and replay the private transfer scenario. Preserve Stage 1 automatic and manual tests and the Stage 2 playground for the planned Stage 3 Reflector integration.
