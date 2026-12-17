@@ -1,6 +1,8 @@
 # SoroBox
 SoroBox is a no-code blockchain sandbox for Stellar that enables developers to create isolated environments, combine real protocols, simulate market conditions, and test complex smart contract interactions without risking real assets.
 
+**Next development milestone** · [Stage 2 — Smart Contract Playground](docs/stage-2-smart-contract-playground.md) starts with WASM upload and typed function discovery. Reflector follows in Stage 3.
+
 ## Protocol Lab web app
 
 Use Node `24.16.0` and npm `11.13.0`. The web app works without Docker or a Kite account.

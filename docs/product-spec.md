@@ -2,9 +2,9 @@
 
 SoroBox is a free, open-source testing workspace for Stellar and Soroban. It lets developers import contracts, configure actors and environments, run reusable multi-transaction scenarios, inspect real execution evidence, and rerun with changed inputs.
 
-**Build the entire product in independently verifiable parts.** Start with private Soroban execution, then use Reflector to prove controlled contract behavior. Build the persistent workspace around those working capabilities. Add Trustless Work as a separate, signed public-testnet collection through the same runner. Each implementation checkpoint ends with an observed result for the project owner to review and confirm before the next checkpoint begins.
+**Build the entire product in independently verifiable parts.** Keep Stage 1 as the private execution regression suite. Build the [Stage 2 Smart Contract Playground](stage-2-smart-contract-playground.md) for uploaded contracts and reusable scenarios. Use Reflector as the first integration in Stage 3. Add Trustless Work as a separate, signed public-testnet collection through the same runner. Each implementation checkpoint ends with an observed result for the project owner to review and confirm before the next checkpoint begins.
 
-This document defines the full product, release scope, and acceptance checkpoints. The [builder specification](builder-spec.md) supplies concrete P0 interfaces, commands, runtime design and fixture details. The [sandbox roadmap](sandbox-roadmap.md) explains the longer-term Fork decisions. The [P0 plan and validation log](p0-implementation-plan.md) records observed evidence and blockers. The original product brief remains the source for product intent. The sandbox-first order and confirmation checkpoints below reflect the latest build decision.
+This document defines the full product, release scope, and acceptance checkpoints. The [builder specification](builder-spec.md) supplies concrete P0 interfaces, commands, runtime design and fixture details. The [sandbox roadmap](sandbox-roadmap.md) explains the longer-term Fork decisions. The [P0 plan and validation log](p0-implementation-plan.md) records observed evidence and blockers. The original product brief remains the source for product intent. The Stage 2 brief governs the current implementation order.
 
 ## 1. Product goals and scope
 
@@ -161,9 +161,12 @@ Release using the supported signer path. Assert released status, the escrow bala
 
 Implement the currently approved checkpoint and present the actual evidence before starting the next one. Previous spikes inform technical choices and supply reference evidence. Each checkpoint still needs a run through the delivered code. Within an active checkpoint, fix regressions and rerun as needed. If the outcome differs, explain the discrepancy and keep the next checkpoint pending.
 
+The original checkpoint numbers are retained for continuity with existing reports. They identify evidence records independently of product stages. Complete Stage 2.1 through 2.5 in order before starting the original Reflector checkpoints 2–5 in Stage 3.
+
 | Checkpoint | Implement and run | Present for confirmation |
 | --- | --- | --- |
 | **1. Private state and isolation** | Builder Slice A. Pin Fork, wire the routing boundary, create two disposable workers, upload and deploy a compatible fixture, compare simulate and apply, and reset. Exercise unsupported WASM plus timeout or failed startup cleanup. | Worker and host versions, actual contract outputs before simulation, after simulation and after apply, state from the second worker, reset output, teardown and egress checks. |
+| **Stage 2.1–2.5 · Smart Contract Playground** | Follow the [implementation brief](stage-2-smart-contract-playground.md) one milestone at a time. | Verified interfaces, private deployment, simulated and applied results, reset, actors and reproducible scenario history. |
 | **2. Reflector baseline** | Start Builder Slice B. Verify the read-only quote, deploy and seed the local oracle, then call the consumer before and after seeding. | Actual quote metadata and local timestamps. Consumer outputs `false` then `true`, with receipt scope and contract IDs. |
 | **3. Reflector price shock** | Starting from a fresh baseline, keep timestamp and freshness window fixed while replacing the price with the scenario's 30% shock. | The committed change, observed local price, threshold comparison and actual consumer `false`. |
 | **4. Reflector stale quote** | Restore the passing price and cross the configured age limit. | Age and price evidence that isolates the stale condition, plus the actual consumer `false`. |
@@ -243,4 +246,4 @@ Prefer upstream contributions for reproducible builds, structured diagnostics an
 
 ## 10. Handoff
 
-The first implementation assignment is **Checkpoint 1, private state and isolation**. Start from [Builder Slice A](builder-spec.md#work-order-and-exit-criteria). Demonstrate the real isolate/deploy/simulate/apply/reset loop, write the checkpoint report, and stop for confirmation. The Reflector baseline follows after that review.
+The next assignment is [Stage 2.1 — Upload and discover functions](stage-2-smart-contract-playground.md). Demonstrate both compiled interfaces, persistence and rejection evidence before moving on to deployment. Preserve the Stage 1 automatic and manual tests.

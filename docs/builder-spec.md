@@ -1,14 +1,14 @@
 # SoroBox sandbox builder specification
 
-Build a single-user Stellar development workspace. Its first useful workflow lets a developer deploy compiled Soroban WASM into an isolated environment, execute several stateful steps under controlled conditions, inspect the results, and rerun from a fresh fixture. Build the sandbox and Reflector scenario first. Add Trustless Work as a separate signed public-testnet collection through the same scenario runner.
+Build a single-user Stellar development workspace. Its first useful workflow lets a developer deploy compiled Soroban WASM into an isolated environment, execute several stateful steps under controlled conditions, inspect the results, and rerun from a fresh fixture. Extend the working sandbox to uploaded contracts before building the Reflector scenario. Add Trustless Work as a separate signed public-testnet collection through the same scenario runner.
 
-Use the [product specification and confirmation checkpoints](product-spec.md#6-build-parts-and-confirmation-checkpoints) to determine which part to implement next. The slices below provide the engineering details. Some slices contain multiple checkpoints, each with its own evidence and owner confirmation.
+The [Stage 2 implementation brief](stage-2-smart-contract-playground.md) determines current work and review order. The original slices below describe engineering responsibilities. Stage 2 combines parts of A and C before starting B in Stage 3. See the [product specification](product-spec.md#6-build-parts-and-confirmation-checkpoints) for longer-term acceptance criteria.
 
 ## 1. Start here
 
 1. Work in the Git repository at `SoroBox/`, inside the hackathon workspace. Read any applicable `AGENTS.md` and inspect Git status before editing. The project was greenfield when this specification was written. Preserve existing documentation and unrelated edits.
-2. Read `/home/rob/Downloads/sorobox-agent-builder-context.md` in full if available. It is the primary product specification. Read [the spike and broader P0 plan](p0-implementation-plan.md) for observed evidence and [the sandbox roadmap](sandbox-roadmap.md) for the sandbox-first sequence. Use this document for implementation details. Treat an observed backend limitation as a constraint on capability claims.
-3. Start with the first slice below. Keep each slice runnable through a normal entry point. Add the public-testnet adapter only after the private runner works. Confirm operating credentials and constraints early so the public flow can be validated as soon as that adapter is ready.
+2. Read the Stage 2 brief and inspect the existing TypeScript workspace, private adapter and tests. Treat the [P0 plan](p0-implementation-plan.md) as historical evidence and the [sandbox roadmap](sandbox-roadmap.md) as product context.
+3. Start with 2.1. Keep each milestone runnable through a documented entry point. Retain the existing Vite and TypeScript DOM UI. Public signing and integration credentials are outside this stage.
 4. Record commands, versions, outputs and remaining blockers in the validation log. Commit real fixture source and lockfiles as part of implementation. Demo evidence must come from actual executions. Preserve upstream notices.
 
 ### Work order and exit criteria
@@ -23,7 +23,7 @@ Use the [product specification and confirmation checkpoints](product-spec.md#6-b
 
 ## 2. Technology and code ownership
 
-Use one TypeScript application and one small Rust workspace for fixture contracts. Start with Node `24.16.0`, npm with a committed lockfile, and `@stellar/stellar-sdk` exactly `17.5.0` for the tested execution path. Use Node's `node:sqlite` for local persistence and content-addressed files for WASM. React with Vite is a practical UI default. Serve the compiled UI and API under the same loopback origin. The CLI and server should call the same core modules. Pin new dependencies once the clean-checkout path passes. [Node SQLite API](https://nodejs.org/download/release/v24.16.0/docs/api/sqlite.html)
+Use one TypeScript application and one small Rust workspace for fixture contracts. Start with Node `24.16.0`, npm with a committed lockfile, and `@stellar/stellar-sdk` exactly `17.5.0` for the tested execution path. Use Node's `node:sqlite` for local persistence and content-addressed files for WASM. Extend the existing Vite UI. Serve the compiled UI and API under the same loopback origin. The CLI and server should call the same core modules. Pin new dependencies once the clean-checkout path passes. [Node SQLite API](https://nodejs.org/download/release/v24.16.0/docs/api/sqlite.html)
 
 Use Rust/Cargo `1.95.0`, `wasm32v1-none`, fixture `soroban-sdk` exactly `25.3.2`, and Stellar CLI `26.1.0` for contract metadata. Build Fork v`0.9.5` from `4c42410df21711fb49d7b936e0017b35b3d933f0` with the `server` feature. The tested generated lockfile resolved `soroban-env-host 25.2.2`, `soroban-sdk 25.3.2` and `stellar-xdr 25.0.0`. Preserve the exact lock where available and build with `--locked`. If regenerating the lock is required, record the new resolution and rerun the compatibility and fixture tests before calling it equivalent. [Pinned Fork source](https://github.com/lobotomoe/soroban-fork/tree/4c42410df21711fb49d7b936e0017b35b3d933f0) · [Validation log](p0-implementation-plan.md#validation-log-december-8-2026)
 
@@ -240,6 +240,6 @@ General live state imports and historical forks, arbitrary privileged RPC access
 
 The disposable probe was stored in `/tmp/sorobox-spike.buH8xg/`. If present, refer to `fork/Cargo.lock`, `fixture/`, `private-probe.mjs`, `ref-testnet.jsonl` and `private-fork-rerun.jsonl` for exact inputs and evidence. Verify the Fork lock SHA-256 against the [validation log](p0-implementation-plan.md#validation-log-december-8-2026). The repository build must work independently of that directory. Use the pinned upstream checkout and the recorded fixture behavior to reconstruct and requalify any missing pieces.
 
-## 9. First task for the implementation agent
+## 9. Current implementation assignment
 
-Implement Slice A as a small runnable CLI path. Pin and build Fork, create the private routing boundary and worker lifecycle, compile the oracle and consumer fixtures, and prove actual deploy plus sequential state application in two environments. Document one command to rerun the check and record the observed outputs and limits. Present the private-state checkpoint for confirmation before starting the Reflector baseline.
+Follow [Stage 2.1](stage-2-smart-contract-playground.md). Use the existing Statebox fixture and a second compiled test contract to demonstrate typed function discovery. Present the results for review before implementing deployment.
