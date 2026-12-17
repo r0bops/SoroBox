@@ -1,5 +1,5 @@
 import type { StageRun, StageSnapshot } from '../src/core/stage1-types';
-import { create, openPanel, panel } from './ui';
+import { create, form, openPanel, panel } from './ui';
 import { testConsole } from './stage1-console';
 import './stage1.css';
 
@@ -64,7 +64,10 @@ function action(label: string, fn: () => void, primary = false) {
 function inspectStep(index: number, run: StageRun | null) {
   const detail = box('stage-detail');
   const [name, purpose] = sequence[index];
-  detail.append(create('strong', 'STEP 0' + (index + 1)), create('h2', name), create('p', purpose));
+  const description = purpose
+    .replace('set(42)', 'set(' + (run?.manual?.setValue ?? 42) + ')')
+    .replace('add(8)', 'add(' + (run?.manual?.addValue ?? 8) + ')');
+  detail.append(create('strong', 'STEP 0' + (index + 1)), create('h2', name), create('p', description));
   const checks = run?.checks.filter((check) => stepFor(check.id) === index) ?? [];
   const metrics = box('stage-metrics');
   for (const check of checks) {
@@ -91,9 +94,13 @@ function inspectStep(index: number, run: StageRun | null) {
         'p',
         stopped
           ? 'The test stopped before these checks completed.'
-          : run?.status === 'running'
-            ? 'Waiting for results…'
-            : 'No results recorded for this step.',
+          : run?.nextPhase !== undefined
+            ? index === run.nextPhase
+              ? 'Ready to run. Use the highlighted button above.'
+              : 'This step has not run yet.'
+            : run?.status === 'running'
+              ? 'Waiting for results…'
+              : 'No results recorded for this step.',
       ),
     );
   }
@@ -134,7 +141,7 @@ export function stage1() {
   let follow = true;
   let run: StageRun | null = null;
   let timer: number | undefined;
-  let busy = false;
+  let request = 0;
 
   function select(index: number) {
     follow = false;
@@ -157,7 +164,7 @@ export function stage1() {
     }
     const controls = box('actions');
     const back = action('Previous', () => select(selected - 1));
-    const next = action('Next step', () => select(selected + 1));
+    const next = action(run?.manual ? 'View next' : 'Next step', () => select(selected + 1));
     back.disabled = selected === 0;
     next.disabled = selected === steps.length - 1;
     controls.append(back, next);
@@ -176,10 +183,18 @@ export function stage1() {
     run = historical ? snapshot.lastPassed! : snapshot.run;
     logs.update(run);
     const running = run?.status === 'running';
+    const pending = run?.nextPhase;
     const passed = run?.checks.filter((check) => check.pass).length ?? 0;
     const title = create(
       'h2',
-      run ? { running: 'Running', pass: 'Passed', fail: 'Failed' }[run.status] : 'Ready for testing',
+      run
+        ? {
+            running: pending === 0 ? 'Ready' : pending !== undefined ? 'Paused' : 'Running',
+            pass: 'Passed',
+            fail: 'Failed',
+            stopped: 'Stopped',
+          }[run.status]
+        : 'Ready for testing',
     );
     title.className = run?.status ?? '';
     if (run)
@@ -189,7 +204,7 @@ export function stage1() {
           run.status === 'pass'
             ? passed + ' / ' + run.checks.length + ' checks passed'
             : run.checks.length === passed
-              ? passed + ' checks passed' + (run.status === 'fail' ? ' before stopping' : ' so far')
+              ? passed + ' checks passed' + (!running ? ' before stopping' : ' so far')
               : passed + ' passed · ' + (run.checks.length - passed) + ' failed checks',
         ),
       );
@@ -198,7 +213,7 @@ export function stage1() {
       create(
         'p',
         run
-          ? (running ? 'Live' : historical ? 'Previous success' : 'Recorded') +
+          ? (run.manual ? 'Manual' : running ? 'Live' : historical ? 'Previous success' : 'Recorded') +
               ' · ' +
               new Date(run.finishedAt ?? run.startedAt).toLocaleString() +
               ' · ' +
@@ -222,10 +237,37 @@ export function stage1() {
             display(snapshot, true);
           }),
         );
-      actions.append(action('Refresh', () => void load()));
-      if (snapshot.enabled) actions.append(action(run ? 'Run again' : 'Run Stage 1', confirmRun, true));
+      if (run?.status === 'stopped' && snapshot.enabled) {
+        const id = run.runId;
+        actions.append(action('Close results', () => void load('dismiss', { 'X-SoroBox-Run': id })));
+      } else actions.append(action('Refresh', () => void load()));
+      if (snapshot.enabled)
+        actions.append(
+          action(run?.manual ? 'Run automatically' : run ? 'Run again' : 'Run Stage 1', confirmRun),
+          action('New manual run', newManual, true),
+        );
+    } else if (pending !== undefined && run) {
+      const headers = { 'X-SoroBox-Run': run.runId, 'X-SoroBox-Phase': String(pending) };
+      actions.append(
+        action('Stop & clean up', () => void load('stop', headers)),
+        action(
+          'Run 0' + (pending + 1) + ' · ' + sequence[pending][0],
+          () => void load('advance', headers),
+          true,
+        ),
+      );
     }
     notice.replaceChildren();
+    if (run?.manual) {
+      const { setValue, addValue } = run.manual;
+      const plan = create('p');
+      plan.append(
+        create('code', 'set(' + setValue + ') + add(' + addValue + ')'),
+        ' · Expected after writes · A = ' + (BigInt(setValue) + BigInt(addValue)) + ', B = 0',
+      );
+      if (run.expiresAt) plan.append(' · Auto-stop at ' + new Date(run.expiresAt).toLocaleTimeString());
+      notice.append(plan);
+    }
     if (run?.message) notice.append(create('p', run.message));
     if (historical)
       notice.append(create('p', 'Recorded evidence from an earlier test. The latest run failed.'));
@@ -239,34 +281,78 @@ export function stage1() {
       );
       notice.append(hint);
     }
-    if (run && follow && (running || run.status === 'fail')) selected = run.phase;
+    if (run && follow && (running || run.manual || run.status === 'fail')) selected = run.phase;
     const failed = run?.checks.find((check) => !check.pass);
     if (follow && failed) selected = Math.max(0, stepFor(failed.id));
     steps.forEach((row, index) => {
       const checks = run?.checks.filter((c) => stepFor(c.id) === index) ?? [];
       const stopped = run?.status === 'fail' && run.phase === index && !run.checks.some((c) => !c.pass);
       const failed = stopped || checks.some((c) => !c.pass);
-      const active = running && run!.phase === index;
-      const state = failed ? 'fail' : active ? 'running' : checks.length ? 'pass' : '';
+      const active = running && pending === undefined && run!.phase === index;
+      const state = failed ? 'fail' : active || pending === index ? 'running' : checks.length ? 'pass' : '';
       const label = row.querySelector('small')!;
       label.className = state;
-      label.textContent = stopped
-        ? 'Stopped'
-        : failed
-          ? 'Failed'
-          : active
-            ? 'Live'
-            : checks.length
-              ? '✓ ' + checks.length
-              : '—';
+      label.textContent =
+        pending === index
+          ? 'Next'
+          : stopped
+            ? 'Stopped'
+            : failed
+              ? 'Failed'
+              : active
+                ? 'Live'
+                : checks.length
+                  ? '✓ ' + checks.length
+                  : '—';
     });
     renderSelection();
+  }
+
+  function newManual() {
+    const valid = (values: string[]) => values.every((value) => /^[1-9]\d{0,19}$/.test(value));
+    form(
+      'New manual run',
+      { 'Set value': '42', 'Add amount': '8' },
+      ([set, add]) => {
+        if (!valid([set, add])) return 'Use positive whole numbers without leading zeros.';
+        if (BigInt(set) + BigInt(add) >= 2n ** 64n) return 'The total must be at most 18446744073709551615.';
+        void load('manual', { 'X-SoroBox-Set': set, 'X-SoroBox-Add': add });
+      },
+      'Start with zero checks. You run each step on fresh, private Docker workers. Public testnet access is read-only. A pass or failure replaces your latest local report.',
+    );
+    const inputs = [...panel.querySelectorAll('input')];
+    const preview = create('p');
+    preview.className = 'manual-preview';
+    preview.setAttribute('aria-live', 'polite');
+    function update() {
+      const values = inputs.map((el) => el.value.trim());
+      preview.textContent =
+        valid(values) && BigInt(values[0]) + BigInt(values[1]) < 2n ** 64n
+          ? 'Expected on A  ·  0 → ' +
+            values[0] +
+            ' → ' +
+            (BigInt(values[0]) + BigInt(values[1])) +
+            ' → 0 after reset'
+          : 'Enter two positive values with a total below 2⁶⁴.';
+    }
+    for (const input of inputs) {
+      input.inputMode = 'numeric';
+      input.maxLength = 20;
+      input.oninput = update;
+    }
+    update();
+    const submit = panel.querySelector('form button')!;
+    submit.textContent = 'Create manual run';
+    submit.before(
+      preview,
+      create('p', 'Keep the server running. Each pause expires after 15 minutes and triggers cleanup.'),
+    );
   }
 
   function confirmRun() {
     openPanel(
       'Run Stage 1?',
-      'This runs the fixed Statebox test on disposable Docker workers. It uses public testnet reads only and replaces the latest local report.',
+      'This runs all nine steps with set(42) and add(8) on disposable Docker workers. It uses public testnet reads only and replaces the latest local report.',
     );
     panel.append(
       create(
@@ -281,9 +367,7 @@ export function stage1() {
         'Start test',
         () => {
           panel.close();
-          follow = true;
-          selected = 0;
-          void load(true);
+          void load('checkpoint1');
         },
         true,
       ),
@@ -291,33 +375,55 @@ export function stage1() {
     panel.append(controls);
   }
 
-  async function load(start = false) {
-    if (busy || !area.isConnected) return;
-    busy = true;
+  async function load(
+    command?: 'checkpoint1' | 'manual' | 'advance' | 'stop' | 'dismiss',
+    headers: Record<string, string> = {},
+  ) {
+    if (!area.isConnected) return;
+    const token = ++request;
     clearTimeout(timer);
     try {
-      if (start) {
-        display({ enabled: true, run: null });
+      let conflict = false;
+      if (command) {
+        follow = true;
+        if (command === 'checkpoint1' || command === 'manual' || command === 'dismiss') {
+          selected = 0;
+          display({ enabled: true, run: null });
+        }
         actions.replaceChildren();
-        info.replaceChildren(create('h2', 'Starting test…'));
+        info.replaceChildren(
+          create(
+            'h2',
+            command === 'dismiss'
+              ? 'Loading results…'
+              : command === 'stop'
+                ? 'Cleaning up…'
+                : command === 'advance'
+                  ? 'Running step…'
+                  : 'Starting test…',
+          ),
+        );
         const response = await fetch('/api/stage1', {
           method: 'POST',
-          headers: { 'X-SoroBox-Action': 'checkpoint1' },
+          headers: { 'X-SoroBox-Action': command, ...headers },
         });
-        if (!response.ok && response.status !== 409) throw Error();
+        conflict = response.status === 409;
+        if (!response.ok && !conflict) throw Error();
       }
       const response = await fetch('/api/stage1', { cache: 'no-store' });
       if (!response.ok) throw Error();
       const snapshot: StageSnapshot = await response.json();
-      if (!area.isConnected) return;
-      display(snapshot);
-      if (snapshot.run?.status === 'running') timer = window.setTimeout(load, 1000);
+      if (!area.isConnected || token !== request) return;
+      const paused = snapshot.run?.nextPhase !== undefined;
+      if (command || !paused || JSON.stringify(snapshot.run) !== JSON.stringify(run)) display(snapshot);
+      if (conflict) notice.append(create('p', 'The run changed. Showing the latest step.'));
+      if (snapshot.run?.status === 'running') timer = window.setTimeout(load, paused ? 4000 : 1000);
     } catch {
+      if (token !== request) return;
+      run = null;
       info.replaceChildren(create('h2', 'Test status unavailable'));
       notice.replaceChildren(create('p', 'Check the local server terminal, then refresh to reconnect.'));
       actions.replaceChildren(action('Refresh', () => void load()));
-    } finally {
-      busy = false;
     }
   }
 

@@ -264,3 +264,20 @@
     grid-column: 1 / -1;
   }
 }
+
+.manual-preview {
+  background: var(--tint);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font: 12px/1.6 'Geist Mono Variable', monospace;
+  overflow-wrap: anywhere;
+}
+.stage-value,
+.stage-detail,
+.stage-notice p {
+  overflow-wrap: anywhere;
+}
+.stage-info {
+  min-width: 0;
+}

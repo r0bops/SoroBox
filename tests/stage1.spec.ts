@@ -109,3 +109,63 @@ test('live logs update, filter issues and copy only the visible run', async ({ p
   await page.reload();
   await expect(logs).toContainText(timeout.text);
 });
+
+test('manual creation starts empty and only the run button executes the next step', async ({ page }) => {
+  const actions: string[] = [];
+  let run: Record<string, unknown> | null = null;
+  await page.route('**/api/stage1', async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') return route.fulfill({ json: { enabled: true, run } });
+    const headers = request.headers();
+    const action = headers['x-sorobox-action'];
+    actions.push(action);
+    if (action === 'manual') {
+      run = {
+        runId: 'session',
+        manual: { setValue: headers['x-sorobox-set'], addValue: headers['x-sorobox-add'] },
+        phase: 0,
+        nextPhase: 0,
+        checks: [],
+        receipts: [],
+        startedAt: new Date().toISOString(),
+        status: 'running',
+      };
+    } else {
+      expect(headers['x-sorobox-run']).toBe('session');
+      expect(headers['x-sorobox-phase']).toBe(String(run!.nextPhase));
+      if (action === 'advance') {
+        run!.nextPhase = 1;
+        run!.checks = [
+          { id: 'runtime.node', description: 'Node version confirmed', pass: true, readings: {} },
+        ];
+      } else {
+        run!.status = 'stopped';
+        delete run!.nextPhase;
+      }
+    }
+    return route.fulfill({ status: 202, json: {} });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/new/stage1');
+  await page.getByText('New manual run').click();
+  await page.getByLabel('Set value').fill('18446744073709551615');
+  await page.getByText('Create manual run').click();
+  await expect(page.getByRole('alert')).toContainText('at most');
+  await page.getByLabel('Set value').fill('17');
+  await page.getByLabel('Add amount').fill('5');
+  await expect(page.locator('.manual-preview')).toContainText('0 → 17 → 22 → 0');
+  await page.getByText('Create manual run').click();
+  await expect(page.locator('.stage-info')).toContainText('0 checks');
+  await page.getByText('View next').click();
+  await expect(page.locator('.stage-detail h2')).toHaveText('Start workers');
+  expect(actions).toEqual(['manual']);
+  await page.getByText('Run 01 · Preflight').click();
+  await expect(page.locator('.stage-detail')).toContainText('Node version confirmed');
+  await page.reload();
+  await expect(page.getByText('Run 02 · Start workers')).toBeVisible();
+  await expect(page.locator('.stage-notice')).toContainText('A = 22, B = 0');
+  await expect(page.locator('.stage-info')).toContainText('Paused');
+  await page.getByText('Stop & clean up').click();
+  await expect(page.locator('.stage-info')).toContainText('Stopped');
+  expect(actions).toEqual(['manual', 'advance', 'stop']);
+});

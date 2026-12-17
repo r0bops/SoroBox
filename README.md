@@ -24,13 +24,29 @@ To run the existing Checkpoint 1 probe from the browser, install the [sandbox pr
 npm run dev:stage1
 ```
 
-Open [Stage 1 tests](http://127.0.0.1:5190/#/new/stage1), choose **Run Stage 1** or **Run again**, and confirm **Start test**. Keep the server running until cleanup finishes. Refreshing the page reconnects to a running test. Run one probe at a time, including terminal runs.
+Open [Stage 1 tests](http://127.0.0.1:5190/#/new/stage1). Keep the server running until cleanup finishes. Refreshing the page reconnects to a running test. Run one probe at a time, including terminal runs.
 
-The probe runs automatically from preflight through cleanup. Use **Previous** and **Next step** to inspect completed checks, state readings and private receipts. Select **Follow live** to return to the active step. The probe uses the fixed Statebox fixtures and disposable Docker workers with trusted local authorization. Public testnet access is read-only. Uploaded files, workspace records and browser scenarios stay separate. The test server accepts no browser-supplied commands, addresses or contracts.
+- **New manual run** starts with no checks, receipts or workers. Choose two positive whole numbers whose sum fits in an unsigned 64-bit integer. Select **Create manual run**, then **Run 01 · Preflight**. Each numbered Run button executes one step. The inspector stays on the result while you decide when to continue. Selecting a row or **View next** only changes the view.
+- **Stop & clean up** ends a paused run without replacing the saved report. **Close results** returns to the report. The server automatically stops and cleans up after 15 minutes at any pause. Closing the tab leaves the run available until then.
+- **Run Stage 1**, **Run again** or **Run automatically** runs all nine steps using `set(42)` and `add(8)` after you confirm **Start test**. Select **Follow live** to return to the active step.
+
+| Step | What to check in a manual run with 17 and 5 |
+| --- | --- |
+| 01 Preflight | The runtime, SDK, fork and both contract fixtures match the expected versions. |
+| 02 Start workers | A and B have separate containers, relays and internal networks. |
+| 03 Deploy Statebox | Each worker returns private upload and deployment receipts. |
+| 04 Simulate a write | A reads 0 before and after simulating `set(17)`. |
+| 05 Apply two writes | A reads 17 after `set(17)` and 22 after `add(5)`. |
+| 06 Compare workers | A reads 22 and B still reads 0. |
+| 07 Reset worker A | The replacement worker starts at 0 and cannot find the old receipt. |
+| 08 Check isolation | The incompatible fixture is rejected, outbound access is restricted and the private write is absent from public testnet. |
+| 09 Clean up | The test removes its workers and networks and checks cleanup after a deliberately failed startup. |
+
+The probe uses the fixed Statebox fixtures and disposable Docker workers with trusted local authorization. Public testnet access is read-only. Uploaded files, workspace records and browser scenarios stay separate. The test server accepts no browser-supplied commands, addresses or contracts.
 
 **Test logs** follows the current run. Scroll up to pause automatic scrolling. **Issues only** filters for warnings and errors, and **Copy logs** copies the visible entries with the run ID and UTC timestamps. The panel displays local time. Older checks without a recorded time show a dash. Relay retries appear during startup. Expected relay denials in the isolation test are informational. The console shows up to 500 entries and omits raw request bodies, machine paths and upstream addresses.
 
-Reports are local to this machine in `artifacts/checkpoint1/`. Each run updates `report.json` and `summary.md`. Successful runs also update `last-passed.json`. If startup stalls, check the server terminal and the worker's `relay.jsonl` under `runs/`. By default the Docker relay needs outbound HTTPS access to Stellar testnet.
+Reports are local to this machine in `artifacts/checkpoint1/`. Each pass or failure updates `report.json` and `summary.md`. Successful runs also update `last-passed.json`. If startup stalls, check the server terminal and the worker's `relay.jsonl` under `runs/`. By default the Docker relay needs outbound HTTPS access to Stellar testnet.
 
 #### Docker connection timeouts
 
