@@ -1,3 +1,4 @@
+import { localHeaders, localRequest } from './local-api.js';
 import type { Lab } from './lab.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { PlaygroundError } from './playground-errors.js';
@@ -21,7 +22,7 @@ function sendJson(
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
+    ...localHeaders,
     ...headers,
   });
   res.end(JSON.stringify(body));
@@ -29,10 +30,6 @@ function sendJson(
 
 function sendError(res: ServerResponse, error: PlaygroundError, headers: Record<string, string> = {}): void {
   sendJson(res, error.status, error.toBody(), headers);
-}
-
-function isLoopback(address: string | undefined): boolean {
-  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
 function requestPath(req: IncomingMessage): string {
@@ -55,12 +52,37 @@ function headerText(req: IncomingMessage, name: string): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+// Bound traversal before cloning, serializing or resolving nested arguments.
+function checkAction(root: object) {
+  const stack: [unknown, number][] = [[root, 0]];
+  let nodes = 0;
+  while (stack.length) {
+    const [value, depth] = stack.pop()!;
+    if (++nodes > 24_000 || depth > 64 || (typeof value === 'number' && !Number.isFinite(value))) {
+      throw new PlaygroundError(
+        'BAD_REQUEST',
+        400,
+        'Action is too complex or contains an invalid number.',
+        'Simplify nested arguments and retry.',
+      );
+    }
+    if (value && typeof value === 'object') {
+      for (const item of Object.values(value)) stack.push([item, depth + 1]);
+    }
+  }
+}
+
 function readBoundedBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     let total = 0;
     let settled = false;
     const chunks: Buffer[] = [];
+    const deadline = setTimeout(() => {
+      fail(new PlaygroundError('REQUEST_TIMEOUT', 408, 'The request body timed out.', 'Retry the upload.'));
+    }, 15_000);
+    deadline.unref();
     const cleanup = () => {
+      clearTimeout(deadline);
       req.off('data', onData);
       req.off('end', onEnd);
       req.off('error', onError);
@@ -151,19 +173,35 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
       return;
     }
 
-    if (!isLoopback(req.socket.remoteAddress)) {
+    if (!localRequest(req)) {
+      req.resume();
       sendError(
         res,
         new PlaygroundError(
           'FORBIDDEN',
           403,
-          'The playground API is only available on this machine.',
+          'The playground API failed the local origin check.',
           'Open the playground through a loopback address such as http://127.0.0.1:5191/sandbox#/new/contracts.',
         ),
       );
       return;
     }
 
+    if (service && req.method === 'GET') {
+      try {
+        await service.ready;
+      } catch {
+        return sendError(
+          res,
+          new PlaygroundError(
+            'PLAYGROUND_UNAVAILABLE',
+            503,
+            'Catalog initialization failed.',
+            'Check local storage and restart the playground.',
+          ),
+        );
+      }
+    }
     if (path === PREFIX + '/lab' || path.startsWith(PREFIX + '/lab/')) {
       if (!lab || !service) return sendError(res, unavailableError());
       const base = PREFIX + '/lab';
@@ -204,6 +242,14 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
         } catch {
           throw new PlaygroundError('BAD_REQUEST', 400, 'Invalid JSON.', 'Review your request.');
         }
+        if (!data || typeof data !== 'object' || Array.isArray(data))
+          throw new PlaygroundError(
+            'BAD_REQUEST',
+            400,
+            'Expected an action object.',
+            'Use the private playground controls.',
+          );
+        checkAction(data);
         if (/S[A-Z2-7]{55}/.test(JSON.stringify(data)))
           throw new PlaygroundError(
             'BAD_REQUEST',
@@ -232,7 +278,6 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
     }
 
     if (path === PREFIX + '/artifacts') {
-      if (service) await service.ready;
       if (req.method === 'GET') {
         if (!service) {
           sendJson(res, 200, availabilityBody());
@@ -250,7 +295,19 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
           );
           return;
         }
-        sendJson(res, 200, service.list());
+        try {
+          sendJson(res, 200, service.list());
+        } catch {
+          sendError(
+            res,
+            new PlaygroundError(
+              'PLAYGROUND_INTERNAL_ERROR',
+              500,
+              'Unable to read the artifact catalog.',
+              'Check local storage and retry.',
+            ),
+          );
+        }
         return;
       }
 
@@ -379,7 +436,6 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
 
     const detailPrefix = `${PREFIX}/artifacts/`;
     if (path.startsWith(detailPrefix) && !path.slice(detailPrefix.length).includes('/')) {
-      if (service) await service.ready;
       const id = path.slice(detailPrefix.length);
       if (req.method !== 'GET') {
         sendError(

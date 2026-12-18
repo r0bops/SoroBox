@@ -137,6 +137,14 @@ test('private controls require loopback origin, current session and unique reque
         headers: { origin: source, 'X-SoroBox-Session': key, 'Content-Type': 'application/json' },
       })
     ).status;
+  const foreign = await fetch(url, { headers: { Origin: 'https://example.org' } });
+  assert.equal(foreign.status, 403);
+  assert.equal(foreign.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert(!(await foreign.text()).includes(token));
+  assert.equal(await post(origin, token, JSON.stringify({ nested: '['.repeat(80) })), 422);
+  assert.equal(await post(origin, token, '{"value":' + '['.repeat(80) + '0' + ']'.repeat(80) + '}'), 400);
+  assert.equal(await post(origin, token, 'null'), 400);
+  assert.equal(await post(origin, token, '{"xlm":1e999}'), 400);
   assert.equal(await post('https://example.org', token), 403);
   assert.equal(await post(origin, 'stale'), 403);
   assert.equal(await post(origin, token, '{}'), 422);

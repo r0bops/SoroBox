@@ -47,6 +47,11 @@ test('only a same-origin empty request can launch one fixed test at a time', asy
   assert(address && typeof address !== 'string');
   const origin = 'http://127.0.0.1:' + address.port;
   const url = origin + '/api/stage1';
+  for (const path of ['/api/stage1', '/api/checkpoint']) {
+    const denied = await fetch(origin + path, { headers: { origin: 'https://example.org' } });
+    assert.equal(denied.status, 403);
+    assert.equal(denied.headers.get('x-frame-options'), 'DENY');
+  }
   const headers = { origin, 'x-sorobox-action': 'checkpoint1' };
   const post = async (init: RequestInit = {}) =>
     (await fetch(url, { method: 'POST', headers, ...init })).status;

@@ -1,3 +1,4 @@
+import { localHeaders } from './src/core/local-api.js';
 import { Lab } from './src/core/lab.js';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
@@ -25,8 +26,8 @@ export default defineConfig(({ mode }) => {
           ? '../node_modules/.vite-' + mode
           : undefined,
     build: { outDir: '../dist/web', emptyOutDir: true },
-    server: { host: '127.0.0.1', cors: false, fs: { allow: ['web', 'node_modules'] } },
-    preview: { host: '127.0.0.1', cors: false },
+    server: { host: '127.0.0.1', headers: localHeaders, cors: false, fs: { allow: ['web', 'node_modules'] } },
+    preview: { host: '127.0.0.1', headers: localHeaders, cors: false },
     plugins: [
       {
         name: 'sorobox-report',

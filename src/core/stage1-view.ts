@@ -1,3 +1,4 @@
+import { localHeaders, localRequest } from './local-api.js';
 import { ManualSession, ManualStop, parseInputs } from './manual-stage1.js';
 import { eventLog, withLogs } from './stage1-logs.js';
 import { readFile } from 'node:fs/promises';
@@ -159,8 +160,12 @@ export function stage1Middleware(runner?: Runner) {
     if (req.url !== '/api/stage1' && req.url !== '/api/checkpoint') return next();
     const legacy = req.url === '/api/checkpoint';
     function send(code: number, data: unknown = {}) {
-      res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.writeHead(code, { ...localHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(data));
+    }
+    if ((req.method === 'GET' || (req.method === 'POST' && runner && !legacy)) && !localRequest(req)) {
+      req.resume();
+      return send(403);
     }
     if (req.method === 'POST' && runner && !legacy) {
       if (!permitted(req)) return send(403);
