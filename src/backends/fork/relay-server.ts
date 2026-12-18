@@ -51,7 +51,7 @@ function jsonRpcError(res: ServerResponse, id: unknown, code: number, message: s
 }
 
 function deny(res: ServerResponse, event: AuditEvent, id: unknown, code: number, message: string): void {
-  audit({ ...event, decision: 'deny', forwarded: false, reason: message });
+  audit({ ...event, decision: 'deny', reason: message });
   jsonRpcError(res, id, code, message);
 }
 
@@ -75,14 +75,18 @@ function collect(req: IncomingMessage): Promise<{ body: string; bytes: number; t
 
 // The relay container can reach a second, equally restricted read relay on
 // a per-run Unix socket. Never pass request headers or a URL from the worker.
-export function socketRead(socketPath: string, body: string): Promise<Response> {
+export function socketRead(
+  socketPath: string,
+  body: string,
+  signal = AbortSignal.timeout(20_000),
+): Promise<Response> {
   return new Promise((resolve, reject) => {
     const request = httpRequest(
       {
         socketPath,
         path: '/',
         method: 'POST',
-        signal: AbortSignal.timeout(20_000),
+        signal,
         headers: { 'content-type': 'application/json' },
       },
       (response) => {
@@ -95,7 +99,9 @@ export function socketRead(socketPath: string, body: string): Promise<Response> 
         });
         response.on('error', reject);
         response.on('end', () =>
-          resolve(new Response(Buffer.concat(chunks), { status: response.statusCode ?? 502 })),
+          response.statusCode === 200
+            ? resolve(new Response(Buffer.concat(chunks)))
+            : reject(new Error('Host relay unavailable')),
         );
       },
     );
@@ -105,7 +111,76 @@ export function socketRead(socketPath: string, body: string): Promise<Response> 
 }
 
 export function createReadRelay(upstreamUrl: string, socketPath?: string) {
-  return createServer((req, res) => void handleRead(req, res, upstreamUrl, socketPath));
+  const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (req, res) => {
+    void handleRead(req, res, upstreamUrl, socketPath).catch(() => {
+      if (res.headersSent) res.destroy();
+      else jsonRpcError(res, null, -32603, 'SOROBOX_RELAY_INTERNAL_ERROR');
+    });
+  });
+  server.maxConnections = 32;
+  return server;
+}
+
+// Keep this module standalone. Docker mounts just the compiled relay script.
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validParams(method: string, params: unknown): params is Record<string, unknown> {
+  if (!record(params)) return false;
+  const count = Object.keys(params).length;
+  if (method === 'getLedgerEntries') {
+    const keys = params.keys;
+    return (
+      count === 1 &&
+      Array.isArray(keys) &&
+      keys.length > 0 &&
+      keys.length <= 200 &&
+      keys.every(
+        (key) =>
+          typeof key === 'string' &&
+          key.length > 0 &&
+          key.length <= 16384 &&
+          key.length % 4 === 0 &&
+          /^[A-Za-z0-9+/]+={0,2}$/.test(key),
+      )
+    );
+  }
+  if (method === 'getLedgers') {
+    const { startLedger, pagination } = params;
+    return (
+      count === 2 &&
+      typeof startLedger === 'number' &&
+      Number.isInteger(startLedger) &&
+      startLedger > 0 &&
+      startLedger <= 0xffffffff &&
+      record(pagination) &&
+      Object.keys(pagination).length === 1 &&
+      pagination.limit === 1
+    );
+  }
+  return count === 0;
+}
+
+async function limitedResponse(response: Response): Promise<Buffer | null> {
+  const reader = response.body?.getReader();
+  if (!reader) return Buffer.alloc(0);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return Buffer.concat(chunks, size);
+      size += value.byteLength;
+      if (size > MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 async function handleRead(
@@ -164,8 +239,16 @@ async function handleRead(
 
   const request = payload as Record<string, unknown>;
   const id = request.id;
+  if (
+    id != null &&
+    !Number.isSafeInteger(id) &&
+    !(typeof id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(id))
+  ) {
+    deny(res, base, null, -32600, 'SOROBOX_RELAY_INVALID_ID');
+    return;
+  }
   const method = request.method;
-  if (request.jsonrpc !== '2.0' || typeof method !== 'string') {
+  if (request.jsonrpc !== '2.0' || typeof method !== 'string' || !/^[a-zA-Z0-9_.-]{1,64}$/.test(method)) {
     deny(res, base, id, -32600, 'SOROBOX_RELAY_INVALID_REQUEST');
     return;
   }
@@ -180,17 +263,16 @@ async function handleRead(
     return;
   }
 
-  const params = request.params ?? {};
-  let keyCount: number | undefined;
-  if (method === 'getLedgerEntries') {
-    const keys = (params as Record<string, unknown>).keys;
-    if (!Array.isArray(keys) || keys.length === 0 || keys.length > 200) {
-      deny(res, base, id, -32602, 'SOROBOX_RELAY_INVALID_PARAMS: getLedgerEntries requires 1..200 keys');
-      return;
-    }
-    keyCount = keys.length;
+  const params = request.params === undefined ? {} : request.params;
+  if (!validParams(method, params)) {
+    deny(res, { ...base, method }, id, -32602, 'SOROBOX_RELAY_INVALID_PARAMS');
+    return;
   }
-
+  const keyCount = Array.isArray(params.keys) ? params.keys.length : undefined;
+  const deadline = AbortSignal.timeout(19_000);
+  const disconnected = new AbortController();
+  res.once('close', () => disconnected.abort());
+  const signal = AbortSignal.any([deadline, disconnected.signal]);
   const started = Date.now();
   const forwardedBody = JSON.stringify({ jsonrpc: '2.0', id: id ?? null, method, params });
   try {
@@ -202,18 +284,18 @@ async function handleRead(
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
         upstream = socketPath
-          ? await socketRead(socketPath, forwardedBody)
+          ? await socketRead(socketPath, forwardedBody, signal)
           : await fetch(upstreamUrl, {
               method: 'POST',
               redirect: 'error',
-              signal: AbortSignal.timeout(20_000),
+              signal,
               headers: { 'content-type': 'application/json' },
               body: forwardedBody,
             });
         break;
       } catch (error) {
         lastError = error;
-        if (attempt === 3) break;
+        if (signal.aborted || attempt === 3) break;
         const failure = error as { name?: string; cause?: { code?: string } };
         audit({
           ...base,
@@ -227,9 +309,10 @@ async function handleRead(
       }
     }
     if (!upstream) throw lastError ?? new Error('upstream fetch failed');
-    const text = await upstream.text();
-    const responseBytes = Buffer.byteLength(text);
-    if (responseBytes > MAX_RESPONSE_BYTES) {
+    // A rejected response still means the read reached the upstream.
+    base.forwarded = true;
+    const bytes = await limitedResponse(upstream);
+    if (!bytes) {
       deny(
         res,
         { ...base, method, keyCount },
@@ -240,6 +323,8 @@ async function handleRead(
       return;
     }
 
+    const responseBytes = bytes.length;
+    const text = bytes.toString('utf8');
     let upstreamJson: unknown;
     try {
       upstreamJson = JSON.parse(text);
@@ -254,19 +339,35 @@ async function handleRead(
       return;
     }
 
+    if (
+      !upstream.ok ||
+      !record(upstreamJson) ||
+      upstreamJson.jsonrpc !== '2.0' ||
+      upstreamJson.id !== (id ?? null) ||
+      Object.hasOwn(upstreamJson, 'result') === Object.hasOwn(upstreamJson, 'error')
+    ) {
+      deny(
+        res,
+        { ...base, method, keyCount, upstreamStatus: upstream.status },
+        id,
+        -32000,
+        'SOROBOX_RELAY_UPSTREAM_INVALID_REPLY',
+      );
+      return;
+    }
     audit({
       ...base,
       method,
       keyCount,
       decision: 'allow',
       forwarded: true,
-      upstream: socketPath ? 'host-read-socket' : upstreamUrl,
+      upstream: socketPath ? 'host-read-socket' : new URL(upstreamUrl).origin,
       upstreamStatus: upstream.status,
       responseBytes,
       durationMs: Date.now() - started,
     });
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(upstreamJson));
+    res.end(text);
   } catch (error) {
     deny(
       res,
@@ -279,7 +380,7 @@ async function handleRead(
       },
       id,
       -32000,
-      `SOROBOX_RELAY_UPSTREAM_ERROR: ${(error as Error).message}`,
+      'SOROBOX_RELAY_UPSTREAM_ERROR',
     );
   }
 }

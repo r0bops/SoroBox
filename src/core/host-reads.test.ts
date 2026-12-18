@@ -34,11 +34,26 @@ test(
       assert.equal((await call(rpc('sendTransaction'))).error?.code, -32601);
       assert.equal((await call([rpc('getNetwork')])).error?.code, -32600);
       assert.equal((await call(rpc('getLedgerEntries', { keys: [] }))).error?.code, -32602);
+      for (const invalid of [
+        rpc('getNetwork', { extra: 'unused' }),
+        rpc('getLedgers', { startLedger: 1, pagination: { limit: 2 } }),
+        rpc('getLedgerEntries', { keys: [null] }),
+        rpc('getLedgerEntries', { keys: ['test'], extra: {} }),
+        { ...rpc('getNetwork'), id: {} },
+      ])
+        assert((await call(invalid)).error);
       assert.deepEqual(sent, []);
       const methods = ['getNetwork', 'getLatestLedger', 'getLedgers', 'getLedgerEntries'];
       for (const method of methods) {
         const reply = await call({
-          ...rpc(method, method === 'getLedgerEntries' ? { keys: ['test'] } : {}),
+          ...rpc(
+            method,
+            method === 'getLedgerEntries'
+              ? { keys: ['test'] }
+              : method === 'getLedgers'
+                ? { startLedger: 42, pagination: { limit: 1 } }
+                : {},
+          ),
           url: 'https://example.invalid/',
         });
         assert.equal(reply.result?.ok, true);
@@ -48,5 +63,40 @@ test(
       await host.close();
     }
     assert.equal(existsSync(dirname(host.path)), false);
+  },
+);
+
+test(
+  'rejects mismatched replies and cancels oversized upstream streams',
+  { skip: process.platform !== 'linux' },
+  async (t) => {
+    const forwarded: boolean[] = [];
+    t.mock.method(console, 'log', (line: string) => forwarded.push(JSON.parse(line).forwarded));
+    let cancelled = false;
+    let count = 0;
+    t.mock.method(globalThis, 'fetch', async () => {
+      count++;
+      if (count === 1) return Response.json({ jsonrpc: '2.0', id: 2, result: {} });
+      return new Response(
+        new ReadableStream({
+          pull(controller) {
+            controller.enqueue(new Uint8Array(1024 * 1024));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+      );
+    });
+    const host = await startHostReads();
+    t.after(() => host.close());
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getNetwork', params: {} });
+    for (const expected of ['UPSTREAM_INVALID_REPLY', 'RESPONSE_TOO_LARGE']) {
+      const response = await socketRead(host.path, body);
+      const result = (await response.json()) as { error: { message: string } };
+      assert.match(result.error.message, new RegExp(expected));
+    }
+    assert(cancelled);
+    assert.deepEqual(forwarded, [true, true]);
   },
 );
