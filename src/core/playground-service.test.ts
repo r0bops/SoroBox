@@ -72,8 +72,8 @@ test('inspects real Statebox and independent fixtures without executing them', a
   assert.equal(edge.spec.constructor.supported, true);
   assert.equal(edge.spec.deployment.ready, true);
   const echo = edge.spec.functions.find((fn) => fn.name === 'echo');
-  assert.equal(echo?.callable, false);
-  assert.match(echo?.unsupportedReason ?? '', /bytes/);
+  assert.equal(echo?.callable, true);
+  assert.equal(edge.spec.functions.find((fn) => fn.name === 'echo')?.signature, 'echo(data: bytes) -> bytes');
   const ping = edge.spec.functions.find((fn) => fn.name === 'ping');
   assert.equal(ping?.callable, true);
   assert.deepEqual(readdirSync(tempRoot), []);

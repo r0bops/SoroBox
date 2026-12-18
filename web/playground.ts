@@ -184,6 +184,10 @@ function showFailure(error: unknown): void {
         add('Backend ceiling', `Protocol ${String(detail.details.backendProtocol)}`);
       }
       panel.append(meta);
+      if (Array.isArray(detail.details.signatures)) {
+        panel.append(create('h3', 'Interface inspection only'), create('code', String(detail.details.sha256)));
+        for (const sig of detail.details.signatures) panel.append(create('p', String(sig)));
+      }
     }
     panel.append(create('p', `Error code: ${detail.code}`));
     return;
@@ -597,7 +601,7 @@ export function reattachLegacyWasm(
         ),
       );
       const link = create('a', 'Verify in playground');
-      link.href = 'http://127.0.0.1:5191/?reattach=' + encodeURIComponent(legacy.hash) + '#/new/contracts';
+      link.href = 'http://127.0.0.1:5191/sandbox?reattach=' + encodeURIComponent(legacy.hash) + '#/new/contracts';
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       panel.append(link);

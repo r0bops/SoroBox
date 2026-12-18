@@ -36,6 +36,7 @@ export interface InspectOptions {
   timeoutMs?: number;
   maxBuffer?: number;
   backendCeiling?: number;
+  allowInspectionOnly?: boolean;
 }
 
 export interface WasmInspection {
@@ -46,6 +47,7 @@ export interface WasmInspection {
   backendCeiling: number;
   compatibility: PlaygroundCompatibility;
   spec: NormalizedContractSpec;
+  inspectionOnly?: boolean;
 }
 
 interface ExecError extends Error {
@@ -223,7 +225,8 @@ export async function inspectWasmBytes(
     }
     const metadata = parseEnvMeta(envMetaStdout);
 
-    if (metadata.protocol > backendCeiling) {
+    const inspectionOnly = metadata.protocol > backendCeiling;
+    if (inspectionOnly && !options.allowInspectionOnly) {
       throw new PlaygroundError(
         'UNSUPPORTED_PROTOCOL',
         422,
@@ -253,7 +256,7 @@ export async function inspectWasmBytes(
     } catch {
       throw invalid('Contract Soroban interface spec is malformed.');
     }
-    const spec = normalizeContractSpec(rawInterface);
+    const spec = normalizeContractSpec(rawInterface, { requiredProtocol: metadata.protocol });
 
     return {
       sha256,
@@ -261,8 +264,9 @@ export async function inspectWasmBytes(
       requiredProtocol: metadata.protocol,
       preRelease: metadata.preRelease,
       backendCeiling,
-      compatibility: 'compatible',
+      compatibility: inspectionOnly ? 'inspection_only' : 'compatible',
       spec,
+      ...(inspectionOnly ? { inspectionOnly: true } : {}),
     };
   } finally {
     activeTempDirs.delete(directory);

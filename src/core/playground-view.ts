@@ -130,7 +130,7 @@ function unavailableError(): PlaygroundError {
     'PLAYGROUND_UNAVAILABLE',
     403,
     'This server is read-only. The local playground service is not enabled.',
-    'Start the playground with "npm run dev:playground" and open http://127.0.0.1:5191/.',
+    'Start the playground with "npm run dev:playground" and open http://127.0.0.1:5191/sandbox#/new/contracts.',
   );
 }
 
@@ -158,7 +158,7 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
           'FORBIDDEN',
           403,
           'The playground API is only available on this machine.',
-          'Open the playground through a loopback address such as http://127.0.0.1:5191/.',
+          'Open the playground through a loopback address such as http://127.0.0.1:5191/sandbox#/new/contracts.',
         ),
       );
       return;
@@ -232,6 +232,7 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
     }
 
     if (path === PREFIX + '/artifacts') {
+      if (service) await service.ready;
       if (req.method === 'GET') {
         if (!service) {
           sendJson(res, 200, availabilityBody());
@@ -244,7 +245,7 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
               'FORBIDDEN',
               403,
               'The playground API host did not match the local server.',
-              'Open the playground through http://127.0.0.1:5191/.',
+              'Open the playground through http://127.0.0.1:5191/sandbox#/new/contracts.',
             ),
           );
           return;
@@ -267,7 +268,7 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
               'FORBIDDEN',
               403,
               'The playground save request failed the local origin check.',
-              'Open the playground through http://127.0.0.1:5191/ and use the Upload WASM control.',
+              'Open the playground through http://127.0.0.1:5191/sandbox#/new/contracts and use the Upload WASM control.',
             ),
           );
           return;
@@ -378,6 +379,7 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
 
     const detailPrefix = `${PREFIX}/artifacts/`;
     if (path.startsWith(detailPrefix) && !path.slice(detailPrefix.length).includes('/')) {
+      if (service) await service.ready;
       const id = path.slice(detailPrefix.length);
       if (req.method !== 'GET') {
         sendError(
@@ -403,7 +405,7 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
             'FORBIDDEN',
             403,
             'The playground API host did not match the local server.',
-            'Open the playground through http://127.0.0.1:5191/.',
+            'Open the playground through http://127.0.0.1:5191/sandbox#/new/contracts.',
           ),
         );
         return;

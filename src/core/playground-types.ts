@@ -19,21 +19,62 @@ export const PLAYGROUND_SUPPORTED_TYPES = new Set([
   'i64',
   'u128',
   'i128',
+  'u256',
+  'i256',
+  'bytes',
+  'val',
+  'error',
+  'timepoint',
+  'duration',
 ]);
+
+export type PrimitiveTypeName =
+  | 'bool'
+  | 'address'
+  | 'symbol'
+  | 'string'
+  | 'u32'
+  | 'i32'
+  | 'u64'
+  | 'i64'
+  | 'u128'
+  | 'i128'
+  | 'u256'
+  | 'i256'
+  | 'bytes'
+  | 'val'
+  | 'error'
+  | 'timepoint'
+  | 'duration'
+  | 'muxed_address';
+
+export type TypeNode =
+  | { kind: 'primitive'; name: PrimitiveTypeName }
+  | { kind: 'void' }
+  | { kind: 'bytes_n'; n: number }
+  | { kind: 'vec'; element: TypeNode }
+  | { kind: 'map'; key: TypeNode; value: TypeNode }
+  | { kind: 'option'; value: TypeNode }
+  | { kind: 'result'; ok: TypeNode; error: TypeNode }
+  | { kind: 'tuple'; items: TypeNode[] }
+  | { kind: 'udt'; name: string }
+  | { kind: 'builtin'; name: 'Context' };
 
 export type PlaygroundArtifactStatus =
   | 'ready'
   | 'unsupported_protocol'
   | 'invalid_artifact'
-  | 'unsupported_signature';
+  | 'unsupported_signature'
+  | 'inspection_only';
 
-export type PlaygroundCompatibility = 'compatible' | 'unsupported_protocol';
+export type PlaygroundCompatibility = 'compatible' | 'unsupported_protocol' | 'inspection_only';
 
 export interface PlaygroundTypeInfo {
   display: string;
-  kind: 'primitive' | 'void' | 'udt' | 'complex';
+  kind: 'primitive' | 'void' | 'udt' | 'complex' | 'builtin';
   supported: boolean;
   reason?: string;
+  node?: TypeNode;
 }
 
 export interface PlaygroundInput {
@@ -69,6 +110,7 @@ export interface PlaygroundField {
   name: string;
   doc: string;
   type: string;
+  typeNode?: TypeNode;
 }
 
 export interface PlaygroundCase {
@@ -110,6 +152,8 @@ export interface PlaygroundArtifact {
   createdAt: string;
   updatedAt: string;
   storedBytesVerified: boolean;
+  inspectionOnly?: boolean;
+  hostCallbacks?: string[];
 }
 
 export interface PlaygroundListResponse {
@@ -147,5 +191,7 @@ export function playgroundStatusLabel(status: PlaygroundArtifactStatus): string 
       return 'Invalid artifact';
     case 'unsupported_signature':
       return 'Unsupported signature';
+    case 'inspection_only':
+      return 'Inspection only · runtime unavailable';
   }
 }

@@ -64,11 +64,13 @@ interface ArtifactRow {
 }
 
 interface PersistedSpec {
+  specVersion?: number;
   functions: PlaygroundFunction[];
   constructor: PlaygroundConstructor;
   types: PlaygroundTypeDefinition[];
   signatures: string[];
   deployment: PlaygroundDeployment;
+  hostCallbacks?: string[];
 }
 
 export interface SaveArtifactInput {
@@ -107,6 +109,7 @@ export class PlaygroundStore {
   readonly wasmDir: string;
   readonly dbPath: string;
   private readonly db: DatabaseSync;
+  ready?: Promise<void>;
 
   constructor(dataDir: string) {
     this.dataDir = dataDir;
@@ -200,6 +203,7 @@ export class PlaygroundStore {
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       storedBytesVerified,
+      ...(spec.hostCallbacks?.length ? { hostCallbacks: spec.hostCallbacks } : {}),
     };
   }
 
@@ -214,11 +218,13 @@ export class PlaygroundStore {
 
     const now = new Date().toISOString();
     const spec: PersistedSpec = {
+      specVersion: 2,
       functions: inspection.spec.functions,
       constructor: inspection.spec.constructor,
       types: inspection.spec.types,
       signatures: inspection.spec.signatures,
       deployment: inspection.spec.deployment,
+      ...(inspection.spec.hostCallbacks?.length ? { hostCallbacks: inspection.spec.hostCallbacks } : {}),
     };
     if (existing) {
       if (!this.bytesVerified(sha256, bytes)) this.writeBytesAtomic(sha256, bytes);
@@ -323,6 +329,41 @@ export class PlaygroundStore {
       );
     }
     return { artifact, bytes };
+  }
+
+  staleArtifactIds(): string[] {
+    const rows = this.db
+      .prepare('SELECT id, spec_json FROM artifacts ORDER BY created_at')
+      .all() as unknown as Array<{ id: string; spec_json: string }>;
+    return rows
+      .filter((row) => {
+        try {
+          const parsed = JSON.parse(row.spec_json) as PersistedSpec;
+          return parsed.specVersion !== 2 || !row.spec_json.includes('"node"');
+        } catch {
+          return true;
+        }
+      })
+      .map((row) => row.id);
+  }
+
+  updateArtifactSpec(id: string, inspection: WasmInspection): void {
+    const row = this.db.prepare('SELECT * FROM artifacts WHERE id = ?').get(id) as unknown as ArtifactRow | undefined;
+    if (!row) return;
+    if (row.sha256 !== inspection.sha256) throw new Error('inspection digest mismatch during migration');
+    if (!this.verifyStoredFile(row)) throw new Error('stored bytes failed verification during migration');
+    const spec: PersistedSpec = {
+      specVersion: 2,
+      functions: inspection.spec.functions,
+      constructor: inspection.spec.constructor,
+      types: inspection.spec.types,
+      signatures: inspection.spec.signatures,
+      deployment: inspection.spec.deployment,
+      ...(inspection.spec.hostCallbacks?.length ? { hostCallbacks: inspection.spec.hostCallbacks } : {}),
+    };
+    this.db
+      .prepare('UPDATE artifacts SET spec_json=?, status=?, backend_ceiling=?, updated_at=? WHERE id=?')
+      .run(JSON.stringify(spec), inspection.spec.status, inspection.backendCeiling, new Date().toISOString(), id);
   }
 
   private verifyStoredFile(row: ArtifactRow): boolean {

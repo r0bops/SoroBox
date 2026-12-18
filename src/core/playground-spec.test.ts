@@ -68,7 +68,7 @@ test('keeps constructors separate and blocks deployment for unsupported construc
       function_v0: {
         doc: 'Builds the contract.',
         name: '__constructor',
-        inputs: [{ doc: '', name: 'seed', type_: 'bytes' }],
+        inputs: [{ doc: '', name: 'seed', type_: 'muxed_address' }],
         outputs: [],
       },
     },
@@ -83,7 +83,7 @@ test('keeps constructors separate and blocks deployment for unsupported construc
   ]);
   assert.equal(spec.constructor.present, true);
   assert.equal(spec.constructor.supported, false);
-  assert.equal(spec.constructor.signature, '__constructor(seed: bytes)');
+  assert.equal(spec.constructor.signature, '__constructor(seed: muxed_address)');
   assert.match(spec.constructor.reason ?? '', /deployment is blocked/);
   assert.equal(spec.status, 'unsupported_signature');
   assert.equal(spec.deployment.ready, false);
@@ -92,7 +92,7 @@ test('keeps constructors separate and blocks deployment for unsupported construc
     spec.functions.map((fn) => fn.name),
     ['ping'],
   );
-  assert.deepEqual(spec.signatures, ['__constructor(seed: bytes)', 'ping() -> u32']);
+  assert.deepEqual(spec.signatures, ['__constructor(seed: muxed_address)', 'ping() -> u32']);
 });
 
 test('retains referenced type definitions and disables unsupported signatures with reasons', () => {
@@ -168,11 +168,11 @@ test('retains referenced type definitions and disables unsupported signatures wi
   assert.equal(spec.types[0]?.signature, 'struct Note { count: u32; owner: address }');
   assert.equal(spec.types[1]?.signature, 'enum Mode { Fast = 0, Safe = 1 }');
   const note = spec.functions.find((fn) => fn.name === 'note');
-  assert.equal(note?.callable, false);
-  assert.match(note?.unsupportedReason ?? '', /user-defined type Mode/);
+  assert.equal(note?.callable, true);
+  assert.equal(note?.signature, 'note(mode: Mode, note: Note) -> Note');
   const echo = spec.functions.find((fn) => fn.name === 'echo');
-  assert.equal(echo?.callable, false);
-  assert.match(echo?.unsupportedReason ?? '', /unsupported type bytes/i);
+  assert.equal(echo?.callable, true);
+  assert.equal(echo?.signature, 'echo(data: bytes) -> bytes');
   const ping = spec.functions.find((fn) => fn.name === 'ping');
   assert.equal(ping?.callable, true);
 });
@@ -274,7 +274,7 @@ test('fixed-width byte signatures retain their distinct lengths', () => {
   const entry = { function_v0: { name: 'sizes', inputs: sizes, outputs: [sizes[1]!.type_] } };
   const spec = normalizeContractSpec([entry]);
   assert.equal(spec.signatures[0], 'sizes(arg16: BytesN<16>, arg32: BytesN<32>) -> BytesN<32>');
-  assert.equal(spec.functions[0]?.callable, false);
+  assert.equal(spec.functions[0]?.callable, true);
   sizes[0]!.type_.bytes_n.n = -1;
   assert.throws(() => normalizeContractSpec([entry]));
 });
