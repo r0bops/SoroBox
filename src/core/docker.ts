@@ -14,7 +14,10 @@ export async function dockerInspectJson(
   name: string,
 ): Promise<Record<string, unknown> | null> {
   const result = await docker([kind, 'inspect', name], { allowFailure: true, timeoutMs: 10_000 });
-  if (result.exitCode !== 0) return null;
+  if (result.exitCode !== 0) {
+    if (/No such (object|container|network)|network [^ ]+ not found/i.test(result.stderr)) return null;
+    throw new Error(`Unable to verify Docker ${kind} state.`);
+  }
   const parsed = JSON.parse(result.stdout) as Record<string, unknown>[];
   return parsed[0] ?? null;
 }
@@ -40,7 +43,7 @@ export async function dockerContainerId(name: string): Promise<string> {
 }
 
 export async function dockerPorts(name: string): Promise<string> {
-  const result = await docker(['port', name], { allowFailure: true, timeoutMs: 10_000 });
+  const result = await docker(['port', name], { timeoutMs: 10_000 });
   return result.stdout.trim();
 }
 

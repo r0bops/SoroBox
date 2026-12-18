@@ -10,6 +10,9 @@ async function cleanup(): Promise<void> {
     '-aq',
     '--filter',
     'label=sorobox.checkpoint=1',
+    '--filter',
+    'label=sorobox.managed=true',
+    '--no-trunc',
   ]);
   if (containers) {
     await dockerOutput(['rm', '-f', ...containers.split(/\s+/).filter(Boolean)]);
@@ -21,12 +24,18 @@ async function cleanup(): Promise<void> {
     '-q',
     '--filter',
     'label=sorobox.checkpoint=1',
+    '--filter',
+    'label=sorobox.managed=true',
+    '--no-trunc',
   ]);
   for (const network of networks.split(/\s+/).filter(Boolean)) {
-    await dockerOutput(['network', 'rm', network]).catch((error: Error) => {
-      console.error(`cleanup: could not remove network ${network}: ${error.message}`);
-    });
-    console.log(`cleanup: removed network ${network}`);
+    try {
+      await dockerOutput(['network', 'rm', network]);
+      console.log(`cleanup: removed network ${network}`);
+    } catch (error) {
+      process.exitCode = 1;
+      console.error(`cleanup: could not remove network ${network}`);
+    }
   }
   if (!containers && !networks) console.log('cleanup: no SoroBox Checkpoint 1 resources found');
 }

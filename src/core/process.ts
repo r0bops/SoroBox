@@ -101,6 +101,11 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
       });
     });
 
+    child.stdin.on('error', (error: NodeJS.ErrnoException) => {
+      if (settled || error.code === 'EPIPE') return;
+      child.kill('SIGKILL');
+      finish(() => reject(error));
+    });
     if (options.input !== undefined) child.stdin.end(options.input);
     else child.stdin.end();
   });

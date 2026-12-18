@@ -5,6 +5,7 @@ import {
   docker,
   dockerContainerId,
   dockerExists,
+  dockerInspectJson,
   dockerLogs,
   dockerPorts,
   sleep,
@@ -85,7 +86,11 @@ export class ForkWorker {
     this.workerName = `sorobox-worker-${slug}`;
     this.relayName = `sorobox-relay-${slug}`;
     this.networkName = `sorobox-net-${slug}`;
-    this.runDir = resolve(options.rootDir, options.playground ? 'artifacts/playground/runs' : 'artifacts/checkpoint1/runs', options.sessionId);
+    this.runDir = resolve(
+      options.rootDir,
+      options.playground ? 'artifacts/playground/runs' : 'artifacts/checkpoint1/runs',
+      options.sessionId,
+    );
     this.auditDir = resolve(this.runDir, `worker-${options.id}`);
     mkdirSync(this.auditDir, { recursive: true, mode: 0o775 });
   }
@@ -96,7 +101,7 @@ export class ForkWorker {
       await worker.bootstrap();
       return worker;
     } catch (error) {
-      const logs = await worker.logs();
+      const logs = await worker.logs().catch(() => undefined);
       await worker.stop();
       throw new WorkerStartupError(
         `worker ${options.id} failed to start: ${(error as Error).message}`,
@@ -121,7 +126,7 @@ export class ForkWorker {
 
   private async bootstrap(): Promise<void> {
     this.startedAt = new Date().toISOString();
-    const {readSocket, upstreamUrl} = this.options;
+    const { readSocket, upstreamUrl } = this.options;
     const destination = readSocket
       ? [
           '--mount',
@@ -323,15 +328,7 @@ export class ForkWorker {
       params,
     });
     const result = await docker(
-      [
-        'exec',
-        '-i',
-        '-e',
-        `RPC_PORT=${this.rpcPort}`,
-        this.workerName,
-        '/bin/bash',
-        '/opt/worker-rpc.sh',
-      ],
+      ['exec', '-i', '-e', `RPC_PORT=${this.rpcPort}`, this.workerName, '/bin/bash', '/opt/worker-rpc.sh'],
       {
         input: payload,
         timeoutMs: options.timeoutMs ?? this.options.callTimeoutMs,
@@ -387,7 +384,10 @@ export class ForkWorker {
     return this.rawPost(this.relayName, this.relayPort, body);
   }
 
-  async directTcpProbe(host: string, port: number): Promise<{
+  async directTcpProbe(
+    host: string,
+    port: number,
+  ): Promise<{
     reachable: boolean;
     exitCode: number | null;
     stderr: string;
@@ -396,10 +396,10 @@ export class ForkWorker {
       throw new Error('invalid direct TCP target');
     }
     const command = `timeout 3 bash -c 'exec 3<>/dev/tcp/${host}/${port}'`;
-    const result = await docker(
-      ['exec', this.workerName, '/bin/bash', '-c', command],
-      { allowFailure: true, timeoutMs: 10_000 },
-    );
+    const result = await docker(['exec', this.workerName, '/bin/bash', '-c', command], {
+      allowFailure: true,
+      timeoutMs: 10_000,
+    });
     return {
       reachable: result.exitCode === 0,
       exitCode: result.exitCode,
@@ -414,29 +414,40 @@ export class ForkWorker {
   async logs(tail = 80): Promise<string> {
     const worker = await dockerLogs(this.workerName, tail).catch(() => '');
     const relay = await dockerLogs(this.relayName, tail).catch(() => '');
-    return [`--- worker ${this.workerName} ---`, worker, `--- relay ${this.relayName} ---`, relay].join(
-      '\n',
-    );
+    return [`--- worker ${this.workerName} ---`, worker, `--- relay ${this.relayName} ---`, relay].join('\n');
   }
 
   async stop(): Promise<TeardownEvidence> {
     if (this.teardown) return this.teardown;
     const errors: string[] = [];
-    for (const name of [this.workerName, this.relayName]) {
-      const result = await docker(['rm', '-f', name], {
-        allowFailure: true,
-        timeoutMs: 20_000,
-      });
-      if (result.exitCode !== 0 && !/No such container/i.test(result.stderr)) {
-        errors.push(`remove ${name}: ${result.stderr.trim()}`);
+    for (const [kind, name] of [
+      ['container', this.workerName],
+      ['container', this.relayName],
+      ['network', this.networkName],
+    ] as const) {
+      try {
+        const resource = await dockerInspectJson(kind, name);
+        if (!resource) continue;
+        const config = (kind === 'container' ? resource.Config : resource) as {
+          Labels?: Record<string, string>;
+        };
+        const labels = config?.Labels;
+        const id = resource.Id;
+        if (
+          labels?.['sorobox.managed'] !== 'true' ||
+          labels['sorobox.session'] !== this.sessionId ||
+          labels['sorobox.worker'] !== this.id ||
+          labels['sorobox.checkpoint'] !== (this.options.playground ? '2' : '1') ||
+          typeof id !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(id)
+        ) {
+          errors.push(`Refused to remove unowned ${kind} ${name}`);
+          continue;
+        }
+        await docker(kind === 'container' ? ['rm', '-f', id] : ['network', 'rm', id], { timeoutMs: 20_000 });
+      } catch {
+        errors.push(`Could not verify or remove ${kind} ${name}`);
       }
-    }
-    const network = await docker(['network', 'rm', this.networkName], {
-      allowFailure: true,
-      timeoutMs: 20_000,
-    });
-    if (network.exitCode !== 0 && !/No such network/i.test(network.stderr)) {
-      errors.push(`remove network ${this.networkName}: ${network.stderr.trim()}`);
     }
 
     const workerRemoved = !(await dockerExists('container', this.workerName));
