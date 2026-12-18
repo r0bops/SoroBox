@@ -533,6 +533,7 @@ export interface PriorInfo {
 export function atLedger(arg: Argument, ledger?: number): Argument {
   if (
     !arg ||
+    typeof arg !== 'object' ||
     !('type' in arg) ||
     arg.type !== 'u32' ||
     typeof arg.value !== 'object' ||
@@ -562,6 +563,7 @@ export function validateStep(
     step && typeof step.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(step.id) && !prior.has(step.id),
     'Use a unique step ID.',
   );
+  check(typeof step.fn === 'string' && (step.deployment === undefined || typeof step.deployment === 'string'), 'Invalid call target.');
   check(['simulate', 'apply', 'read', 'assert'].includes(step.kind), 'Unsupported operation.');
   check(
     setup.environment.actors.some((a) => a.name === step.actor),

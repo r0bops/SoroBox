@@ -195,7 +195,12 @@ export class Lab {
     s.busy = false;
   }
   private normalizePlans(rawPlans: DeploymentPlan[]): DeploymentPlan[] {
+    check(rawPlans.length > 0 && rawPlans.length <= 16, 'Choose 1–16 deployments in this environment.');
     return rawPlans.map((plan, index) => {
+      check(plan && typeof plan.artifactId === 'string' &&
+        (plan.constructorArgs === undefined || Array.isArray(plan.constructorArgs)) &&
+        (plan.dependsOn === undefined || (Array.isArray(plan.dependsOn) && plan.dependsOn.length <= 16 &&
+          plan.dependsOn.every(alias => typeof alias === 'string'))), 'Invalid deployment plan.');
       const artifact = this.artifacts.getArtifact(plan.artifactId);
       const alias = plan.alias
         ? aliasLabel(plan.alias)
@@ -205,7 +210,7 @@ export class Lab {
       return {
         alias,
         artifactId: artifact.id,
-        file: plan.file || artifact.fileName,
+        file: artifact.fileName,
         deployer: plan.deployer,
         constructorArgs: plan.constructorArgs ?? [],
         ...(plan.dependsOn?.length ? { dependsOn: plan.dependsOn } : {}),
@@ -216,6 +221,8 @@ export class Lab {
     check(typeof data.environmentId === 'string', 'Select a saved environment.');
     const env = snapshot ?? this.store.config<Environment>('environment', data.environmentId);
     check(env, 'Save an environment first.');
+    check(data.deployments === undefined || (Array.isArray(data.deployments) && data.deployments.length > 0),
+      'Choose a valid deployment plan.');
     const rawPlans: DeploymentPlan[] =
       Array.isArray(data.deployments) && data.deployments.length
         ? data.deployments
@@ -306,9 +313,13 @@ export class Lab {
       draft && Array.isArray(draft.steps) && draft.steps.length > 0 && draft.steps.length <= 50,
       'Use 1–50 steps.',
     );
+    check(draft.id === undefined || typeof draft.id === 'string', 'Invalid scenario ID.');
+    check(data.refreshEnvironment === undefined || typeof data.refreshEnvironment === 'boolean', 'Invalid environment refresh choice.');
     const old = draft.id ? this.store.config<Scenario>('scenario', draft.id) : undefined;
     if (draft.id) conflict(old?.version === draft.version && old);
     const snapshot = old?.setup.environment;
+    if (snapshot && data.environmentId !== snapshot.id)
+      check(data.refreshEnvironment === true && data.reviewedEnvironment, 'Review the replacement environment before saving.');
     const setup = this.plan(
       data,
       snapshot?.id === data.environmentId && !data.refreshEnvironment ? snapshot : undefined,
@@ -762,6 +773,7 @@ export class Lab {
         /^[\da-f-]{36}$/.test(data.requestId),
       'Invalid request.',
     );
+    check(data.id === undefined || typeof data.id === 'string', 'Invalid record ID.');
     conflict(!this.seen.has(data.requestId));
     this.seen.add(data.requestId);
     if (this.seen.size > 5000) this.seen.delete(this.seen.values().next().value!);
@@ -787,6 +799,10 @@ export class Lab {
         runtimeDeployments(s.run).some((dep) => dep.id === data.deployment),
         'This deployment handle does not belong to the active private worker. Refresh the session.',
       );
+    }
+    if (s.run.scenario) {
+      check(['next', 'all', 'stop', 'verifyAddressCode', 'verifyCode'].includes(data.action),
+        'A replay can only run the saved plan. Edit a revision to change the setup.');
     }
     if (data.action === 'stop') {
       if (s.busy) {
@@ -883,7 +899,7 @@ export class Lab {
         return { run, verification };
       }
       if (data.action === 'next' || data.action === 'all') {
-        conflict(run.state === 'active' && run.deployment?.id);
+        conflict(run.scenario && run.state === 'active' && run.deployment?.id);
         await this.advance(s, data.action === 'all');
         return { run };
       }

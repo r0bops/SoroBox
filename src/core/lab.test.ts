@@ -72,6 +72,9 @@ test('saved plans enforce actor scope, typed references and immutable revisions'
   await assert.rejects(save([{ ...step, actor: 'Bob' }]));
   await assert.rejects(save([{ ...step, fn: '__constructor' }]));
   await assert.rejects(save([{ ...write, args: [{ type: 'i128', value: '1' }] }]));
+  await assert.rejects(cmd('start', { ...plan, deployments: [null] }), /Invalid deployment plan/);
+  await assert.rejects(cmd('start', { ...plan, deployments: [{ ...plan, constructorArgs: {} }] }), /Invalid deployment plan/);
+  await assert.rejects(save([step, { ...write, args: [{ ref: 'one', type: 'u64', value: '99' }] }]), /exactly one reference/);
   const { scenario } = await save([step, write]);
   assert(scenario);
   const { id, version } = scenario;
