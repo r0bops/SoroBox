@@ -5,7 +5,7 @@ The Rust workspace contains four Protocol 25 test contracts built with
 
 - `statebox` — Checkpoint 1 state fixture with `get() -> u64`, `set(value: u64)` and `add(delta: u64) -> u64`.
 - `is_above` — Stage 2 independent typed-discovery fixture with `is_above(value: i64, limit: i64) -> bool`. It exercises signed arguments and boolean results on Fork.
-- `playground_edge` — Stage 2 fixture with a supported `u64` constructor and an unsupported `Bytes` method.
+- `playground_edge` — Stage 2 fixture with a supported `u64` constructor and a `Bytes` echo method supported by Stage 3.
 - `balances` — Stage 2 private transfer fixture. Use `initialize(owner, amount)` once, then `transfer(from, to, amount)` and `balance(account)`. Its test units are separate from the actors’ native XLM.
 
 Build and stage all fixtures:
