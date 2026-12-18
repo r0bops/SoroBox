@@ -1,6 +1,8 @@
+import { tokenInfo } from './token-tools';
 import { create, panel } from './ui';
-import type { Scenario, Setup, Step, Environment } from '../src/core/lab-types';
-import type { PlaygroundArtifact } from '../src/core/playground-types';
+import type { Scenario, Setup, Step } from '../src/core/lab-types';
+import type { PlaygroundArtifact, PlaygroundInput, PlaygroundTypeInfo } from '../src/core/playground-types';
+import { displayNode, nodeForType, typeMap } from './typed-editor';
 import {
   box,
   btn,
@@ -16,25 +18,106 @@ import {
   navigate,
   argumentsFor,
   actorOptions,
-  outputType,
-  expr,
   display,
   confirmPrivate,
 } from './lab-controls';
 
-function editStep(
+function resultInput(artifact: PlaygroundArtifact, fnName: string): PlaygroundInput | null {
+  const fn = artifact.functions.find((item) => item.name === fnName);
+  const output = fn?.outputs[0];
+  if (!output) return null;
+  const types = typeMap(artifact);
+  const node = nodeForType(output.type, types);
+  const valueNode = node.kind === 'result' ? node.ok : node;
+  if (valueNode.kind === 'void') return null;
+  const displayValue = displayNode(valueNode);
+  const type: PlaygroundTypeInfo = {
+    display: displayValue,
+    kind: valueNode.kind === 'primitive' ? 'primitive' : valueNode.kind === 'udt' ? 'udt' : 'complex',
+    supported: true,
+    node: valueNode,
+  };
+  return { name: 'Expected', doc: '', type };
+}
+
+function outputType(artifact: PlaygroundArtifact, fnName: string): string {
+  const inputSpec = resultInput(artifact, fnName);
+  return inputSpec?.type.display ?? 'void';
+}
+
+export function codeCheck(
   artifact: PlaygroundArtifact,
-  env: Environment,
+  name: string,
+  setup: Setup,
+  original?: Partial<Step>,
+) {
+  const el = box('lab-stack');
+  const child = outputType(artifact, name) === 'address';
+  const digestInput = artifact.functions
+    .find((fn) => fn.name === name)
+    ?.inputs.some((i) => i.type.display === 'BytesN<32>');
+  const choices = new Set([
+    ...(setup.installations ?? []),
+    ...(setup.deployments ?? []).map((plan) => plan.artifactId),
+  ]);
+  const selected =
+    original?.registerChild?.artifactId ?? (original?.expectedCode ? 'art_' + original.expectedCode : '');
+  const code = select(
+    [['', 'No additional check'], ...Array.from(choices, (id) => [id, id.slice(4)] as [string, string])],
+    selected,
+  );
+  const alias = input(original?.registerChild?.alias ?? '', 'Example · Pair');
+  if (child || digestInput || selected) {
+    el.append(
+      field(
+        child ? 'Verify child code after apply' : 'Verify upgraded code after apply',
+        code,
+        child
+          ? 'Register a returned contract only if its address and installed WASM match.'
+          : 'For upgrades, choose the expected new digest. The receipt and active code are checked after the write.',
+      ),
+    );
+    if (child) {
+      const label = field('New child alias', alias);
+      el.append(label);
+      const update = () => {
+        label.hidden = !code.value;
+      };
+      code.onchange = update;
+      update();
+    }
+  }
+  const read = (): Partial<Step> =>
+    !code.value
+      ? {}
+      : child
+        ? { registerChild: { alias: alias.value.trim(), artifactId: code.value } }
+        : { expectedCode: code.value.slice(4) };
+  return { el, read };
+}
+
+function editStep(
+  artifacts: { artifact: PlaygroundArtifact }[],
+  plans: { alias: string }[],
+  setup: Setup,
   steps: Step[],
   index: number,
   done: () => void,
 ) {
+  const env = setup.environment;
   const original = steps[index];
   const form = dialog(
     original ? 'Edit step' : 'Add step',
     'Reads and simulations leave state unchanged. Apply simulates first, then commits privately. Assertions check the result of a read.',
   );
   const actor = actorOptions(env.actors, original?.actor);
+  const deployment = select(
+    artifacts.map(({ artifact }, i) => [
+      plans[i]?.alias ?? 'contract',
+      (plans[i]?.alias ?? 'contract') + ' · ' + artifact.fileName,
+    ]),
+    original?.deployment ?? plans[0]?.alias,
+  );
   const kind = select(
     [
       ['read', 'Read'],
@@ -44,44 +127,107 @@ function editStep(
     ],
     original?.kind,
   );
-  const fn = select(
-    artifact.functions.filter((f) => f.callable).map((f) => [f.name, f.signature]),
-    original?.fn,
-  );
+  const fn = select([], original?.fn);
   const params = box('lab-stack'),
     options = box('lab-stack'),
     error = alertBox();
-  const refs = steps
-    .slice(0, index)
-    .flatMap((step, i) =>
-      step.expectFailure
-        ? []
-        : [
-            {
-              id: step.id,
-              type: outputType(artifact, step.fn),
-              name: 'Step ' + (i + 1) + ' · ' + step.fn + ' result',
-            },
-          ],
-    );
-  let args: ReturnType<typeof argumentsFor>, expectation: () => Partial<Step>;
+  let args: ReturnType<typeof argumentsFor>;
+  let expectation: () => Partial<Step> = () => ({});
+
+  function currentArtifact(): PlaygroundArtifact {
+    const found = artifacts.find((_, i) => (plans[i]?.alias ?? 'contract') === deployment.value);
+    if (found) return found.artifact;
+    throw new Error('Select a deployment in this plan.');
+  }
+
+  function drawFunctions(preferred?: string) {
+    let artifact: PlaygroundArtifact;
+    try {
+      artifact = currentArtifact();
+    } catch (e) {
+      warn(error, e);
+      return;
+    }
+    const callable = artifact.functions.filter((item) => item.callable);
+    fn.replaceChildren(...callable.map((item) => new Option(item.signature, item.name)));
+    if (preferred && callable.some((item) => item.name === preferred)) fn.value = preferred;
+    drawFields();
+  }
+
+  function refsFor() {
+    return steps.slice(0, index).flatMap((step, i) => {
+      if (step.expectFailure) return [];
+      const stepPlans = setup.deployments ?? [];
+      const stepAlias = step.deployment ?? stepPlans[0]?.alias ?? 'contract';
+      const foundArtifact = artifacts.find((_, j) => (plans[j]?.alias ?? 'contract') === stepAlias);
+      if (!foundArtifact) return [];
+      const type = outputType(foundArtifact.artifact, step.fn);
+      if (type === 'void') return [];
+      return [{ id: step.id, type, name: 'Step ' + (i + 1) + ' · ' + step.fn + ' result' }];
+    });
+  }
+
   function drawFields() {
-    const f = artifact.functions.find((f) => f.name === fn.value)!;
-    args = argumentsFor(f.inputs, env.actors, original?.fn === fn.value ? original.args : [], refs);
+    let artifact: PlaygroundArtifact;
+    try {
+      artifact = currentArtifact();
+    } catch (e) {
+      warn(error, e);
+      return;
+    }
+    const f = artifact.functions.find((item) => item.name === fn.value);
+    if (!f?.callable) {
+      params.replaceChildren(create('p', 'Select a supported function.'));
+      args = { el: box(), read: () => [], literal: () => [] };
+      drawExpected();
+      return;
+    }
+    const refs = refsFor();
+    const initial =
+      original?.fn === fn.value && original?.deployment === deployment.value ? original.args : [];
+    args = argumentsFor(
+      f.inputs,
+      env.actors,
+      initial,
+      refs,
+      artifact,
+      plans.map((p) => ({ alias: p.alias })),
+      tokenInfo(
+        artifact,
+        deployment.value,
+        steps.slice(0, index).filter((s) => s.kind === 'apply'),
+      ),
+    );
     params.replaceChildren(args.el);
     drawExpected();
   }
+
   function drawExpected() {
     options.replaceChildren();
     expectation = () => ({});
+    let artifact: PlaygroundArtifact;
+    try {
+      artifact = currentArtifact();
+    } catch {
+      return;
+    }
+    const f = artifact.functions.find((item) => item.name === fn.value);
+    if (!f) return;
+    if (kind.value === 'apply') {
+      const check = codeCheck(artifact, fn.value, setup, original?.fn === fn.value ? original : undefined);
+      options.append(check.el);
+      expectation = check.read;
+    }
     if (kind.value === 'assert') {
-      const output = artifact.functions.find((f) => f.name === fn.value)?.outputs[0];
-      if (!output || output.type.kind === 'void') {
+      const expectedSpec = resultInput(artifact, fn.value);
+      if (!expectedSpec) {
         options.append(create('p', 'Select a function with a return value.'));
         return;
       }
+      const node = expectedSpec.type.node!;
+      const ordered = node.kind === 'primitive' && /^[iu]\d+$/.test(node.name);
       const compare = select(
-        /^[iu]\d+$/.test(output.type.display)
+        ordered
           ? [
               ['eq', 'Equals'],
               ['lt', 'Less than'],
@@ -92,11 +238,14 @@ function editStep(
           : [['eq', 'Equals']],
         original?.compare,
       );
+      const refs: { id: string; type: string; name: string }[] = [];
       const expected = argumentsFor(
-        [{ name: 'Expected', type: output.type, doc: '' }],
+        [expectedSpec],
         env.actors,
         original?.expected ? [original.expected] : [],
         refs,
+        artifact,
+        plans.map((p) => ({ alias: p.alias })),
       );
       options.append(field('Comparison', compare), expected.el);
       expectation = () => ({ compare: compare.value as Step['compare'], expected: expected.read()[0] });
@@ -108,19 +257,58 @@ function editStep(
         ],
         original?.expectFailure ? 'reject' : 'ok',
       );
-      options.append(field('Expected outcome', outcome, 'A network failure always fails this step.'));
-      expectation = () => (outcome.value === 'reject' ? { expectFailure: true } : {});
+      const domain = select(
+        [
+          ['', 'Any rejection domain'],
+          ['contract', 'Contract rejection'],
+          ['host', 'Host error'],
+          ['authorization', 'Authorization denial'],
+          ['any', 'Any domain'],
+        ],
+        original?.expectError?.domain ?? '',
+      );
+      const code = input(
+        original?.expectError?.code !== undefined ? String(original.expectError.code) : '',
+        'Contract error code (optional)',
+      );
+      const name = input(original?.expectError?.name ?? '', 'Contract error name (optional)');
+      const errorFields = box(
+        'lab-inline',
+        field('Expected error code', code),
+        field('Expected error name', name),
+        field('Expected error domain', domain),
+      );
+      const sync = () => {
+        errorFields.hidden = outcome.value !== 'reject';
+      };
+      outcome.onchange = sync;
+      sync();
+      options.append(
+        field('Expected outcome', outcome, 'A network failure always fails this step.'),
+        errorFields,
+      );
+      expectation = () => {
+        if (outcome.value !== 'reject') return {};
+        const expectError: NonNullable<Step['expectError']> = {};
+        if (domain.value) expectError.domain = domain.value as NonNullable<Step['expectError']>['domain'];
+        if (code.value.trim()) expectError.code = Number(code.value.trim());
+        if (name.value.trim()) expectError.name = name.value.trim();
+        return { expectFailure: true, ...(Object.keys(expectError).length ? { expectError } : {}) };
+      };
     }
   }
-  if (!fn.value) {
-    form.append(create('p', 'This interface has no supported functions.'));
+
+  if (!plans.length) {
+    form.append(create('p', 'Add a deployment to the plan before editing a step.'));
     return;
   }
+  drawFunctions(original?.fn);
+  deployment.onchange = () => drawFunctions();
   fn.onchange = drawFields;
   kind.onchange = drawExpected;
-  drawFields();
+  drawExpected();
   form.append(
-    box('lab-inline', field('Operation', kind), field('Actor', actor)),
+    box('lab-inline', field('Operation', kind), field('Actor', actor), field('Deployment', deployment)),
     field('Function', fn),
     params,
     options,
@@ -130,19 +318,26 @@ function editStep(
       btn(
         'Save step',
         () => {
-          const step: Step = {
-            id: original?.id ?? crypto.randomUUID(),
-            actor: actor.value,
-            kind: kind.value as Step['kind'],
-            fn: fn.value,
-            args: args.read(),
-            ...expectation(),
-          };
-          if (step.kind === 'assert' && !step.expected)
-            return warn(error, Error('Choose a function with a result.'));
-          steps[index] = step;
-          panel.close();
-          done();
+          try {
+            currentArtifact();
+            const step: Step = {
+              id: original?.id ?? crypto.randomUUID(),
+              actor: actor.value,
+              kind: kind.value as Step['kind'],
+              fn: fn.value,
+              deployment: deployment.value,
+              args: args.read(),
+              ...expectation(),
+            };
+            if (step.kind === 'assert' && !step.expected) throw new Error('Choose a function with a result.');
+            if (step.expectFailure && step.kind !== 'simulate')
+              throw new Error('Expected rejections require a simulation.');
+            steps[index] = step;
+            panel.close();
+            done();
+          } catch (e) {
+            warn(error, e);
+          }
         },
         'primary',
       ),
@@ -152,63 +347,117 @@ function editStep(
 
 export function stepSummary(step: Step) {
   const expected = step.expected
-    ? ' · ' + step.compare + ' ' + display(step.expected)
+    ? ' · ' + (step.compare ?? 'eq') + ' ' + display(step.expected)
     : step.expectFailure
-      ? ' · expect rejection'
+      ? ' · expect rejection' +
+        (step.expectError
+          ? ' ' +
+            [
+              step.expectError.domain ? 'domain=' + step.expectError.domain : '',
+              step.expectError.code !== undefined ? '#' + step.expectError.code : '',
+              step.expectError.name ?? '',
+            ]
+              .filter(Boolean)
+              .join(' ')
+          : '')
       : '';
-  return step.kind + ' · ' + step.actor + ' · ' + expr(step) + expected;
+  const target = step.deployment ? ' · @' + step.deployment : '';
+  return (
+    step.kind +
+    ' · ' +
+    step.actor +
+    ' · ' +
+    step.fn +
+    '(' +
+    step.args.map(display).join(', ') +
+    ')' +
+    target +
+    expected +
+    (step.registerChild
+      ? ' · verify child ' + step.registerChild.alias + ' · ' + step.registerChild.artifactId.slice(4)
+      : '') +
+    (step.expectedCode ? ' · verify new code ' + step.expectedCode : '')
+  );
 }
+
 export function reviewScenario(s: Scenario, all: boolean, launch: () => void) {
+  const plans = s.setup.deployments ?? [];
   const writes = s.steps.filter((step) => step.kind === 'apply').length;
   confirmPrivate(
     all ? 'Run entire scenario?' : 'Start manual replay?',
     'A fresh worker will deploy ' +
-      s.setup.file +
-      ' and fund ' +
+      plans.length +
+      ' contract(s) and fund ' +
       s.setup.environment.actors.length +
       ' private actors. ' +
       (all ? writes + ' private write(s) will run automatically.' : 'Each step waits for your click.'),
     [
       s.name + ' · v' + s.version + ' · ' + s.setup.environment.name,
-      'Deploy as ' + s.setup.deployer + ' · ' + s.setup.artifactId.slice(4),
+      ...(s.setup.installations ?? []).map((id) => 'Install code only · ' + id.slice(4)),
+      ...plans.map(
+        (plan) =>
+          'Deploy ' +
+          plan.alias +
+          ' as ' +
+          plan.deployer +
+          ' · ' +
+          plan.file +
+          ' · ' +
+          plan.artifactId.slice(4),
+      ),
       ...s.steps.map((step, i) => i + 1 + '. ' + stepSummary(step)),
     ],
     all ? 'Run all privately' : 'Start step by step',
     launch,
   );
 }
+
 export function scenarioEditor(
   root: HTMLElement,
-  artifact: PlaygroundArtifact,
+  artifacts: { artifact: PlaygroundArtifact }[],
   setup: Setup,
   launch: (s: Scenario, all: boolean) => void,
   source?: Scenario,
   recorded: Step[] = [],
+  initialName = '',
+  catalog: PlaygroundArtifact[] = [],
 ) {
   const env = setup.environment;
+  const plans = setup.deployments ?? [];
   const current = data.environments.find((e) => e.id === env.id);
   const changed = JSON.stringify(current) !== JSON.stringify(env);
   const steps: Step[] = structuredClone(source?.steps ?? recorded);
-  const name = input(source?.name ?? '', 'Example · Initial transfer');
+  const name = input(source?.name ?? initialName, 'Example · Initial transfer');
   const list = box('lab-stack'),
     error = alertBox();
   const heading = box(
     'lab-card',
     create('strong', 'SCENARIO EDITOR'),
-    create('h2', artifact.fileName),
+    create('h2', plans[0]?.file ?? env.name),
     create(
       'p',
       env.name + ' · ' + env.actors.map((a) => a.name).join(', ') + ' · Fresh deployment on every replay',
     ),
     field('Scenario name', name),
   );
-  if (changed)
+  const adopt = create('input');
+  adopt.type = 'checkbox';
+  if (changed && current) {
     heading.append(
       create(
         'p',
-        'This environment has changed. The saved version can still be replayed. Start a new scenario for the new actors.',
+        'Replays use the saved actors and funding. Save a revision to adopt the latest environment.',
+      ),
+      field('Use latest environment in this revision', adopt),
+      create(
+        'code',
+        current.actors
+          .map((a) => a.name + ' · ' + (a.role ?? '') + ' · ' + a.xlm + ' XLM · ' + a.address)
+          .join(' / '),
       ),
     );
+    adopt.onchange = draw;
+  }
   const save = btn(
     source ? 'Save revision' : 'Save scenario',
     async () => {
@@ -216,6 +465,10 @@ export function scenarioEditor(
       try {
         const { scenario } = await send('scenario', {
           environmentId: env.id,
+          refreshEnvironment: adopt.checked,
+          reviewedEnvironment: adopt.checked ? current : env,
+          deployments: plans,
+          installations: setup.installations,
           deployer: setup.deployer,
           constructorArgs: setup.constructorArgs,
           artifactId: setup.artifactId,
@@ -232,13 +485,45 @@ export function scenarioEditor(
   );
   const replay = btn('Step by step', () => launch(source!, false));
   const all = btn('Run all', () => launch(source!, true));
+  function editAt(index: number) {
+    const active = structuredClone(plans);
+    for (const step of steps.slice(0, index)) {
+      if (step.registerChild) {
+        active.push({
+          ...step.registerChild,
+          file: step.registerChild.alias,
+          deployer: step.actor,
+          constructorArgs: [],
+        });
+      }
+      if (step.expectedCode) {
+        const target = active.find((p) => p.alias === (step.deployment ?? plans[0]?.alias));
+        if (target) target.artifactId = 'art_' + step.expectedCode;
+      }
+    }
+    const pairs = active.map((plan) => ({
+      artifact:
+        catalog.find((a) => a.id === plan.artifactId) ??
+        artifacts.find((a) => a.artifact.id === plan.artifactId)?.artifact,
+    }));
+    if (pairs.some((p) => !p.artifact))
+      return warn(error, Error('Reattach the verified artifact to edit this step.'));
+    editStep(
+      pairs.map((p) => ({ artifact: p.artifact! })),
+      active,
+      { ...setup, environment: adopt.checked && current ? current : env, deployments: active },
+      steps,
+      index,
+      draw,
+    );
+  }
   function draw() {
     list.replaceChildren();
     if (!steps.length)
       list.append(
         create(
           'p',
-          'Add a read, simulation, private write or assertion. Later steps can use earlier results.',
+          'Add a read, simulation, private write or assertion. Later steps can use earlier results and deployment addresses.',
         ),
       );
     for (const [i, step] of steps.entries()) {
@@ -258,7 +543,7 @@ export function scenarioEditor(
           box('', create('strong', 'STEP ' + (i + 1)), create('code', stepSummary(step))),
           actions(
             up,
-            btn('Edit', () => editStep(artifact, env, steps, i, draw)),
+            btn('Edit', () => editAt(i)),
             remove,
           ),
         ),
@@ -266,8 +551,8 @@ export function scenarioEditor(
     }
     const dirty =
       !source || JSON.stringify(source.steps) !== JSON.stringify(steps) || source.name !== name.value;
-    save.disabled = changed || !dirty || !steps.length;
-    replay.disabled = all.disabled = dirty;
+    save.disabled = (!dirty && !adopt.checked) || !steps.length;
+    replay.disabled = all.disabled = dirty || adopt.checked;
   }
   name.oninput = draw;
   draw();
@@ -277,17 +562,30 @@ export function scenarioEditor(
     create('h2', 'Fresh state every time'),
     create(
       'p',
-      'Save the ordered steps, then choose a manual replay or Run all. The first failed step ends the run and marks the rest skipped. Earlier reports keep their original inputs.',
+      'Save the ordered steps, then choose a manual replay or Run all. The first failed step ends the run and marks the rest skipped. Earlier reports keep their original inputs and deployment receipts.',
     ),
     create(
       'p',
-      'Use an argument’s source menu to select a matching earlier output. References stay linked by step ID when you reorder.',
+      'Use an argument’s source menu to select a matching earlier output, actor address or deployment address. References are resolved again on every fresh worker.',
     ),
-    create('code', 'Deploy as ' + setup.deployer + ' · ' + setup.constructorArgs.map(display).join(', ')),
+    ...(setup.installations ?? []).map((id) => create('code', 'Install code only · ' + id.slice(4))),
+    ...plans.map((plan) =>
+      create(
+        'code',
+        'Deploy ' +
+          plan.alias +
+          ' as ' +
+          plan.deployer +
+          ' · ' +
+          plan.file +
+          ' · ' +
+          plan.artifactId.slice(4, 12),
+      ),
+    ),
     ...env.actors.map((a) => create('code', a.name + ' · ' + a.xlm + ' XLM · ' + a.address)),
   );
   const buttons = actions(
-    btn('+ Add step', () => editStep(artifact, env, steps, steps.length, draw)),
+    btn('+ Add step', () => editAt(steps.length)),
     save,
   );
   if (source) buttons.append(replay, all);

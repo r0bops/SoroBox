@@ -244,3 +244,75 @@ dialog a {
     padding: 8px;
   }
 }
+
+.lab textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font: 12px/1.55 'Geist Mono Variable', monospace;
+  background: var(--editor);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  padding: 9px 10px;
+  border-radius: 6px;
+  resize: vertical;
+}
+.lab textarea:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 2px;
+}
+.lab .lab-value-editor,
+.lab .lab-list,
+.lab .lab-argument,
+.lab .lab-editor-host,
+.lab .lab-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lab .lab-argument {
+  border-top: 1px dashed var(--edge);
+  padding-top: 12px;
+}
+.lab .lab-argument:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.lab .lab-list-row,
+.lab .lab-map-row,
+.lab .lab-tuple-row {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lab .lab-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.lab .lab-value-editor button,
+.lab .lab-row-actions button {
+  padding: 6px 9px;
+  font: 550 12px/1.4 var(--font);
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  background: var(--control);
+  color: var(--fg);
+  width: auto;
+}
+.lab .lab-deployment {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 12px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lab .lab-row-actions button:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 2px;
+}

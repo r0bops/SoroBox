@@ -6,10 +6,10 @@ import type {
   LabResponse,
   LabRun,
   Step,
-  Typed,
 } from '../src/core/lab-types';
 import type { PlaygroundArtifact, PlaygroundInput } from '../src/core/playground-types';
 import { create, openPanel, panel } from './ui';
+import { argumentEditor, displayTypedValue, typeMap, nodeForType, displayNode } from './typed-editor';
 import './lab.css';
 
 export let data: LabState & { csrf?: string } = { live: [], environments: [], history: [], scenarios: [] };
@@ -77,7 +77,7 @@ export function select(items: [string, string][], selected?: string) {
   return el;
 }
 export function field(text: string, control: HTMLElement, hint = '') {
-  control.setAttribute('aria-label', text);
+  if (!control.hasAttribute('aria-label')) control.setAttribute('aria-label', text);
   const label = create('label');
   label.append(create('span', text), control);
   if (hint) label.append(create('small', hint));
@@ -107,19 +107,33 @@ export function dialog(title: string, body: string) {
 export function editEnvironment(env?: Environment, done?: (e: Environment) => void) {
   const form = dialog(
     env ? 'Edit environment' : 'New private environment',
-    'Choose sandbox actors and starting native XLM. Your contract’s token balances are separate. Changes take effect on new workers.',
+    'Choose sandbox actors, descriptive roles and starting native XLM. Your contract token balances are separate. Changes take effect on new workers.',
   );
   const name = input(env?.name ?? '', 'Example · Transfer tests');
   const group = box('lab-stack');
-  const actors = structuredClone(env?.actors ?? [{ name: 'Alice', xlm: '1000', address: '' }]);
+  const actors = structuredClone(
+    env?.actors?.map((actor) => ({
+      name: actor.name,
+      xlm: actor.xlm,
+      role: actor.role ?? '',
+      address: actor.address,
+    })) ?? [{ name: 'Alice', xlm: '1000', role: '', address: '' }],
+  );
   function draw() {
     group.replaceChildren();
     for (const actor of actors) {
       const who = input(actor.name),
-        balance = input(actor.xlm);
+        balance = input(actor.xlm),
+        role = input(actor.role ?? '', 'Descriptive role (optional)');
       who.oninput = () => (actor.name = who.value);
       balance.oninput = () => (actor.xlm = balance.value);
-      const row = box('lab-inline', field('Actor name', who), field('Initial XLM', balance));
+      role.oninput = () => (actor.role = role.value);
+      const row = box(
+        'lab-inline',
+        field('Actor name', who),
+        field('Initial XLM', balance),
+        field('Role', role),
+      );
       if (actors.length > 1)
         row.append(
           btn('Remove', () => {
@@ -133,7 +147,7 @@ export function editEnvironment(env?: Environment, done?: (e: Environment) => vo
     add.disabled = actors.length >= 10;
   }
   const add = btn('+ Add actor', () => {
-    actors.push({ name: actors.length === 1 ? 'Bob' : '', address: '', xlm: '1000' });
+    actors.push({ name: actors.length === 1 ? 'Bob' : '', address: '', xlm: '1000', role: '' });
     draw();
   });
   const error = alertBox();
@@ -144,7 +158,14 @@ export function editEnvironment(env?: Environment, done?: (e: Environment) => vo
       try {
         const result = await send('environment', {
           id: env?.id,
-          environment: { name: name.value, actors: actors.map(({ name, xlm }) => ({ name, xlm })) },
+          environment: {
+            name: name.value,
+            actors: actors.map(({ name: actorName, xlm, role }) => ({
+              name: actorName,
+              xlm,
+              ...(role ? { role } : {}),
+            })),
+          },
         });
         panel.close();
         if (done) done(result.environment!);
@@ -161,7 +182,10 @@ export function editEnvironment(env?: Environment, done?: (e: Environment) => vo
     field('Environment name', name),
     group,
     actions(add),
-    create('p', 'Each new actor gets a local public address. Renaming an actor creates a new identity.'),
+    create(
+      'p',
+      'Each new actor gets a local public address. Renaming an actor creates a new identity. Roles are descriptive only; contract and backend authorization decide access.',
+    ),
     error,
     actions(
       btn('Cancel', () => panel.close()),
@@ -179,60 +203,69 @@ export function actorOptions(actors: Actor[], chosen?: string) {
 }
 export function display(v?: Argument): string {
   if (!v) return 'Unavailable';
-  if ('ref' in v) return 'Step ' + v.ref.slice(0, 8);
-  return v.type === 'string' ? JSON.stringify(v.value) : String(v.value);
+  return displayTypedValue(v);
 }
 export function expr(step: Step) {
-  return step.fn + '(' + step.args.map(display).join(', ') + ')';
+  const target = step.deployment ? '[' + step.deployment + '] ' : '';
+  return target + step.fn + '(' + step.args.map(display).join(', ') + ')';
 }
-export function outputType(artifact: PlaygroundArtifact, fn: string) {
-  return artifact.functions.find((f) => f.name === fn)?.outputs[0]?.type.display ?? 'void';
+export function outputType(artifact: PlaygroundArtifact, fn: string): string {
+  const found = artifact.functions.find((f) => f.name === fn);
+  if (!found) return 'void';
+  const output = found.outputs[0];
+  if (!output) return 'void';
+  const types = typeMap(artifact);
+  const node = nodeForType(output.type, types);
+  return node.kind === 'result' ? displayNode(node.ok) : displayNode(node);
 }
 export function argumentsFor(
   spec: PlaygroundInput[],
   actors: Actor[],
   initial: Argument[] = [],
   refs: { id: string; type: string; name: string }[] = [],
+  artifact?: PlaygroundArtifact,
+  contracts: { alias: string }[] = [],
+  token?: import('./token-tools').TokenInfo,
 ) {
   const el = box('lab-stack');
-  const fields = spec.map((arg, i) => {
-    const type = arg.type.display,
-      saved = initial[i];
-    const value = saved && 'value' in saved ? String(saved.value) : '';
-    const control =
-      type === 'bool'
-        ? select(
-            [
-              ['true', 'true'],
-              ['false', 'false'],
-            ],
-            value,
-          )
-        : input(value, type === 'address' ? 'G… or C…' : /^[ui]\d+$/.test(type) ? 'Whole number' : type);
-    const title = arg.name + ' · ' + type;
-    const row = box('lab-stack', field(title, control, arg.doc));
-    const sources: [string, string][] = [['', 'Enter a value']];
-    if (type === 'address') for (const a of actors) sources.push([a.address, a.name + ' · sandbox address']);
-    for (const ref of refs) if (ref.type === type) sources.push(['ref:' + ref.id, ref.name]);
-    const source = select(sources, saved && 'ref' in saved ? 'ref:' + saved.ref : value);
-    function changed() {
-      control.disabled = !!source.value;
-      if (source.value) control.value = source.value.startsWith('ref:') ? '' : source.value;
-    }
-    if (sources.length > 1) {
-      source.setAttribute('aria-label', arg.name + ' source');
-      row.prepend(source);
-      source.onchange = changed;
-      changed();
-    }
-    el.append(row);
-    return (): Argument =>
-      source.value.startsWith('ref:')
-        ? { ref: source.value.slice(4) }
-        : { type, value: type === 'bool' ? control.value === 'true' : control.value };
+  const fallbackArtifact: PlaygroundArtifact =
+    artifact ??
+    ({
+      id: '',
+      fileName: '',
+      sizeBytes: 0,
+      sha256: '',
+      requiredProtocol: 25,
+      preRelease: 0,
+      backendCeiling: 25,
+      compatibility: 'compatible',
+      status: 'ready',
+      statusLabel: 'Ready for deployment',
+      deployment: { ready: true },
+      functions: [],
+      constructor: { present: false, doc: '', inputs: [], signature: '', supported: true },
+      types: [],
+      signatures: [],
+      createdAt: '',
+      updatedAt: '',
+      storedBytesVerified: true,
+    } as PlaygroundArtifact);
+  const editors = spec.map((inputSpec, i) => {
+    const editor = argumentEditor(inputSpec, initial[i], {
+      artifact: fallbackArtifact,
+      actors,
+      contracts,
+      refs,
+      showJson: true,
+      token,
+    });
+    el.append(editor.el);
+    return editor;
   });
-  return { el, read: () => fields.map((f) => f()), literal: () => fields.map((f) => f() as Typed) };
+  const read = () => editors.map((editor) => editor.read());
+  return { el, read, literal: read };
 }
+
 export function confirmPrivate(
   title: string,
   message: string,

@@ -158,6 +158,8 @@ test('uploads real fixtures, deduplicates, rejects Protocol 28 and shows verifie
   dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Upload rejected · Unsupported protocol', { timeout: 10_000 });
   await expect(dialog).toContainText('Protocol 28');
+  await expect(dialog).toContainText('Interface inspection only');
+  await expect(dialog).toContainText('get()');
   await expect(dialog).toContainText('Protocol 25');
   await expect(dialog).toContainText('soroban-sdk 25.3.2');
   await expect(dialog).toContainText('No artifact was saved.');
@@ -167,13 +169,13 @@ test('uploads real fixtures, deduplicates, rejects Protocol 28 and shows verifie
   await chooseUpload(page, edgePath);
   await saveChosenFile(page);
   dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Unsupported signature', { timeout: 10_000 });
+  await expect(dialog).toContainText('Ready for deployment', { timeout: 10_000 });
   await expect(dialog).toContainText('Deployment ready');
   await expect(dialog).toContainText('__constructor(seed: u64)');
   await expect(dialog).toContainText('Supported constructor');
   const echo = dialog.locator('.playground-function').filter({ hasText: 'echo(data: bytes) -> bytes' });
   await echo.locator('summary').click();
-  await expect(echo).toContainText('Unsupported type bytes.');
+  await expect(echo).toContainText('Supported signature');
   await expect(dialog.locator('.playground-function').filter({ hasText: 'ping() -> u32' })).toBeVisible();
   await closeDetail(page);
 
@@ -327,4 +329,168 @@ test('the playground builds and reopens a typed private plan without starting Do
   expect(state.live).toHaveLength(0);
   expect(state.scenarios[0].steps[1].args[0].ref).toBe(state.scenarios[0].steps[0].id);
   expect((await request.post('/api/playground/lab')).status()).toBe(403);
+});
+
+test('Stage 3 typed editors, JSON view, preset review, failure explanation, keyboard, direct links, mobile and themes', async ({ page }) => {
+  const addPath = resolve('artifacts/testing-rounds/01-Stellar-arithmetic/01a-RUN-rs-soroban-env-example_add_i32.wasm');
+  const sumPath = resolve('artifacts/testing-rounds/01-Stellar-arithmetic/01d-BLOCKED-rs-soroban-env-example_sum_i32.wasm');
+  await page.goto(`${playground}/#/new/contracts`);
+  for (const path of [addPath, sumPath]) {
+    await chooseUpload(page, path);
+    await saveChosenFile(page);
+    await expect(page.getByRole('dialog')).toContainText('Ready for deployment', { timeout: 10_000 });
+    await closeDetail(page);
+  }
+
+  await page.goto(`${playground}/#/new/playground`);
+  const lab = page.locator('.center');
+  await lab.getByRole('button', { name: 'New environment', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Environment name').fill('UI Stage 3');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save environment' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await lab.getByLabel('Preset', { exact: true }).selectOption('add-sum');
+  // Keyboard operation: focus the load button and activate it with Enter.
+  const loadPreset = lab.getByRole('button', { name: 'Load preset' });
+  await loadPreset.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/SCENARIO EDITOR/)).toBeVisible({ timeout: 15_000 });
+  await expect(lab).toContainText('assert · Alice · sum');
+  await expect(lab).toContainText('@Sum');
+  await expect(lab).toContainText('Deploy Add as Alice');
+  await expect(lab).toContainText('Deploy Sum as Alice');
+
+  // Edit a step: switch deployment target and inspect guided/JSON typed argument views.
+  await lab.getByRole('button', { name: 'Edit' }).first().click();
+  const stepDialog = page.getByRole('dialog');
+  await expect(stepDialog.getByLabel('Deployment', { exact: true })).toHaveValue('Sum');
+  await expect(stepDialog.getByLabel('Function', { exact: true })).toHaveValue('sum');
+  await stepDialog.getByLabel('Deployment', { exact: true }).selectOption('Add');
+  await expect(stepDialog.getByLabel('Function', { exact: true }).locator('option')).toContainText(['add(a: i32, b: i32) -> i32']);
+  await stepDialog.getByLabel('Deployment', { exact: true }).selectOption('Sum');
+  await expect(stepDialog.getByLabel('Function', { exact: true })).toHaveValue('sum');
+  const addressSource = stepDialog.getByLabel('add source', { exact: true });
+  await expect(addressSource.locator('option')).toContainText(['Contract · Add', 'Contract · Sum']);
+  await expect(addressSource).toHaveValue('contract:Add');
+
+  const ints = stepDialog.locator('.lab-argument').filter({ hasText: 'ints · Vec<i32>' });
+  await ints.getByRole('button', { name: 'JSON', exact: true }).click();
+  const jsonArea = ints.getByLabel('ints JSON');
+  await expect(jsonArea).toHaveValue(/"type": "Vec<i32>"/);
+  await jsonArea.fill('{invalid');
+  await ints.getByRole('button', { name: 'Form', exact: true }).click();
+  await expect(ints).toContainText('ints: invalid JSON');
+  await expect(jsonArea).toBeVisible();
+  await jsonArea.fill(JSON.stringify({
+    type: 'Vec<i32>',
+    value: [1, -2, 3].map((value) => ({ type: 'i32', value: String(value) })),
+  }));
+  await ints.getByRole('button', { name: 'Form', exact: true }).click();
+  await expect(ints.locator('input[aria-label="i32"]')).toHaveCount(3);
+  // Make the first value out of range, save, and verify the server's path error explanation.
+  await ints.locator('input[aria-label="i32"]').first().fill('9999999999');
+  await stepDialog.getByRole('button', { name: 'Save step' }).click();
+  await lab.getByRole('button', { name: 'Save scenario' }).click();
+  await expect(lab.locator('.lab-error').filter({ hasText: /outside the i32 range|ints\[0\]/i })).toBeVisible({ timeout: 10_000 });
+
+  // Repair via the JSON editor and save the scenario.
+  await lab.getByRole('button', { name: 'Edit' }).first().click();
+  const repair = page.getByRole('dialog');
+  const repairInts = repair.locator('.lab-argument').filter({ hasText: 'ints · Vec<i32>' });
+  await repairInts.getByRole('button', { name: 'JSON', exact: true }).click();
+  await repairInts.getByLabel('ints JSON').fill(JSON.stringify({
+    type: 'Vec<i32>',
+    value: [1, -2, 3].map((value) => ({ type: 'i32', value: String(value) })),
+  }));
+  await repairInts.getByRole('button', { name: 'Form', exact: true }).click();
+  await repair.getByRole('button', { name: 'Save step' }).click();
+  await page.getByLabel('Scenario name').fill('Stage 3 UI scenario');
+  await lab.getByRole('button', { name: 'Save scenario' }).click();
+  await expect(page).toHaveURL(/#\/new\/playground\/edit\//, { timeout: 15_000 });
+  await expect(lab.getByText(/assert · Alice · sum/).first()).toBeVisible({ timeout: 15_000 });
+  const directUrl = page.url();
+  expect(directUrl).toContain('#/new/playground/edit/');
+  await page.reload();
+  await expect(page.getByLabel('Scenario name')).toHaveValue('Stage 3 UI scenario');
+
+  // Review dialog includes deployments and expected assertions.
+  await lab.getByRole('button', { name: 'Step by step' }).click();
+  const review = page.getByRole('dialog');
+  await expect(review).toContainText('Deploy Add as Alice');
+  await expect(review).toContainText('Deploy Sum as Alice');
+  await expect(review).toContainText('assert');
+  await review.getByRole('button', { name: 'Cancel' }).click();
+
+  // Mobile layout has no horizontal overflow and themes survive a reload.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.locator('.center').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const theme = page.getByRole('switch', { name: 'Dark mode' });
+  const before = await page.locator('html').getAttribute('data-theme');
+  await theme.press('Space');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', before ?? 'dark');
+  const after = await page.locator('html').getAttribute('data-theme');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', after ?? 'light');
+});
+
+test('declarative presets for token, Soroswap and Blend load editable plans without executing', async ({ page, request }) => {
+  const uploads = [
+    'artifacts/checkpoint1/sorobox_statebox.wasm',
+    'artifacts/dependencies/blend-comet-v2.0.0.wasm',
+    'artifacts/testing-rounds/07-OpenZeppelin-and-wallet-compatibility/07a-BLOCKED-oz-v0.6.0-upgradeable_v1.wasm',
+    'artifacts/testing-rounds/04-Soroswap-token/04a-RUN-core-soroban-token-contract_v0.0.6.wasm',
+    'artifacts/testing-rounds/05-Blend-pool/05a-RUN-blend-contracts-v2-pool_v2.0.0.wasm',
+    'artifacts/testing-rounds/05-Blend-pool/05b-BLOCKED-blend-contracts-v2-pool-factory_v2.0.0.wasm',
+    'artifacts/testing-rounds/05-Blend-pool/05c-BLOCKED-blend-contracts-v2-backstop_v2.0.0.wasm',
+    'artifacts/testing-rounds/06-Soroswap-router-and-pair/06d-BLOCKED-core-soroswap_factory.optimized.wasm',
+    'artifacts/testing-rounds/06-Soroswap-router-and-pair/06e-INSPECT-core-soroswap_pair.optimized.wasm',
+    'artifacts/testing-rounds/06-Soroswap-router-and-pair/06f-BLOCKED-core-soroswap_router.optimized.wasm',
+  ];
+  for (const path of uploads) {
+    const response = await request.post(`${playground}/api/playground/artifacts`, {
+      headers: {
+        Origin: playground,
+        'X-SoroBox-Playground': 'save',
+        'Content-Type': 'application/wasm',
+      },
+      data: readFileSync(resolve(path)),
+    });
+    expect([200, 201]).toContain(response.status());
+  }
+  const cases: Array<[string, string[]]> = [
+    ['token-users', ['Token', 'initialize', 'mint', 'balance']],
+    ['soroswap-stack', ['Factory', 'Router', 'fee_to_setter', 'get_factory']],
+    ['blend-pool', ['Pool', 'Factory', 'Backstop', 'get_admin', 'backstop_token', 'Comet', 'verify child Pool']],
+    ['upgrade', ['Install code only', 'verify new code', 'get()']],
+  ];
+  for (const [preset, expected] of cases) {
+    await page.goto(`${playground}/#/new/playground`);
+    const lab = page.locator('.center');
+    await lab.getByLabel('Preset', { exact: true }).selectOption(preset);
+    await lab.getByRole('button', { name: 'Load preset' }).click();
+    await expect(page.getByText(/SCENARIO EDITOR/)).toBeVisible({ timeout: 15_000 });
+    for (const text of expected) await expect(lab).toContainText(text);
+    expect(await lab.textContent()).not.toContain('Missing required artifacts');
+    if (preset === 'token-users') {
+      await lab.getByRole('button', { name: 'Edit', exact: true }).nth(1).click();
+      const dialog = page.getByRole('dialog');
+      const amount = dialog.getByLabel('Display amount · TEST', { exact: true });
+      await expect(amount).toHaveValue('1000');
+      await amount.fill('1000.1');
+      await expect(dialog).toContainText('Use at most 0 decimal places');
+      await amount.fill('9007199254740993');
+      await expect(dialog.getByLabel('i128', { exact: true })).toHaveValue('9007199254740993');
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    }
+    if (preset === 'soroswap-stack' || preset === 'upgrade') {
+      const step = lab.locator('.lab-row').filter({ hasText: preset === 'upgrade' ? 'get()' : 'get_reserves' }).last();
+      await step.getByRole('button', { name: 'Edit', exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByLabel('Function', { exact: true })).toHaveValue(preset === 'upgrade' ? 'get' : 'get_reserves');
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    }
+    if (process.env.SOROBOX_SCREENSHOTS === '1') await page.screenshot({path: 'artifacts/reviews/' + preset + '.png'});
+    await lab.getByRole('button', { name: 'Save scenario' }).click();
+    await expect(page).toHaveURL(/#\/new\/playground\/edit\//, { timeout: 15_000 });
+    await expect(lab).not.toContainText(/outside the|Expected .* received|Missing dependency/i);
+  }
 });
