@@ -1,17 +1,23 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
-  existsSync,
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
   mkdirSync,
-  readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
+import { privateDatabase } from './private-database.js';
 import { PlaygroundError } from './playground-errors.js';
 import { validModule, type WasmInspection } from './playground-inspect.js';
 import {
+  PLAYGROUND_MAX_BYTES,
   playgroundStatusLabel,
   type PlaygroundArtifact,
   type PlaygroundConstructor,
@@ -63,7 +69,9 @@ interface ArtifactRow {
   spec_json: string;
 }
 
+const SPEC_VERSION = 4;
 interface PersistedSpec {
+  checksum?: string;
   specVersion?: number;
   functions: PlaygroundFunction[];
   constructor: PlaygroundConstructor;
@@ -71,6 +79,39 @@ interface PersistedSpec {
   signatures: string[];
   deployment: PlaygroundDeployment;
   hostCallbacks?: string[];
+}
+
+// Bind cached interface data to the exact module and inspection metadata.
+// This detects stale or damaged rows. The local database remains a trusted store.
+function checksum(spec: PersistedSpec, digest: string, protocol: number, preRelease: number): string {
+  const { checksum: ignored, ...fields } = spec;
+  return hashBytes(Buffer.from(JSON.stringify([digest, protocol, preRelease, fields])));
+}
+
+function currentSpec(row: ArtifactRow): boolean {
+  try {
+    const spec = JSON.parse(row.spec_json) as PersistedSpec;
+    return (
+      spec.specVersion === SPEC_VERSION &&
+      spec.checksum === checksum(spec, row.sha256, row.required_protocol, row.pre_release)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function serializeSpec(inspection: WasmInspection): string {
+  const spec: PersistedSpec = {
+    specVersion: SPEC_VERSION,
+    functions: inspection.spec.functions,
+    constructor: inspection.spec.constructor,
+    types: inspection.spec.types,
+    signatures: inspection.spec.signatures,
+    deployment: inspection.spec.deployment,
+    ...(inspection.spec.hostCallbacks?.length ? { hostCallbacks: inspection.spec.hostCallbacks } : {}),
+  };
+  spec.checksum = checksum(spec, inspection.sha256, inspection.requiredProtocol, inspection.preRelease);
+  return JSON.stringify(spec);
 }
 
 export interface SaveArtifactInput {
@@ -116,7 +157,9 @@ export class PlaygroundStore {
     this.wasmDir = join(dataDir, 'wasm');
     this.dbPath = join(dataDir, 'playground.sqlite');
     mkdirSync(this.wasmDir, { recursive: true, mode: 0o700 });
-    this.db = new DatabaseSync(this.dbPath);
+    if (lstatSync(this.wasmDir).isSymbolicLink())
+      throw new Error('Contract storage must be a directory, not a symlink.');
+    this.db = privateDatabase(this.dbPath);
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.migrate();
   }
@@ -158,12 +201,9 @@ export class PlaygroundStore {
 
   private writeBytesAtomic(sha256: string, bytes: Buffer): void {
     const target = this.wasmPath(sha256);
-    const temporary = join(
-      this.wasmDir,
-      `.${sha256}.${randomBytes(6).toString('hex')}.tmp`,
-    );
+    const temporary = join(this.wasmDir, `.${sha256}.${randomBytes(6).toString('hex')}.tmp`);
     try {
-      writeFileSync(temporary, bytes, { mode: 0o600 });
+      writeFileSync(temporary, bytes, { mode: 0o600, flag: 'wx' });
       renameSync(temporary, target);
     } catch (error) {
       rmSync(temporary, { force: true });
@@ -171,19 +211,51 @@ export class PlaygroundStore {
     }
   }
 
-  private bytesVerified(sha256: string, bytes: Buffer): boolean {
-    const path = this.wasmPath(sha256);
-    if (!existsSync(path)) return false;
+  private verifiedBytes(sha256: string, size: number): Buffer | undefined {
+    if (!/^[a-f0-9]{64}$/.test(sha256) || !Number.isInteger(size) || size < 1 || size > PLAYGROUND_MAX_BYTES)
+      return;
+    let fd: number | undefined;
     try {
-      const stored = readFileSync(path);
-      return stored.length === bytes.length && hashBytes(stored) === sha256;
+      const file = this.wasmPath(sha256);
+      if (!lstatSync(file).isFile()) return;
+      fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      const stat = fstatSync(fd);
+      if (!stat.isFile() || stat.size !== size) return;
+      const bytes = Buffer.alloc(size);
+      let offset = 0;
+      while (offset < size) {
+        const read = readSync(fd, bytes, offset, size - offset, offset);
+        if (!read) return;
+        offset += read;
+      }
+      if (hashBytes(bytes) === sha256 && validModule(bytes)) return bytes;
     } catch {
-      return false;
+      return;
+    } finally {
+      if (fd !== undefined) closeSync(fd);
     }
   }
 
+  // Migration must work even if the old spec cannot be parsed.
+  migrationBytes(id: string): Buffer | undefined {
+    const row = this.db.prepare('SELECT sha256, size_bytes FROM artifacts WHERE id=?').get(id);
+    if (!row || id !== 'art_' + row.sha256) return;
+    return this.verifiedBytes(String(row.sha256), Number(row.size_bytes));
+  }
+
   private rowToArtifact(row: ArtifactRow, storedBytesVerified: boolean): PlaygroundArtifact {
-    const spec = JSON.parse(row.spec_json) as PersistedSpec;
+    const spec: PersistedSpec = storedBytesVerified
+      ? JSON.parse(row.spec_json)
+      : {
+          functions: [],
+          types: [],
+          signatures: [],
+          constructor: { present: false, inputs: [], supported: false, signature: '', doc: '' },
+          deployment: {
+            ready: false,
+            reason: 'Re-upload the original WASM to verify the file and interface.',
+          },
+        };
     return {
       id: row.id,
       fileName: row.file_name,
@@ -212,25 +284,27 @@ export class PlaygroundStore {
     const sha256 = inspection.sha256;
     const id = `art_${sha256}`;
     const fileName = sanitizeDisplayFileName(input.fileName);
-    const existing = this.db
-      .prepare('SELECT * FROM artifacts WHERE id = ?')
-      .get(id) as unknown as ArtifactRow | undefined;
+    const existing = this.db.prepare('SELECT * FROM artifacts WHERE id = ?').get(id) as unknown as
+      ArtifactRow | undefined;
 
     const now = new Date().toISOString();
-    const spec: PersistedSpec = {
-      specVersion: 2,
-      functions: inspection.spec.functions,
-      constructor: inspection.spec.constructor,
-      types: inspection.spec.types,
-      signatures: inspection.spec.signatures,
-      deployment: inspection.spec.deployment,
-      ...(inspection.spec.hostCallbacks?.length ? { hostCallbacks: inspection.spec.hostCallbacks } : {}),
-    };
+    if (
+      inspection.inspectionOnly ||
+      inspection.compatibility !== 'compatible' ||
+      bytes.length !== inspection.sizeBytes ||
+      hashBytes(bytes) !== sha256
+    )
+      throw new PlaygroundError(
+        'INVALID_ARTIFACT',
+        422,
+        'The module does not match a compatible inspection.',
+        'Inspect the original WASM again.',
+      );
+    const spec = serializeSpec(inspection);
     if (existing) {
-      if (!this.bytesVerified(sha256, bytes)) this.writeBytesAtomic(sha256, bytes);
-      this.db.prepare('UPDATE artifacts SET spec_json=?, status=?, backend_ceiling=?, updated_at=? WHERE id=?')
-        .run(JSON.stringify(spec),inspection.spec.status,inspection.backendCeiling,now,id);
-      return { created:false, artifact:this.getArtifact(id) };
+      if (!this.verifiedBytes(sha256, bytes.length)) this.writeBytesAtomic(sha256, bytes);
+      this.updateArtifactSpec(id, inspection);
+      return { created: false, artifact: this.getArtifact(id) };
     }
 
     this.writeBytesAtomic(sha256, bytes);
@@ -254,16 +328,14 @@ export class PlaygroundStore {
           inspection.spec.status,
           now,
           now,
-          JSON.stringify(spec),
+          spec,
         );
     } catch (error) {
       rmSync(this.wasmPath(sha256), { force: true });
       throw error;
     }
 
-    const row = this.db
-      .prepare('SELECT * FROM artifacts WHERE id = ?')
-      .get(id) as unknown as ArtifactRow;
+    const row = this.db.prepare('SELECT * FROM artifacts WHERE id = ?').get(id) as unknown as ArtifactRow;
     return { created: true, artifact: this.rowToArtifact(row, true) };
   }
 
@@ -279,14 +351,17 @@ export class PlaygroundStore {
         : {
             ...artifact,
             status: 'invalid_artifact',
-            deployment: {ready:false, reason:'Re-upload the original WASM to verify the file and interface.'},
+            deployment: {
+              ready: false,
+              reason: 'Re-upload the original WASM to verify the file and interface.',
+            },
             statusLabel: playgroundStatusLabel('invalid_artifact'),
           };
     });
   }
 
   getArtifact(id: string): PlaygroundArtifact {
-    if (!/^art_[a-f0-9]{64}$/.test(id)) {
+    if (typeof id !== 'string' || !/^art_[a-f0-9]{64}$/.test(id)) {
       throw new PlaygroundError(
         'ARTIFACT_NOT_FOUND',
         404,
@@ -294,9 +369,8 @@ export class PlaygroundStore {
         'Refresh the contracts list or upload the WASM again.',
       );
     }
-    const row = this.db
-      .prepare('SELECT * FROM artifacts WHERE id = ?')
-      .get(id) as unknown as ArtifactRow | undefined;
+    const row = this.db.prepare('SELECT * FROM artifacts WHERE id = ?').get(id) as unknown as
+      ArtifactRow | undefined;
     if (!row) {
       throw new PlaygroundError(
         'ARTIFACT_NOT_FOUND',
@@ -319,8 +393,8 @@ export class PlaygroundStore {
 
   getArtifactWithBytes(id: string): StoredArtifact {
     const artifact = this.getArtifact(id);
-    const bytes = readFileSync(this.wasmPath(artifact.sha256));
-    if (bytes.length !== artifact.sizeBytes || hashBytes(bytes) !== artifact.sha256) {
+    const bytes = this.verifiedBytes(artifact.sha256, artifact.sizeBytes);
+    if (!bytes) {
       throw new PlaygroundError(
         'ARTIFACT_CORRUPT',
         500,
@@ -333,47 +407,40 @@ export class PlaygroundStore {
 
   staleArtifactIds(): string[] {
     const rows = this.db
-      .prepare('SELECT id, spec_json FROM artifacts ORDER BY created_at')
-      .all() as unknown as Array<{ id: string; spec_json: string }>;
-    return rows
-      .filter((row) => {
-        try {
-          const parsed = JSON.parse(row.spec_json) as PersistedSpec;
-          return parsed.specVersion !== 2 || !row.spec_json.includes('"node"');
-        } catch {
-          return true;
-        }
-      })
-      .map((row) => row.id);
+      .prepare('SELECT * FROM artifacts ORDER BY created_at')
+      .all() as unknown as ArtifactRow[];
+    return rows.filter((row) => !currentSpec(row)).map((row) => row.id);
   }
 
   updateArtifactSpec(id: string, inspection: WasmInspection): void {
-    const row = this.db.prepare('SELECT * FROM artifacts WHERE id = ?').get(id) as unknown as ArtifactRow | undefined;
-    if (!row) return;
-    if (row.sha256 !== inspection.sha256) throw new Error('inspection digest mismatch during migration');
-    if (!this.verifyStoredFile(row)) throw new Error('stored bytes failed verification during migration');
-    const spec: PersistedSpec = {
-      specVersion: 2,
-      functions: inspection.spec.functions,
-      constructor: inspection.spec.constructor,
-      types: inspection.spec.types,
-      signatures: inspection.spec.signatures,
-      deployment: inspection.spec.deployment,
-      ...(inspection.spec.hostCallbacks?.length ? { hostCallbacks: inspection.spec.hostCallbacks } : {}),
-    };
+    if (
+      id !== 'art_' + inspection.sha256 ||
+      inspection.compatibility !== 'compatible' ||
+      !this.verifiedBytes(inspection.sha256, inspection.sizeBytes)
+    )
+      throw new Error('Stored bytes failed verification during migration');
     this.db
-      .prepare('UPDATE artifacts SET spec_json=?, status=?, backend_ceiling=?, updated_at=? WHERE id=?')
-      .run(JSON.stringify(spec), inspection.spec.status, inspection.backendCeiling, new Date().toISOString(), id);
+      .prepare(
+        `UPDATE artifacts SET spec_json=?, status=?, backend_ceiling=?, updated_at=?,
+        size_bytes=?, required_protocol=?, pre_release=?, compatibility=? WHERE id=? AND sha256=?`,
+      )
+      .run(
+        serializeSpec(inspection),
+        inspection.spec.status,
+        inspection.backendCeiling,
+        new Date().toISOString(),
+        inspection.sizeBytes,
+        inspection.requiredProtocol,
+        inspection.preRelease,
+        inspection.compatibility,
+        id,
+        inspection.sha256,
+      );
   }
 
   private verifyStoredFile(row: ArtifactRow): boolean {
-    const path = this.wasmPath(row.sha256);
-    if (!existsSync(path)) return false;
-    try {
-      const stored = readFileSync(path);
-      return stored.length === row.size_bytes && hashBytes(stored) === row.sha256 && validModule(stored) && !row.spec_json.includes('"display":"bytes_n"');
-    } catch {
-      return false;
-    }
+    return (
+      row.id === 'art_' + row.sha256 && currentSpec(row) && !!this.verifiedBytes(row.sha256, row.size_bytes)
+    );
   }
 }

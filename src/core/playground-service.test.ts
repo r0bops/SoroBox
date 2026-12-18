@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync, unlinkSync, statSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
@@ -295,4 +295,40 @@ test('rejects invalid function bodies even with readable Soroban metadata', asyn
   assert.equal(service.list().artifacts.length, 0);
   assert.deepEqual(readdirSync(service.store.wasmDir), []);
   assert.deepEqual(readdirSync(tempRoot), []);
+});
+
+test('catalog refuses linked files, repairs damaged specs and keeps database permissions private', async (t) => {
+  const { dataDir, tempRoot } = tempWorkspace(t);
+  const service = new PlaygroundService({ dataDir, tempRoot });
+  const bytes = fixtureBytes(FIXTURE_PATHS.statebox);
+  const { artifact } = await service.saveArtifact(bytes, 'statebox.wasm');
+  assert.equal(statSync(service.store.dbPath).mode & 0o077, 0);
+  const file = join(service.store.wasmDir, artifact.sha256 + '.wasm');
+  const copy = join(tempRoot, 'copy.wasm');
+  writeFileSync(copy, bytes);
+  unlinkSync(file);
+  symlinkSync(copy, file);
+  assert.equal(service.list().artifacts[0]?.storedBytesVerified, false);
+  assert.throws(() => service.store.getArtifactWithBytes(artifact.id), /verification/);
+  await service.saveArtifact(bytes, 'statebox.wasm');
+  assert.deepEqual(readFileSync(copy), bytes);
+  const db = new DatabaseSync(service.store.dbPath);
+  db.prepare('UPDATE artifacts SET spec_json=? WHERE id=?').run('{broken', artifact.id);
+  db.close();
+  assert.equal(service.list().artifacts[0]?.deployment.ready, false);
+  assert.throws(() => service.get(artifact.id), /verification/);
+  service.close();
+  const reopened = new PlaygroundService({ dataDir, tempRoot });
+  t.after(() => reopened.close());
+  await reopened.ready;
+  assert.deepEqual(reopened.get(artifact.id).signatures, artifact.signatures);
+});
+
+test('inspection capacity recovers after invalid uploads', async (t) => {
+  const service = new PlaygroundService(tempWorkspace(t));
+  t.after(() => service.close());
+  const invalid = Buffer.from('invalid');
+  const attempts = await Promise.allSettled(Array.from({ length: 5 }, () => service.saveArtifact(invalid, 'bad.wasm')));
+  assert(attempts.some(item => item.status === 'rejected' && item.reason.status === 429));
+  await assert.rejects(service.saveArtifact(invalid, 'bad.wasm'), (error: unknown) => expectError(error, 'INVALID_ARTIFACT').status === 422);
 });

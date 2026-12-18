@@ -34,7 +34,8 @@ export class PlaygroundService {
   private async migrateCachedArtifacts(): Promise<void> {
     for (const id of this.store.staleArtifactIds()) {
       try {
-        const { bytes } = this.store.getArtifactWithBytes(id);
+        const bytes = this.store.migrationBytes(id);
+        if (!bytes) continue;
         const inspection = await inspectWasmBytes(bytes, {
           stellarBin: this.options.stellarBin,
           tempRoot: this.options.tempRoot,
@@ -50,7 +51,26 @@ export class PlaygroundService {
     }
   }
 
+  private inspecting = 0;
+
   async saveArtifact(bytes: Buffer, rawFileName: unknown): Promise<SaveArtifactResult> {
+    await this.ready;
+    if (this.inspecting >= 4)
+      throw new PlaygroundError(
+        'BUSY',
+        429,
+        'Four contract inspections are already running.',
+        'Wait for an inspection to finish and retry.',
+      );
+    this.inspecting++;
+    try {
+      return await this.inspectAndSave(bytes, rawFileName);
+    } finally {
+      this.inspecting--;
+    }
+  }
+
+  private async inspectAndSave(bytes: Buffer, rawFileName: unknown): Promise<SaveArtifactResult> {
     if (bytes.length > PLAYGROUND_MAX_BYTES) {
       throw new PlaygroundError(
         'ARTIFACT_TOO_LARGE',

@@ -1,11 +1,13 @@
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
+import { privateDatabase } from './private-database.js';
 import { join } from 'node:path';
 import type { Environment, Scenario, LabRun, Summary } from './lab-types.js';
 
 export class LabStore {
   private db: DatabaseSync;
   constructor(root: string) {
-    this.db = new DatabaseSync(join(root, 'sessions.sqlite'));
+    const path = join(root, 'sessions.sqlite');
+    this.db = privateDatabase(path);
     this.db.exec('PRAGMA busy_timeout=5000');
     const version = Number(this.db.prepare('PRAGMA user_version').get()?.user_version);
     if (version === 0)

@@ -76,7 +76,8 @@ function runCommand(
     execFile(
       bin,
       args,
-      { encoding: 'utf8', timeout: timeoutMs, maxBuffer, windowsHide: true },
+      { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer, windowsHide: true,
+        env: { PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'C.UTF-8', NO_COLOR: '1' } },
       (error, stdout, stderr) => {
         if (error) {
           const failure = error as ExecError;
