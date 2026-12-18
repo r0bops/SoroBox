@@ -120,13 +120,21 @@ function setupPanel(
   const config = box('lab-stack');
   let plans: DeploymentPlan[] = [];
   const installations = new Set<string>();
+  const setupError = alertBox();
   let planEditors: Array<{ args: ReturnType<typeof argumentsFor> } | null> = [];
 
-  function captureEditors() {
-    plans.forEach((plan, i) => {
-      const editor = planEditors[i];
-      if (editor) plan.constructorArgs = editor.args.read();
-    });
+  function captureEditors(skip = -1) {
+    try {
+      setupError.textContent = '';
+      plans.forEach((plan, i) => {
+        const editor = planEditors[i];
+        if (i !== skip && editor) plan.constructorArgs = editor.args.read();
+      });
+      return true;
+    } catch (error) {
+      warn(setupError, error);
+      return false;
+    }
   }
   function currentEnvironment(): Environment | undefined {
     return data.environments.find((item) => item.id === env.value);
@@ -148,7 +156,6 @@ function setupPanel(
     for (const plan of plans) if (!names.has(plan.deployer)) plan.deployer = e.actors[0]?.name ?? '';
   }
   function setupData(): Setup {
-    captureEditors();
     const e = currentEnvironment()!;
     const first = plans[0]!;
     return {
@@ -160,6 +167,14 @@ function setupPanel(
       deployments: structuredClone(plans),
       installations: [...installations],
     };
+  }
+  function withSetup(action: (setup: Setup) => void) {
+    if (!captureEditors()) return;
+    try {
+      action(setupData());
+    } catch (e) {
+      warn(setupError, e);
+    }
   }
   function refreshWith(e: Environment) {
     setup.replaceWith(setupPanel(preferred, perform, edit, upload, e.id));
@@ -198,7 +213,10 @@ function setupPanel(
       );
       artifactSelect.setAttribute('aria-label', 'Deployment contract ' + (index + 1));
       artifactSelect.onchange = () => {
-        captureEditors();
+        if (!captureEditors(index)) {
+          artifactSelect.value = plan.artifactId;
+          return;
+        }
         const next = artifactById(artifactSelect.value)!;
         if (next.id !== plan.artifactId) {
           plan.artifactId = next.id;
@@ -226,7 +244,7 @@ function setupPanel(
         else delete plan.dependsOn;
       };
       const up = btn('↑', () => {
-        captureEditors();
+        if (!captureEditors()) return;
         const [item] = plans.splice(index, 1);
         plans.splice(index - 1, 0, item!);
         draw();
@@ -234,7 +252,7 @@ function setupPanel(
       up.disabled = index === 0;
       up.setAttribute('aria-label', 'Move deployment ' + (index + 1) + ' up');
       const down = btn('↓', () => {
-        captureEditors();
+        if (!captureEditors()) return;
         const [item] = plans.splice(index, 1);
         plans.splice(index + 1, 0, item!);
         draw();
@@ -242,7 +260,7 @@ function setupPanel(
       down.disabled = index === plans.length - 1;
       down.setAttribute('aria-label', 'Move deployment ' + (index + 1) + ' down');
       const remove = btn('Remove', () => {
-        captureEditors();
+        if (!captureEditors(index)) return;
         plans.splice(index, 1);
         if (!plans.length) ensurePlans(e);
         draw();
@@ -293,7 +311,7 @@ function setupPanel(
       actions(
         field('Contract to add', artifactToAdd),
         btn('+ Add deployment', () => {
-          captureEditors();
+          if (!captureEditors()) return;
           const artifact = artifactById(artifactToAdd.value)!;
           plans.push({
             alias: plans.length === 0 ? 'contract' : 'contract_' + (plans.length + 1),
@@ -309,7 +327,7 @@ function setupPanel(
     config.append(
       actions(
         btn('Install code only', () => {
-          captureEditors();
+          if (!captureEditors()) return;
           installations.add(artifactToAdd.value);
           draw();
         }),
@@ -322,7 +340,7 @@ function setupPanel(
           'lab-row',
           create('code', (artifactById(id)?.fileName ?? '') + ' · ' + id.slice(4)),
           btn('Remove installation', () => {
-            captureEditors();
+            if (!captureEditors()) return;
             installations.delete(id);
             draw();
           }),
@@ -392,15 +410,22 @@ function setupPanel(
       actions(
         btn(
           'Start worker',
-          () => perform('start', { ...setupData(), environment: undefined, environmentId: e.id }),
+          () =>
+            withSetup((setup) => perform('start', { ...setup, environment: undefined, environmentId: e.id })),
           'primary',
         ),
-        btn('Build scenario', () => edit(setupData())),
+        btn('Build scenario', () => withSetup(edit)),
       ),
+      setupError,
     );
   }
+  let previousEnvironment = env.value;
   env.onchange = () => {
-    captureEditors();
+    if (!captureEditors()) {
+      env.value = previousEnvironment;
+      return;
+    }
+    previousEnvironment = env.value;
     plans = [];
     draw();
   };
@@ -733,22 +758,30 @@ function consoleView(
       invalidate();
       draw();
     };
-    const invoke = (action: 'read' | 'simulate') =>
-      perform(action, {
-        ...ref(run),
-        deployment: selected.id,
-        step: {
-          actor: actor.value,
-          fn: fn.value,
-          deployment: target.value,
-          args: args.read(),
-          ...(action === 'simulate' ? check.read() : {}),
-        },
-      });
+    const inputError = alertBox();
+    const invoke = (action: 'read' | 'simulate') => {
+      invalidate();
+      try {
+        perform(action, {
+          ...ref(run),
+          deployment: selected.id,
+          step: {
+            actor: actor.value,
+            fn: fn.value,
+            deployment: target.value,
+            args: args.read(),
+            ...(action === 'simulate' ? check.read() : {}),
+          },
+        });
+      } catch (e) {
+        warn(inputError, e);
+      }
+    };
     fields.replaceChildren(
       create('code', method.signature),
       create('p', method.doc || 'Inputs follow the compiled contract interface.'),
       args.el,
+      inputError,
       box(
         'lab-note',
         create('b', 'What to expect'),
@@ -950,12 +983,19 @@ function addDeploymentDialog(run: LabRun, perform: Perform) {
     'Add and deploy privately',
     () => {
       const chosen = artifactById(artifact.value)!;
+      let constructorArgs: DeploymentPlan['constructorArgs'];
+      try {
+        constructorArgs = argsEditor ? argsEditor.read() : [];
+      } catch (e) {
+        warn(error, e);
+        return;
+      }
       const deploymentPlan: DeploymentPlan = {
         alias: alias.value.trim(),
         artifactId: chosen.id,
         file: chosen.fileName,
         deployer: deployer.value,
-        constructorArgs: argsEditor ? argsEditor.read() : [],
+        constructorArgs,
       };
       panel.close();
       perform('addDeployment', { id: run.id, revision: run.revision, deploymentPlan });
@@ -1124,7 +1164,7 @@ export function playground(upload: () => void) {
             ),
           ),
         );
-      if (!run.busy && run.state === 'active')
+      if (!run.busy && !run.scenario && run.state === 'active')
         controls.append(btn('Add deployment', () => addDeploymentDialog(run, perform)));
       if (!run.busy && run.state === 'active' && run.deployments?.length)
         controls.append(

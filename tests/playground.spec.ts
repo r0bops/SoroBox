@@ -303,6 +303,17 @@ test('the playground builds and reopens a typed private plan without starting Do
   await page.getByRole('button', { name: '+ Add actor' }).click();
   await page.getByLabel('Initial XLM').last().fill('1.0000001');
   await page.getByRole('button', { name: 'Save environment' }).click();
+  const contract = lab.getByLabel('Deployment contract 1', { exact: true });
+  const original = await contract.inputValue();
+  const edge = await contract.locator('option').filter({ hasText: 'playground_edge.wasm' }).getAttribute('value');
+  await contract.selectOption(edge!);
+  await lab.getByRole('button', { name: 'JSON', exact: true }).click();
+  const seed = lab.getByLabel('seed JSON');
+  await seed.fill('{invalid');
+  await lab.getByRole('button', { name: '+ Add deployment' }).click();
+  await expect(seed).toHaveValue('{invalid');
+  await expect(lab.getByLabel('Deployment contract 2', { exact: true })).toHaveCount(0);
+  await contract.selectOption(original);
   await lab.getByRole('button', { name: 'Build scenario' }).click();
   await page.getByLabel('Scenario name').fill('Draft assertion');
   const dialog = page.getByRole('dialog');
@@ -377,6 +388,9 @@ test('Stage 3 typed editors, JSON view, preset review, failure explanation, keyb
   const jsonArea = ints.getByLabel('ints JSON');
   await expect(jsonArea).toHaveValue(/"type": "Vec<i32>"/);
   await jsonArea.fill('{invalid');
+  await stepDialog.getByRole('button', { name: 'Save step' }).click();
+  await expect(stepDialog).toBeVisible();
+  await expect(ints).toContainText('ints: invalid JSON');
   await ints.getByRole('button', { name: 'Form', exact: true }).click();
   await expect(ints).toContainText('ints: invalid JSON');
   await expect(jsonArea).toBeVisible();

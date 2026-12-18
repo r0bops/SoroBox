@@ -349,7 +349,7 @@ export function valueEditor(node: TypeNode, initial: unknown, ctx: EditorCtx, al
       root.append(control);
       return {
         el: root,
-        read: () => ({ type: 'val', value: parseJsonOr(control.value, { type: 'i32', value: '0' }) }),
+        read: () => ({ type: 'val', value: parseEditorJson(control.value) }),
       };
     }
     const initialVal =
@@ -562,7 +562,7 @@ export function valueEditor(node: TypeNode, initial: unknown, ctx: EditorCtx, al
       const control = input('', display);
       control.setAttribute('aria-label', display + ' JSON');
       root.append(control);
-      return { el: root, read: () => ({ type: display, value: parseJsonOr(control.value, {}) }) };
+      return { el: root, read: () => ({ type: display, value: parseEditorJson(control.value) }) };
     }
     if (def.kind === 'struct') {
       const initialObj = isRecord(initial) && isRecord(initial.value) ? initial.value : {};
@@ -659,12 +659,22 @@ export function valueEditor(node: TypeNode, initial: unknown, ctx: EditorCtx, al
   return { el: root, read: () => ({ type: display, value: control.value }) };
 }
 
-function parseJsonOr(text: string, fallback: unknown) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return fallback;
+function parseEditorJson(text: string) {
+  if (text.length > 131072) throw new Error('JSON exceeds the action size limit.');
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); }
+  catch { throw new Error('Invalid JSON. Correct the value before continuing.'); }
+  if (!isRecord(parsed)) throw new Error('Enter a typed JSON object.');
+  const pending: [unknown, number][] = [[parsed, 0]];
+  let count = 0;
+  while (pending.length) {
+    const [item, depth] = pending.pop()!;
+    if (++count > 24000 || depth > 64 || (Array.isArray(item) && item.length > 256))
+      throw new Error('JSON exceeds the nested value or collection limit.');
+    if (item && typeof item === 'object')
+      for (const child of Object.values(item)) pending.push([child, depth + 1]);
   }
+  return parsed;
 }
 
 export interface ArgumentEditor {
@@ -783,14 +793,20 @@ export function argumentEditor(
   function switchMode(next: 'form' | 'json') {
     if (next === mode) return;
     if (next === 'json') {
-      if (!usingRef) current = editor.read();
+      try {
+        if (!usingRef) current = editor.read();
+        error.textContent = '';
+      } catch (e) {
+        error.textContent = e instanceof Error ? e.message : 'Invalid value.';
+        return;
+      }
       jsonArea.value = JSON.stringify(current, null, 2);
       jsonError.textContent = '';
       mode = 'json';
     } else {
       try {
-        const parsed = JSON.parse(jsonArea.value);
-        if (!isRecord(parsed) && !Array.isArray(parsed)) throw new Error('Expected a typed value object.');
+        const parsed = parseEditorJson(jsonArea.value);
+        if (parsed.type !== display || !Object.hasOwn(parsed, 'value')) throw new Error('Expected a typed ' + display + ' value.');
         current = parsed;
         usingRef = false;
         editor = valueEditor(
@@ -809,6 +825,7 @@ export function argumentEditor(
         return;
       }
     }
+    error.textContent = '';
     formWrap.hidden = mode !== 'form';
     jsonWrap.hidden = mode !== 'json';
   }
@@ -820,7 +837,6 @@ export function argumentEditor(
   };
   source.setAttribute('aria-label', inputSpec.name + ' source');
   source.onchange = () => {
-    if (mode === 'json') switchMode('form');
     syncSource();
   };
   syncSource();
@@ -836,10 +852,10 @@ export function argumentEditor(
     }
     if (mode === 'json') {
       try {
-        return JSON.parse(jsonArea.value) as Argument;
+        return parseEditorJson(jsonArea.value) as Argument;
       } catch (e) {
         error.textContent = `${inputSpec.name}: invalid JSON (${e instanceof Error ? e.message : 'parse error'})`;
-        return { type: display, value: '' };
+        throw new Error(error.textContent);
       }
     }
     return editor.read();
