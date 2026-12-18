@@ -611,10 +611,40 @@ export function normalizeContractSpec(raw: unknown, options: NormalizeSpecOption
   }
 
   const typeMap = new Map(types.map((type) => [type.name, type]));
+  // Named types can expand far beyond the encoded spec. Count the expanded
+  // tree before building placeholders, JSON editors or nested XDR values.
+  function boundedShape(root: TypeNode): TypeEvaluation | undefined {
+    let count = 0;
+    let bytes = 0;
+    const path = new Set<string>();
+    function visit(node: TypeNode, depth: number): boolean {
+      if (++count > 4000 || depth > 12) return false;
+      const child = (item: TypeNode) => visit(item, depth + 1);
+      switch (node.kind) {
+        case 'bytes_n':
+          bytes += node.n;
+          return bytes <= 65536;
+        case 'vec': return child(node.element);
+        case 'option': return child(node.value);
+        case 'map': return child(node.key) && child(node.value);
+        case 'tuple': return node.items.every(child);
+        case 'result': return child(node.ok) && child(node.error);
+        case 'udt': {
+          if (path.has(node.name)) return false;
+          path.add(node.name);
+          const ok = typeMap.get(node.name)?.fields.every(field => !field.typeNode || child(field.typeNode)) ?? true;
+          path.delete(node.name);
+          return ok;
+        }
+        default: return true;
+      }
+    }
+    if (!visit(root, 0)) return { supported: false, reason: 'Recursive or oversized expanded type exceeds the sandbox value limits.' };
+  }
   const memo = new Map<string, TypeEvaluation>();
   const evaluateNode = (node: TypeNode | undefined): TypeEvaluation => {
     if (!node) return { supported: true };
-    return evaluateType(node, typeMap, allowContext, new Set(), memo);
+    return boundedShape(node) ?? evaluateType(node, typeMap, allowContext, new Set(), memo);
   };
   const evaluateInfo = (info: PlaygroundTypeInfo): PlaygroundTypeInfo => {
     if (!info.node) return info;

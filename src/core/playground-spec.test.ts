@@ -278,3 +278,14 @@ test('fixed-width byte signatures retain their distinct lengths', () => {
   sizes[0]!.type_.bytes_n.n = -1;
   assert.throws(() => normalizeContractSpec([entry]));
 });
+
+test('bounds expanded editor shapes while keeping ordinary methods available', () => {
+  const node = { udt: { name: 'Node' } };
+  const spec = normalizeContractSpec([
+    { udt_struct_v0: { name: 'Node', doc: '', lib: '', fields: [{ doc: '', name: 'next', type_: node }] } },
+    { function_v0: { name: 'recursive', inputs: [{ name: 'arg', type_: node }], outputs: [] } },
+    { function_v0: { name: 'large', inputs: [{ name: 'arg', type_: { bytes_n: { n: 65537 } } }], outputs: [] } },
+    stateboxInterface[1],
+  ]);
+  assert.deepEqual(spec.functions.map(fn => fn.callable), [false, false, true]);
+});

@@ -325,3 +325,15 @@ test('numeric error codes map to the declared error enum and unknown codes stay 
   assert.equal(mapContractError(artifact, { kind: 'udt', name: 'Failure' }, 9), 'Worse');
   assert.equal(mapContractError(artifact, { kind: 'udt', name: 'Failure' }, 999), undefined);
 });
+
+test('dynamic Val results respect scalar, collection and cumulative limits', () => {
+  const decode = (sc: xdr.ScVal) => decodeTypedValue({ kind: 'primitive', name: 'val' }, sc, ctx());
+  const { scvVec, scvI32, scvString, scvBytes } = xdr.ScVal;
+  const item = scvI32(1);
+  assert.deepEqual(decode(scvVec([item])).value, { type: 'Vec<Val>', value: [{ type: 'i32', value: '1' }] });
+  assert.throws(() => decode(scvString('x'.repeat(4097))), { code: 'RESULT_LIMIT' });
+  assert.throws(() => decode(scvBytes(Buffer.alloc(65537))), { code: 'RESULT_LIMIT' });
+  assert.throws(() => decode(scvVec(Array(257).fill(item))), { code: 'RESULT_LIMIT' });
+  const chunk = scvVec(Array(200).fill(item));
+  assert.throws(() => decode(scvVec(Array(20).fill(chunk))), { code: 'RESULT_LIMIT' });
+});

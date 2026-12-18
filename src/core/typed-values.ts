@@ -3,6 +3,7 @@ import { PlaygroundError } from './playground-errors.js';
 import {
   PLAYGROUND_MAX_TYPE_DEPTH,
   type PlaygroundTypeDefinition,
+  type PrimitiveTypeName,
   type TypeNode,
 } from './playground-types.js';
 import { typeNodeDisplay } from './playground-spec.js';
@@ -97,7 +98,7 @@ export function parseTypeDisplay(display: string, ctx: ValueContext, path = '$',
   let match = /^BytesN<(\d+)>$/.exec(text);
   if (match) {
     const n = Number(match[1]);
-    if (!Number.isSafeInteger(n) || n < 0 || n > 0xffffffff) fail(`Invalid BytesN length in "${text}".`, 'INVALID_INPUT', path);
+    if (!Number.isSafeInteger(n) || n < 0 || n > MAX_BYTES_BYTES) fail(`Invalid BytesN length in "${text}".`, 'INVALID_INPUT', path);
     return { kind: 'bytes_n', n };
   }
   if (text.startsWith('Vec<') && text.endsWith('>')) {
@@ -227,6 +228,7 @@ function encodeNode(nodeRaw: TypeNode, raw: unknown, budget: Budget, depth: numb
   spend(budget, path, depth);
   const node = resolveTypeNode(nodeRaw, budget.ctx, path);
   if (isRecord(raw) && ('ref' in raw || 'deploymentRef' in raw || 'actorRef' in raw)) {
+    if (Object.keys(raw).length !== 1) fail('Use exactly one reference without a literal value.', 'INVALID_INPUT', path);
     const resolved = resolveReference(raw, node, budget, path);
     return encodeNode(node, resolved, budget, depth, path);
   }
@@ -463,7 +465,7 @@ function scalarDecode(node: TypeNode, sc: xdr.ScVal, path: string): unknown {
       address: 'scvAddress', symbol: 'scvSymbol', string: 'scvString', bytes: 'scvBytes',
       timepoint: 'scvTimepoint', duration: 'scvDuration', error: 'scvError',
     };
-    if (node.name === 'val') return anyValToTyped(sc, 0, path);
+
     if (node.name === 'error') {
       if (type !== 'scvError') fail(`Expected an error value, received ${type}.`, 'RESULT_MISMATCH', path);
       return decodeErrorVal(sc);
@@ -497,10 +499,12 @@ function scalarDecode(node: TypeNode, sc: xdr.ScVal, path: string): unknown {
       case 'symbol':
       case 'string': {
         const value = scValToNative(sc);
+        if (Buffer.byteLength(String(value)) > MAX_STRING_BYTES) fail('Returned string exceeds the value limit.', 'RESULT_LIMIT', path);
         return String(value);
       }
       case 'bytes': {
         const value = scValToNative(sc);
+        if ((value as Uint8Array).byteLength > MAX_BYTES_BYTES) fail('Returned bytes exceed the value limit.', 'RESULT_LIMIT', path);
         return Buffer.from(value as Uint8Array).toString('hex');
       }
     }
@@ -535,6 +539,7 @@ function decodeNode(nodeRaw: TypeNode, sc: xdr.ScVal, budget: Budget, depth: num
     return { type: 'void', value: scalarDecode(node, sc, path) };
   }
   if (node.kind === 'primitive') {
+    if (node.name === 'val') return { type: 'val', value: anyValToTyped(sc, depth, path, budget) };
     return { type: node.name, value: scalarDecode(node, sc, path) };
   }
   if (node.kind === 'bytes_n') {
@@ -658,7 +663,7 @@ function decodeNode(nodeRaw: TypeNode, sc: xdr.ScVal, budget: Budget, depth: num
   fail('Unsupported result type.', 'UNSUPPORTED_SIGNATURE', path);
 }
 
-function anyValToTyped(sc: xdr.ScVal, depth: number, path: string): Typed {
+function anyValToTyped(sc: xdr.ScVal, depth: number, path: string, budget: Budget): Typed {
   if (depth > MAX_VALUE_DEPTH) fail('Val nesting exceeds limit.', 'RESULT_LIMIT', path);
   const type = scTypeOf(sc);
   const base: Record<string, string> = {
@@ -669,26 +674,26 @@ function anyValToTyped(sc: xdr.ScVal, depth: number, path: string): Typed {
   };
   if (base[type]) {
     const name = base[type]!;
-    if (name === 'void') return { type: 'void', value: 'void' };
-    if (name === 'bytes') return { type: 'bytes', value: Buffer.from(scValToNative(sc) as Uint8Array).toString('hex') };
-    if (name === 'address') return { type: 'address', value: Address.fromScVal(sc).toString() };
-    if (name === 'bool') return { type: 'bool', value: Boolean(scValToNative(sc)) };
-    if (name === 'u32' || name === 'i32') return { type: name, value: String(scValToNative(sc)) };
-    if (name === 'symbol' || name === 'string') return { type: name, value: String(scValToNative(sc)) };
-    const value = scValToNative(sc);
-    return { type: name, value: String(typeof value === 'bigint' ? value : BigInt(value as string | number)) };
+    const node: TypeNode = name === 'void' ? { kind: 'void' } : { kind: 'primitive', name: name as PrimitiveTypeName };
+    return { type: name, value: scalarDecode(node, sc, path) };
   }
+  const nested = (value: xdr.ScVal, at: string) => {
+    spend(budget, at, depth + 1);
+    return anyValToTyped(value, depth + 1, at, budget);
+  };
   if (type === 'scvVec') {
     const items = (sc as unknown as { value: xdr.ScVal[] }).value ?? [];
-    return { type: 'Vec<Val>', value: items.map((item, i) => anyValToTyped(item, depth + 1, childPath(path, i))) };
+    if (items.length > MAX_COLLECTION_ITEMS) fail('Returned Vec is too large.', 'RESULT_LIMIT', path);
+    return { type: 'Vec<Val>', value: items.map((item, i) => nested(item, childPath(path, i))) };
   }
   if (type === 'scvMap') {
     const entries = (sc as unknown as { value: xdr.ScMapEntry[] }).value ?? [];
+    if (entries.length > MAX_COLLECTION_ITEMS) fail('Returned Map is too large.', 'RESULT_LIMIT', path);
     return {
       type: 'Map<Val, Val>',
       value: entries.map((entry, i) => ({
-        key: anyValToTyped(entry.key, depth + 1, childPath(childPath(path, i), 'key')),
-        value: anyValToTyped(entry.val, depth + 1, childPath(childPath(path, i), 'value')),
+        key: nested(entry.key, childPath(childPath(path, i), 'key')),
+        value: nested(entry.val, childPath(childPath(path, i), 'value')),
       })),
     };
   }
