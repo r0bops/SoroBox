@@ -33,7 +33,8 @@ test('private inputs preserve signed and unsigned widths, precision and return t
   round({ type: 'address', value: Keypair.random().publicKey() });
   assert.throws(() => encode({ type: 'symbol', value: 'bad space' }, 'symbol'));
   assert.throws(() => encode({ type: 'address', value: 'A' }, 'address'));
-  assert.throws(() => encode({ type: 'bytes', value: 'ff' }, 'bytes'));
+  const bytesRound = decode(encode({ type: 'bytes', value: '00ff80' }, 'bytes').toXDR('base64'), 'bytes');
+  assert.deepEqual(bytesRound, { type: 'bytes', value: '00ff80' });
   assert.throws(() => encode({ type: 'bool', value: 'false' }, 'bool'));
   assert.equal(decode(null, 'void'), undefined);
   assert.equal(stroops('123.0000001'), '1230000001');
@@ -74,12 +75,33 @@ test('saved plans enforce actor scope, typed references and immutable revisions'
   const { scenario } = await save([step, write]);
   assert(scenario);
   const { id, version } = scenario;
-  await save([step], { id, version });
+  const edited = await cmd('environment', {
+    id: environment.id,
+    environment: {
+      name: 'revised',
+      actors: [
+        { name: 'Alice', xlm: '5', role: 'operator' },
+        { name: 'Bob', xlm: '99' },
+      ],
+    },
+  });
+  const revision = await save([step], { id, version });
+  assert.deepEqual(revision.scenario?.setup.environment, environment);
   await assert.rejects(save([step], { id, version }));
   await assert.rejects(cmd('replay', { id, version }));
   await lab.close();
   lab = new Lab(service.store);
   assert.equal(lab.snapshot().scenarios[0]?.version, 2);
+  assert.deepEqual(lab.snapshot().scenarios[0]?.setup.environment, environment);
+  const refresh = { ...plan, refreshEnvironment: true, scenario: revision.scenario };
+  await assert.rejects(
+    cmd('scenario', { ...refresh, reviewedEnvironment: environment }),
+    /changed during review/,
+  );
+  const refreshed = await cmd('scenario', { ...refresh, reviewedEnvironment: edited.environment });
+  assert.equal(refreshed.scenario?.version, 3);
+  assert.deepEqual(refreshed.scenario?.setup.environment, edited.environment);
+  assert.deepEqual(scenario.setup.environment, environment);
   assert.equal(lab.snapshot().environments[0]?.actors[0]?.address, environment.actors[0]?.address);
   assert.deepEqual(lab.snapshot().history, []);
 });

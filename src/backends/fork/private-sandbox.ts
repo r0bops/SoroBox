@@ -22,6 +22,9 @@ export interface Invocation {
   latestLedger: number | null;
   authEntries: number;
   transactionData: string | null;
+  authList?: string[];
+  costCpuInsns?: string | null;
+  costMemBytes?: string | null;
 }
 
 export interface Receipt {
@@ -44,6 +47,7 @@ export interface DeployResult {
   wasmHashHex: string;
   codeEntryFound: boolean;
   instanceEntryFound: boolean;
+  codeIdentity?: string | null;
 }
 
 interface SimulateResponse {
@@ -53,6 +57,7 @@ interface SimulateResponse {
   events?: string[];
   latestLedger?: number;
   transactionData?: string;
+  cost?: { cpuInsns?: string; memBytes?: string };
 }
 
 interface SendTransactionResponse {
@@ -178,11 +183,9 @@ export class PrivateSandbox {
     };
   }
 
-  async deploy(wasm: Buffer, salt: Buffer, constructorArgs: xdr.ScVal[] = []): Promise<DeployResult> {
-    if (salt.length !== 32) throw new Error('deployment salt must be 32 bytes');
+  async uploadWasm(wasm: Buffer): Promise<{ receipt: Receipt; wasmHash: Buffer; wasmSha256: string; codeEntryFound: boolean }> {
     const wasmHash = createHash('sha256').update(wasm).digest();
     const upload = await this.apply(Operation.uploadContractWasm({ wasm }));
-
     const codeKey = xdr.LedgerKey.contractCode(
       new xdr.LedgerKeyContractCode({ hash: wasmHash }),
     );
@@ -191,7 +194,16 @@ export class PrivateSandbox {
     });
     const codeEntryFound = (codeEntries.entries?.length ?? 0) > 0;
     if (!codeEntryFound) throw new Error('uploaded WASM hash was not found in worker state');
+    return { receipt: upload, wasmHash, wasmSha256: wasmHash.toString('hex'), codeEntryFound };
+  }
 
+  async createCustomContract(
+    wasmHash: Buffer,
+    salt: Buffer,
+    constructorArgs: xdr.ScVal[] = [],
+  ): Promise<{ receipt: Receipt; contractId: string; instanceEntryFound: boolean }> {
+    if (wasmHash.length !== 32) throw new Error('WASM hash must be 32 bytes');
+    if (salt.length !== 32) throw new Error('deployment salt must be 32 bytes');
     const deploy = await this.apply(
       Operation.createCustomContract({
         address: new Address(this.source),
@@ -206,16 +218,53 @@ export class PrivateSandbox {
     }
     const instanceEntryFound = await this.instanceExists(contractId);
     if (!instanceEntryFound) throw new Error(`deployed contract instance ${contractId} was not found`);
+    return { receipt: deploy, contractId, instanceEntryFound };
+  }
 
+  async deploy(wasm: Buffer, salt: Buffer, constructorArgs: xdr.ScVal[] = []): Promise<DeployResult> {
+    const { receipt: upload, wasmHash, wasmSha256, codeEntryFound } = await this.uploadWasm(wasm);
+    const created = await this.createCustomContract(wasmHash, salt, constructorArgs);
+    const codeIdentity = await this.codeIdentity(created.contractId);
     return {
       upload,
-      deploy,
-      contractId,
-      wasmSha256: wasmHash.toString('hex'),
+      deploy: created.receipt,
+      contractId: created.contractId,
+      wasmSha256,
       wasmHashHex: wasmHash.toString('hex'),
       codeEntryFound,
-      instanceEntryFound,
+      instanceEntryFound: created.instanceEntryFound,
+      codeIdentity,
     };
+  }
+
+  /** Read the active WASM SHA-256 identity for a contract instance from the worker. */
+  async codeIdentity(contractId: string): Promise<string | null> {
+    const footprint = new Contract(contractId).getFootprint();
+    const entries = await this.worker.call<LedgerEntriesResponse>('getLedgerEntries', {
+      keys: [footprint.toXdr('base64')],
+    });
+    const entry = entries.entries?.[0];
+    if (!entry) return null;
+    const data = xdr.LedgerEntryData.fromXdr(entry.xdr, 'base64') as unknown as {
+      type?: string;
+      contractData?: { val?: unknown };
+    };
+    if (data.type !== 'contractData' || !data.contractData) {
+      throw new Error(`contract instance entry has unexpected type ${String(data.type)}`);
+    }
+    const scVal = data.contractData.val as unknown as { type?: string; value?: unknown };
+    if (scVal?.type !== 'scvContractInstance') {
+      throw new Error(`contract instance value has unexpected type ${String(scVal?.type)}`);
+    }
+    const instance = scVal.value as { executable?: unknown } | undefined;
+    const executable = instance?.executable as Record<string, unknown> | undefined;
+    if (!executable) throw new Error('contract instance is missing executable');
+    const execType = String(executable.type ?? '');
+    if (!/contractExecutableWasm/i.test(execType)) return null;
+    const raw = executable.wasmHash ?? executable.value;
+    const bytes = raw instanceof Uint8Array ? raw : (raw as { value?: Uint8Array })?.value;
+    if (!bytes) return null;
+    return Buffer.from(bytes).toString('hex');
   }
 
   async invokeRead(contractId: string, fn: string, args: xdr.ScVal[] = []): Promise<Invocation> {
@@ -260,6 +309,9 @@ export class PrivateSandbox {
       latestLedger: simulation.latestLedger ?? null,
       authEntries: result?.auth?.length ?? 0,
       transactionData: simulation.transactionData ?? null,
+      ...(result?.auth ? { authList: [...result.auth] } : {}),
+      costCpuInsns: simulation.cost?.cpuInsns ?? null,
+      costMemBytes: simulation.cost?.memBytes ?? null,
     };
   }
 

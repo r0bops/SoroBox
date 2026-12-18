@@ -1,11 +1,32 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { RpcError } from './errors.js';
 import { PlaygroundError } from './playground-errors.js';
 import { LabStore } from './lab-store.js';
 import { LabWorker, reconcile } from './lab-worker.js';
-import { check, environment, label, matches, resolveValue, validateStep, verifySetup } from './lab-values.js';
+import {
+  aliasLabel,
+  atLedger,
+  check,
+  defaultDeploymentAlias,
+  deploymentPlans,
+  environment,
+  label,
+  resultMatchesExpected,
+  resultValueNode,
+  resolveArgumentWithRefs,
+  resolveValueForNode,
+  validateDeploymentPlan,
+  validateStep,
+  type PriorInfo,
+} from './lab-values.js';
+import { classifyRuntimeError, type ClassifiedError } from './lab-errors.js';
 import type { PlaygroundStore } from './playground-store.js';
+import type { PlaygroundArtifact } from './playground-types.js';
+import { PLAYGROUND_BACKEND_PROTOCOL } from './playground-types.js';
+import { PROTOCOL_PROFILES } from './protocol-profiles.js';
 import type {
+  Argument,
+  Deployment,
+  DeploymentPlan,
   Entry,
   Environment,
   LabResponse,
@@ -14,7 +35,6 @@ import type {
   Scenario,
   Setup,
   Step,
-  Typed,
 } from './lab-types.js';
 
 interface Session {
@@ -30,12 +50,19 @@ interface Command {
   id: string;
   revision: number;
   deployment: string;
+  alias?: string;
   token: string;
+  contract?: string;
   environment: Environment;
   environmentId: string;
+  refreshEnvironment?: boolean;
+  reviewedEnvironment?: Environment;
+  installations?: string[];
   artifactId: string;
   deployer: string;
-  constructorArgs: Typed[];
+  constructorArgs: Argument[];
+  deployments: DeploymentPlan[];
+  deploymentPlan: DeploymentPlan;
   scenario: Scenario;
   version: number;
   step: Step;
@@ -44,20 +71,22 @@ interface Command {
 
 const now = () => new Date().toISOString();
 const expiry = () => new Date(Date.now() + 900000).toISOString();
-const conflict = (ok: unknown) => check(ok, 'This session changed. Refresh before trying again.', 'CONFLICT');
+const conflict = (ok: unknown, message = 'This session changed. Refresh before trying again.') =>
+  check(ok, message, 'CONFLICT');
 function log(run: LabRun, text: string) {
   run.logs.push(now() + ' · ' + text);
   if (run.logs.length > 150) run.logs.shift();
 }
-function failure(err: unknown, fallback: string) {
-  if (err instanceof PlaygroundError) return err.message;
-  if (err instanceof RpcError) {
-    const code = err.message.match(/Error\([A-Za-z]+,\s*#?\w+\)/)?.[0];
-    return (
-      'Private call failed' + (code ? ' · ' + code : '') + '. Check the arguments and contract conditions.'
-    );
-  }
-  return fallback;
+
+function runtimeDeployments(run: LabRun): Deployment[] {
+  if (run.deployments?.length) return run.deployments;
+  return run.deployment ? [run.deployment] : [];
+}
+
+function deploymentMap(run: LabRun): Record<string, { contract: string; id: string }> {
+  return Object.fromEntries(
+    runtimeDeployments(run).map((dep) => [dep.alias, { contract: dep.contract, id: dep.id }]),
+  );
 }
 
 export class Lab {
@@ -82,6 +111,7 @@ export class Lab {
         if (last?.pending) {
           delete last.pending;
           last.error = 'Service interrupted. Outcome unconfirmed. Check the last receipt before retrying.';
+          last.errorInfo = { domain: 'unknown_write', code: 'WRITE_OUTCOME_UNKNOWN', message: last.error };
         }
         this.skipRemaining(run);
         run.state = 'interrupted';
@@ -120,6 +150,12 @@ export class Lab {
       history: this.store.history(),
       live: [...this.live.values()].map((s) => ({ ...s.run, busy: s.busy })),
       warning: this.warning,
+      profiles: PROTOCOL_PROFILES.map((profile) => ({
+        id: profile.id,
+        protocol: profile.effectiveProtocol,
+        status: profile.status,
+        ...(profile.reason ? { reason: profile.reason } : {}),
+      })),
     };
   }
   report(id: string) {
@@ -158,20 +194,111 @@ export class Lab {
     this.live.delete(run.id);
     s.busy = false;
   }
-  private plan(data: Command): Setup {
+  private normalizePlans(rawPlans: DeploymentPlan[]): DeploymentPlan[] {
+    return rawPlans.map((plan, index) => {
+      const artifact = this.artifacts.getArtifact(plan.artifactId);
+      const alias = plan.alias
+        ? aliasLabel(plan.alias)
+        : index === 0
+          ? 'contract'
+          : `deployment_${index + 1}`;
+      return {
+        alias,
+        artifactId: artifact.id,
+        file: plan.file || artifact.fileName,
+        deployer: plan.deployer,
+        constructorArgs: plan.constructorArgs ?? [],
+        ...(plan.dependsOn?.length ? { dependsOn: plan.dependsOn } : {}),
+      };
+    });
+  }
+  private plan(data: Command, snapshot?: Environment): Setup {
     check(typeof data.environmentId === 'string', 'Select a saved environment.');
-    const env = this.store.config<Environment>('environment', data.environmentId);
+    const env = snapshot ?? this.store.config<Environment>('environment', data.environmentId);
     check(env, 'Save an environment first.');
-    const artifact = this.artifacts.getArtifact(data.artifactId);
-    const setup = {
+    const rawPlans: DeploymentPlan[] =
+      Array.isArray(data.deployments) && data.deployments.length
+        ? data.deployments
+        : [
+            {
+              alias: 'contract',
+              artifactId: data.artifactId,
+              file: this.artifacts.getArtifact(data.artifactId).fileName,
+              deployer: data.deployer,
+              constructorArgs: data.constructorArgs ?? [],
+            },
+          ];
+    const deployments = this.normalizePlans(rawPlans);
+    const first = deployments[0]!;
+    const setup: Setup = {
       environment: env,
-      artifactId: artifact.id,
-      file: artifact.fileName,
-      deployer: data.deployer,
-      constructorArgs: data.constructorArgs ?? [],
+      installations: data.installations,
+      artifactId: first.artifactId,
+      file: first.file,
+      deployer: first.deployer,
+      constructorArgs: first.constructorArgs,
+      deployments,
     };
-    verifySetup(artifact, setup);
+    validateDeploymentPlan(setup, (id) => this.artifacts.getArtifact(id));
     return setup;
+  }
+  private storedSetup(setup: Setup): Setup {
+    const env = setup.environment;
+    const plans = deploymentPlans(setup).map((plan) => ({
+      ...plan,
+      file: plan.file || setup.file || 'contract.wasm',
+    }));
+    const first = plans[0]!;
+    return {
+      installations: setup.installations,
+      environment: env,
+      artifactId: first.artifactId,
+      file: first.file,
+      deployer: first.deployer,
+      constructorArgs: first.constructorArgs,
+      deployments: plans,
+    };
+  }
+  private validateTransition(step: Step, setup: Setup, output: ReturnType<typeof validateStep>) {
+    if (!step.registerChild && !step.expectedCode) return;
+    check(
+      step.kind === 'apply' && !(step.registerChild && step.expectedCode),
+      'Choose one post-write code check.',
+    );
+    const plans = deploymentPlans(setup);
+    const id = step.registerChild?.artifactId ?? `art_${step.expectedCode}`;
+    const artifact = this.artifacts.getArtifact(id);
+    check(
+      (setup.installations?.includes(id) || plans.some((p) => p.artifactId === id)) &&
+        artifact.storedBytesVerified &&
+        artifact.deployment.ready,
+      'Install the expected WASM before the write.',
+    );
+    if (step.registerChild) {
+      const alias = aliasLabel(step.registerChild.alias);
+      check(alias === step.registerChild.alias, 'Use a child alias without surrounding spaces.');
+      check(
+        output.kind === 'primitive' && output.name === 'address',
+        'Child registration requires an address result.',
+      );
+      check(
+        plans.length < 16 &&
+          !plans.some((p) => p.alias === alias) &&
+          !setup.environment.actors.some((a) => a.name === alias),
+        'Choose a unique child alias within the deployment limit.',
+      );
+      plans.push({
+        alias,
+        artifactId: id,
+        file: artifact.fileName,
+        deployer: step.actor,
+        constructorArgs: [],
+      });
+    } else {
+      const target = plans.find((p) => p.alias === (step.deployment ?? plans[0]?.alias))!;
+      target.artifactId = id;
+      target.file = artifact.fileName;
+    }
   }
   private saveScenario(data: Command) {
     const draft = data.scenario;
@@ -179,31 +306,45 @@ export class Lab {
       draft && Array.isArray(draft.steps) && draft.steps.length > 0 && draft.steps.length <= 50,
       'Use 1–50 steps.',
     );
-    const setup = this.plan(data);
-    const prior = new Map<string, string>();
-    const artifact = this.artifacts.getArtifact(setup.artifactId);
-    for (const step of draft.steps) validateStep(step, setup, artifact, prior);
     const old = draft.id ? this.store.config<Scenario>('scenario', draft.id) : undefined;
     if (draft.id) conflict(old?.version === draft.version && old);
+    const snapshot = old?.setup.environment;
+    const setup = this.plan(
+      data,
+      snapshot?.id === data.environmentId && !data.refreshEnvironment ? snapshot : undefined,
+    );
+    if (data.reviewedEnvironment)
+      conflict(
+        JSON.stringify(data.reviewedEnvironment) === JSON.stringify(setup.environment),
+        'Environment changed during review. Reload before saving.',
+      );
+    const prior = new Map<string, PriorInfo>();
+    const evolving = structuredClone(setup);
+    for (const step of draft.steps) {
+      const output = validateStep(step, evolving, (id) => this.artifacts.getArtifact(id), prior);
+      this.validateTransition(step, evolving, output);
+    }
     const scenario: Scenario = {
       name: label(draft.name),
       id: old?.id ?? randomUUID(),
       version: (old?.version ?? 0) + 1,
       steps: draft.steps,
       setup,
+      ...(draft.metadata ? { metadata: draft.metadata } : {}),
     };
     this.store.save('scenario', scenario);
     return { scenario };
   }
   private async start(
     launchId: string,
-    setup: Setup,
+    inputSetup: Setup,
     deploy: boolean,
     scenario?: Scenario,
     all = false,
   ): Promise<LabResponse> {
     check(this.live.size < 4, 'Stop a session before starting another. Four private workers are allowed.');
-    verifySetup(this.artifacts.getArtifact(setup.artifactId), setup);
+    const setup = this.storedSetup(inputSetup);
+    validateDeploymentPlan(setup, (id) => this.artifacts.getArtifact(id));
     const run: LabRun = {
       launchId,
       id: 'lab-' + randomBytes(16).toString('hex'),
@@ -214,12 +355,15 @@ export class Lab {
       name: scenario?.name ?? setup.environment.name,
       setup,
       scenario,
+      deployments: [],
+      uploads: {},
+      authorizationMode: 'trusted-local',
       entries: [],
       logs: [],
     };
     const s: Session = { run, worker: new LabWorker(run, this.artifacts), busy: true, cancel: false };
     this.live.set(run.id, s);
-    log(run, 'Starting a fresh Soroban Fork worker · trusted local authorization');
+    log(run, 'Starting a fresh Soroban Fork worker · trusted local authorization (signatures not verified)');
     this.store.write(run);
     try {
       await s.worker.start();
@@ -232,13 +376,19 @@ export class Lab {
           ' funded actors',
       );
       run.state = 'ready';
+      this.store.write(run);
       if (deploy && !s.cancel) await this.deploy(s);
       if (all && scenario && !s.cancel) await this.advance(s, true);
     } catch (err) {
-      run.error = failure(
-        err,
-        'Startup or deployment failed. Check Docker, npm run setup, testnet read access and WASM compatibility.',
-      );
+      const classified = classifyRuntimeError(err, {});
+      run.error = classified.message;
+      run.entries.push({
+        step: { id: 'deploy', kind: 'apply', actor: setup.deployer, fn: 'deployment', args: [] },
+        at: now(),
+        duration: 0,
+        error: run.error,
+        errorInfo: classified.info,
+      });
       log(run, run.error);
       await this.finish(s, 'failed');
     } finally {
@@ -257,64 +407,295 @@ export class Lab {
     s.busy = false;
   }
   private async deploy(s: Session) {
-    s.run.state = 'deploying';
-    log(s.run, 'Uploading and deploying ' + s.run.setup.file);
-    this.store.write(s.run);
-    await s.worker.deploy();
-    s.run.state = 'active';
-    s.run.revision++;
-    log(s.run, 'Private deployment confirmed · ' + s.run.deployment!.contract);
-    this.store.write(s.run);
+    const { run } = s;
+    const plans = deploymentPlans(run.setup);
+    const deployed = new Map(runtimeDeployments(run).map((dep) => [dep.alias, dep]));
+    for (const id of run.setup.installations ?? []) {
+      if (s.cancel) return;
+      const artifact = this.artifacts.getArtifact(id);
+      if (run.uploads?.[artifact.sha256]) continue;
+      await s.worker.install(artifact, run.setup.deployer);
+      log(run, 'Installed code only · ' + artifact.sha256);
+      this.store.write(run);
+    }
+    const pending = plans.filter((plan) => !deployed.has(plan.alias));
+    if (!pending.length) {
+      if (run.state === 'ready') run.state = 'active';
+      return;
+    }
+    run.state = 'deploying';
+    this.store.write(run);
+    let deployedAny = false;
+    for (const plan of pending) {
+      if (s.cancel) break;
+      const artifact = this.artifacts.getArtifact(plan.artifactId);
+      check(
+        artifact.storedBytesVerified &&
+          artifact.deployment.ready &&
+          artifact.requiredProtocol <= PLAYGROUND_BACKEND_PROTOCOL,
+        `Deployment ${plan.alias} blocked: ${artifact.deployment.reason ?? 'verify integrity, protocol and constructor.'}`,
+      );
+      const deployedContracts = deploymentMap(run);
+      const args = artifact.constructor.inputs.map((input, index) =>
+        resolveArgumentWithRefs(
+          plan.constructorArgs[index]!,
+          input,
+          artifact,
+          run.setup,
+          [],
+          deployedContracts,
+        ),
+      );
+      log(run, 'Uploading and deploying ' + plan.alias + ' · ' + (artifact.fileName || run.setup.file));
+      this.store.write(run);
+      const deployment = await s.worker.deploy(plan, artifact, args);
+      deployed.set(plan.alias, deployment);
+      run.deployments = [...deployed.values()];
+      run.deployment = run.deployments[0];
+      log(run, 'Private deployment confirmed · ' + plan.alias + ' · ' + deployment.contract);
+      this.store.write(run);
+      deployedAny = true;
+    }
+    if (deployedAny) run.revision++;
+    if (run.deployments?.length) run.state = 'active';
+  }
+  private targetForStep(
+    setup: Setup,
+    step: Step,
+  ): { alias: string; plan: DeploymentPlan; artifact: PlaygroundArtifact } {
+    const plans = deploymentPlans(setup);
+    const alias = step.deployment ?? defaultDeploymentAlias(setup);
+    const plan = plans.find((item) => item.alias === alias);
+    check(plan, `Deployment "${alias}" is not part of this setup.`);
+    const artifact = this.artifacts.getArtifact(plan.artifactId);
+    return { alias, plan, artifact };
+  }
+  private priorForEntries(
+    setup: Setup,
+    entries: Entry[],
+    fallbackArtifact: PlaygroundArtifact,
+  ): Map<string, PriorInfo> {
+    const map = new Map<string, PriorInfo>();
+    for (const entry of entries) {
+      if (!entry.result || entry.error || entry.rejected || entry.skipped) continue;
+      const artifact = entry.artifactSha256
+        ? (() => {
+            for (const plan of deploymentPlans(setup)) {
+              try {
+                const candidate = this.artifacts.getArtifact(plan.artifactId);
+                if (candidate.sha256 === entry.artifactSha256) return candidate;
+              } catch {}
+            }
+            try {
+              return this.artifacts.getArtifact(`art_${entry.artifactSha256}`);
+            } catch {
+              return fallbackArtifact;
+            }
+          })()
+        : fallbackArtifact;
+      const fn = artifact.functions.find((item) => item.name === entry.step.fn);
+      const node = fn ? resultValueNode(fn) : ({ kind: 'void' } as const);
+      map.set(entry.step.id, { artifact, node });
+    }
+    return map;
+  }
+  private expectedErrorMatches(expected: Step['expectError'], classified: ClassifiedError): boolean {
+    if (!expected) return true;
+    if (expected.domain && expected.domain !== 'any' && classified.info.domain !== expected.domain)
+      return false;
+    if (expected.code !== undefined && classified.contractCode !== expected.code) return false;
+    if (expected.name !== undefined && classified.contractError !== expected.name) return false;
+    return true;
   }
   private async execute(s: Session, step: Step, priorPreview?: Entry) {
     const { run } = s;
-    const artifact = this.artifacts.getArtifact(run.setup.artifactId);
-    verifySetup(artifact, run.setup);
-    const prior = new Map(
-      run.entries.filter((e) => e.result && !e.error).map((e) => [e.step.id, e.result!.type]),
+    // Keep the initial plan immutable so reset always redeploys the original code.
+    const live = runtimeDeployments(run);
+    const activeSetup: Setup = {
+      ...run.setup,
+      deployments: live.map((dep) => {
+        const original = deploymentPlans(run.setup).find((plan) => plan.alias === dep.alias);
+        return {
+          alias: dep.alias,
+          file: original?.file ?? dep.alias,
+          constructorArgs: original?.constructorArgs ?? [],
+          deployer: dep.deployer ?? run.setup.deployer,
+          artifactId: dep.currentArtifactId ?? dep.artifactId ?? original!.artifactId,
+        };
+      }),
+    };
+    const target = this.targetForStep(activeSetup, step);
+    const { artifact, alias } = target;
+    check(
+      artifact.storedBytesVerified &&
+        artifact.deployment.ready &&
+        artifact.requiredProtocol <= PLAYGROUND_BACKEND_PROTOCOL,
+      `Deployment ${alias} is unavailable: verify the uploaded WASM and its interface.`,
     );
-    validateStep(step, run.setup, artifact, prior);
+    const runtime = runtimeDeployments(run).find((dep) => dep.alias === alias);
+    check(runtime, `Deployment ${alias} is not active on this worker.`);
+    if (runtime.artifactSha256) {
+      conflict(
+        runtime.artifactSha256 === artifact.sha256,
+        'Active code changed. Upload the verified artifact before continuing.',
+      );
+      const identity = await s.worker.verifyCodeIdentity(alias);
+      conflict(
+        identity.matches,
+        'Active contract code could not be verified. Refresh code identity before continuing.',
+      );
+    }
+    if (priorPreview)
+      conflict(
+        priorPreview.artifactSha256 === artifact.sha256 && priorPreview.deployment === alias,
+        'Contract changed. Simulate again.',
+      );
+    const prior = this.priorForEntries(run.setup, run.entries, artifact);
+    const resultNode = validateStep(step, activeSetup, (id) => this.artifacts.getArtifact(id), prior);
+    this.validateTransition(
+      step.kind === 'simulate' ? { ...step, kind: 'apply' } : step,
+      structuredClone(activeSetup),
+      resultNode,
+    );
+    const fn = artifact.functions.find((item) => item.name === step.fn)!;
     const started = Date.now();
-    const entry: Entry = { at: now(), duration: 0, step, pending: true };
+    const entry: Entry = {
+      at: now(),
+      duration: 0,
+      step: { ...step, deployment: alias },
+      deployment: alias,
+      artifactSha256: artifact.sha256,
+      evidence: {
+        backend: run.backend,
+        protocol: run.protocol,
+        setupVersion: run.scenario?.version ?? run.revision,
+        target: alias,
+      },
+      pending: true,
+    };
     run.entries.push(entry);
     run.revision++;
-    log(run, step.kind + ' · ' + step.actor + ' · ' + step.fn);
+    delete s.preview;
+    log(run, step.kind + ' · ' + step.actor + ' · ' + step.fn + ' → ' + alias);
     this.store.write(run);
     let applying = false;
     try {
-      const args = (entry.args = step.args.map((a) => resolveValue(a, run.entries)));
-      if (priorPreview) entry.simulation = priorPreview.simulation;
-      else {
+      const deployments = deploymentMap(run);
+      const args = (entry.args = step.args.map((arg, index) =>
+        resolveArgumentWithRefs(
+          atLedger(arg, run.ledger),
+          fn.inputs[index]!,
+          artifact,
+          activeSetup,
+          run.entries.slice(0, -1),
+          deployments,
+        ),
+      ));
+      entry.evidence!.resolvedArgs = args;
+      if (priorPreview) {
+        conflict(
+          JSON.stringify(args) === JSON.stringify(priorPreview.args),
+          'Resolved inputs changed. Simulate again.',
+        );
+        entry.simulation = priorPreview.simulation;
+      } else {
         try {
           await s.worker.simulate(artifact, entry, args);
         } catch (error) {
+          const classified = classifyRuntimeError(error, { artifact, fn, applying: false });
           if (
             step.expectFailure &&
-            error instanceof RpcError &&
-            error.message.startsWith('simulation failed:')
+            (['contract', 'authorization'].includes(classified.info.domain) ||
+              (classified.info.domain === 'host' && ['host', 'any'].includes(step.expectError?.domain ?? '')))
           ) {
+            if (!this.expectedErrorMatches(step.expectError, classified)) {
+              throw new PlaygroundError(
+                'ASSERTION_FAILED',
+                422,
+                `Expected rejection ${JSON.stringify(step.expectError)} did not match observed ${classified.message}`,
+                'Update the expected error assertion to match the observed contract error.',
+              );
+            }
             entry.rejected = true;
-            log(run, 'Expected simulation rejection observed');
+            entry.expectedErrorMatched = {
+              ...(classified.contractCode !== undefined ? { code: classified.contractCode } : {}),
+              ...(classified.contractError ? { name: classified.contractError } : {}),
+            };
+            log(run, 'Expected simulation rejection observed · ' + classified.message);
             return entry;
           }
           throw error;
         }
       }
-      check(!step.expectFailure, 'Expected a rejected simulation, but it succeeded.');
+      if (step.expectFailure) {
+        throw new PlaygroundError(
+          'ASSERTION_FAILED',
+          422,
+          'Expected a rejected simulation, but it succeeded.',
+          'Remove or update the expected-rejection assertion.',
+        );
+      }
       if (step.kind === 'apply') {
         check(!s.cancel, 'Run stopped before write.');
         check(entry.simulation?.result, 'No typed result was returned by simulation. Write blocked.');
+        check(entry.simulation, 'A successful simulation is required before applying.');
         applying = true;
         delete entry.result;
         log(run, 'Applying privately · awaiting receipt');
         this.store.write(run);
         await s.worker.apply(artifact, entry, args);
+        applying = false;
+        if (step.expectedCode)
+          check(entry.codeIdentity === step.expectedCode, 'Active code does not match the reviewed upgrade.');
+        if (step.registerChild) {
+          const { artifactId, alias: child } = step.registerChild;
+          const contract = (entry as Entry).result?.value;
+          const expected = this.artifacts.getArtifact(artifactId);
+          check(
+            entry.receipt && typeof contract === 'string' && !live.some((d) => d.contract === contract),
+            'Child must be a new contract address returned by a confirmed write.',
+          );
+          const digest = await s.worker.verifyAddressCode(contract);
+          check(digest === expected.sha256, 'Child code does not match the reviewed artifact.');
+          const upload = run.uploads?.[digest];
+          check(upload, 'Missing private upload receipt for child code.');
+          run.deployments = [
+            ...live,
+            {
+              id: randomUUID(),
+              alias: child,
+              parent: alias,
+              contract,
+              artifactId,
+              artifactSha256: digest,
+              verifiedCodeSha256: digest,
+              deployer: step.actor,
+              deploy: entry.receipt.hash,
+              ledger: entry.receipt.ledger,
+              upload: upload.hash,
+              uploadReceipt: upload,
+            },
+          ];
+          log(run, 'Verified child · ' + child + ' · ' + contract);
+        }
       } else if (step.kind === 'assert') {
-        entry.expected = resolveValue(step.expected!, run.entries.slice(0, -1));
-        check(
-          entry.result && matches(entry.result, entry.expected, step.compare),
-          'Assertion failed. Compare expected and observed values.',
+        entry.expected = resolveValueForNode(
+          step.expected!,
+          resultNode,
+          artifact,
+          activeSetup,
+          run.entries.slice(0, -1),
+          deployments,
+          'expected',
         );
+        if (!entry.result || !resultMatchesExpected(entry.result, entry.expected, step.compare)) {
+          throw new PlaygroundError(
+            'ASSERTION_FAILED',
+            422,
+            `Assertion failed for ${step.fn} on ${alias}: expected ${entry.expected.type} ${JSON.stringify(entry.expected.value)}, observed ${entry.result?.type ?? 'unavailable'} ${JSON.stringify(entry.result?.value ?? null)}.`,
+            'Compare expected and observed values, then update the scenario or fix the contract.',
+          );
+        }
       }
       log(
         run,
@@ -323,9 +704,17 @@ export class Lab {
           : 'Completed · ' + (entry.result?.type ?? 'result unavailable'),
       );
     } catch (error) {
-      entry.error = failure(error, 'Worker call failed. Check the runtime and inputs.');
-      if (applying && !entry.receipt)
+      const classified = classifyRuntimeError(error, {
+        artifact,
+        fn,
+        applying: applying && !entry.receipt,
+      });
+      entry.error = classified.message;
+      entry.errorInfo = classified.info;
+      if (applying && !entry.receipt) {
         entry.error += ' Write outcome unconfirmed. Inspect state before another write.';
+        entry.errorInfo = { ...classified.info, domain: 'unknown_write', message: entry.error };
+      }
       log(run, entry.error);
     } finally {
       delete entry.pending;
@@ -345,12 +734,10 @@ export class Lab {
         const entry = await this.execute(s, step);
         if (entry.error) run.error = entry.error;
       } catch (error) {
-        run.error = failure(
-          error,
-          'Could not validate the next step. Check the artifact and earlier outputs.',
-        );
+        const classified = classifyRuntimeError(error, {});
+        run.error = classified.message;
         log(run, run.error);
-        run.entries.push({ step, at: now(), duration: 0, error: run.error });
+        run.entries.push({ step, at: now(), duration: 0, error: run.error, errorInfo: classified.info });
       }
       if (run.error) {
         await this.finish(s, 'failed');
@@ -365,7 +752,8 @@ export class Lab {
   }
   async command(raw: unknown): Promise<LabResponse> {
     await this.recovery;
-    const data = raw as Command;
+    await this.artifacts.ready;
+    const data = structuredClone(raw) as Command;
     check(
       !this.closing &&
         data &&
@@ -389,10 +777,17 @@ export class Lab {
     if (data.action === 'replay') {
       const scenario = this.store.config<Scenario>('scenario', data.id);
       check(scenario && scenario.version === data.version, 'Scenario changed. Refresh the plan.');
-      return this.start(data.requestId, scenario.setup, true, scenario, data.all === true);
+      const setup = this.storedSetup(scenario.setup);
+      return this.start(data.requestId, setup, true, { ...scenario, setup }, data.all === true);
     }
     const s = this.live.get(data.id);
     check(s, 'This session ended. Open the saved report or start a fresh worker.', 'CONFLICT');
+    if (data.deployment) {
+      conflict(
+        runtimeDeployments(s.run).some((dep) => dep.id === data.deployment),
+        'This deployment handle does not belong to the active private worker. Refresh the session.',
+      );
+    }
     if (data.action === 'stop') {
       if (s.busy) {
         s.cancel = true;
@@ -407,23 +802,88 @@ export class Lab {
     try {
       if (data.action === 'reset') {
         check(!run.scenario, 'Replay the saved scenario on a fresh worker.');
+        const hadDeployments = runtimeDeployments(run).length > 0;
         await this.finish(s, 'stopped');
         check(run.cleanup === 'Complete', 'Cleanup incomplete. Reset blocked.');
-        return this.start(data.requestId, run.setup, !!run.deployment);
+        return this.start(data.requestId, run.setup, hadDeployments);
       }
       if (data.action === 'deploy') {
-        conflict(run.state === 'ready');
+        conflict(['ready', 'active'].includes(run.state));
         try {
           await this.deploy(s);
         } catch (err) {
-          run.error = failure(err, 'Deployment failed. Check the compiled contract and its dependencies.');
+          const classified = classifyRuntimeError(err, {});
+          run.error = classified.message;
+          run.entries.push({
+            step: { id: 'deploy', kind: 'apply', actor: run.setup.deployer, fn: 'deployment', args: [] },
+            at: now(),
+            duration: 0,
+            error: run.error,
+            errorInfo: classified.info,
+          });
           log(run, run.error);
           await this.finish(s, 'failed');
         }
         return { run };
       }
-      conflict(run.state === 'active' && run.deployment?.id === data.deployment);
+      if (data.action === 'addDeployment') {
+        conflict(['ready', 'active'].includes(run.state));
+        const plan = this.normalizePlans([data.deploymentPlan])[0]!;
+        check(
+          !runtimeDeployments(run).some((d) => d.alias === plan.alias),
+          'Choose a unique deployment alias.',
+        );
+        const plans = [...deploymentPlans(run.setup), plan];
+        const first = plans[0]!;
+        const updatedSetup: Setup = {
+          ...run.setup,
+          deployments: plans,
+          artifactId: first.artifactId,
+          file: first.file,
+          deployer: first.deployer,
+          constructorArgs: first.constructorArgs,
+        };
+        validateDeploymentPlan(updatedSetup, (id) => this.artifacts.getArtifact(id));
+        run.setup = updatedSetup;
+        run.revision++;
+        try {
+          await this.deploy(s);
+        } catch (err) {
+          const classified = classifyRuntimeError(err, {});
+          run.error = classified.message;
+          log(run, run.error);
+          await this.finish(s, 'failed');
+        }
+        return { run };
+      }
+      if (data.action === 'verifyAddressCode') {
+        check(run.state === 'active', 'Deploy a contract before verifying code identity.');
+        const contract = data.contract;
+        check(
+          typeof contract === 'string' && /^C[A-Z0-9]{55}$/.test(contract),
+          'Enter a valid contract address.',
+        );
+        const observed = await s.worker.verifyAddressCode(contract);
+        log(run, `Address code identity · ${contract} · ${observed ?? 'unavailable'}`);
+        this.store.write(run);
+        return { run, verification: { contract, observed } };
+      }
+      if (data.action === 'verifyCode') {
+        check(run.state === 'active', 'Deploy a contract before verifying its code identity.');
+        const alias =
+          data.alias ??
+          runtimeDeployments(run).find((dep) => dep.id === data.deployment)?.alias ??
+          defaultDeploymentAlias(run.setup);
+        const verification = await s.worker.verifyCodeIdentity(alias);
+        log(
+          run,
+          `Code identity ${verification.matches ? 'verified' : 'changed'} · ${alias} · ${verification.observed ?? 'unavailable'}`,
+        );
+        this.store.write(run);
+        return { run, verification };
+      }
       if (data.action === 'next' || data.action === 'all') {
+        conflict(run.state === 'active' && run.deployment?.id);
         await this.advance(s, data.action === 'all');
         return { run };
       }
@@ -437,6 +897,11 @@ export class Lab {
           'Simulate again before confirming this write.',
           'CONFLICT',
         );
+        const target = runtimeDeployments(run).find((dep) => dep.alias === preview.entry.deployment);
+        conflict(
+          target && target.id === data.deployment,
+          'Preview belongs to a different deployment. Simulate again.',
+        );
         await this.execute(s, { ...preview.step, id: randomUUID(), kind: 'apply' }, preview.entry);
         return { run };
       }
@@ -446,11 +911,23 @@ export class Lab {
         actor: data.step?.actor,
         fn: data.step?.fn,
         args: data.step?.args,
+        registerChild: data.step?.registerChild,
+        expectedCode: data.step?.expectedCode,
         id: randomUUID(),
+        ...(data.step?.deployment ? { deployment: data.step.deployment } : {}),
+        ...(data.step?.expectFailure !== undefined ? { expectFailure: data.step.expectFailure } : {}),
+        ...(data.step?.expectError !== undefined ? { expectError: data.step.expectError } : {}),
       };
+      if (data.deployment) {
+        const alias = step.deployment ?? defaultDeploymentAlias(run.setup);
+        conflict(
+          runtimeDeployments(run).some((dep) => dep.alias === alias && dep.id === data.deployment),
+          'The deployment handle does not match the selected contract.',
+        );
+      }
       const entry = await this.execute(s, step);
-      if (data.action === 'simulate' && !entry.error && entry.result) {
-        s.preview = { step, token: randomUUID(), revision: run.revision, entry };
+      if (data.action === 'simulate' && !entry.error && !entry.rejected && entry.result) {
+        s.preview = structuredClone({ step: entry.step, token: randomUUID(), revision: run.revision, entry });
       }
       return { run, preview: (s.preview as Session['preview'])?.token };
     } finally {
