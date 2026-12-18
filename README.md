@@ -1,7 +1,7 @@
 # SoroBox
 SoroBox is a no-code blockchain sandbox for Stellar that enables developers to create isolated environments, combine real protocols, simulate market conditions, and test complex smart contract interactions without risking real assets.
 
-**Stage 2** · [Test a smart contract locally](#stage-2--smart-contract-playground) or review the [validation results](docs/stage-2-validation.md). Reflector follows in Stage 3.
+**Stage 3** · [Test a smart contract locally](#smart-contract-playground) or review the [compatibility results and limits](docs/stage-3/validation.md).
 
 ## Protocol Lab web app
 
@@ -12,9 +12,9 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. The workspace starts empty. Choose Workbench or Desktop in the workspace menu, switch themes with the sun and moon control, or press **Ctrl/⌘ K** to find tools and saved records.
+Open the URL printed by Vite for the home page. Choose **Open sandbox** or visit `/sandbox` directly. Previous `/#/new/…` links open the same section under `/sandbox`. The workspace starts empty. Choose Workbench or Desktop in the workspace menu, switch themes with the sun and moon control, or press **Ctrl/⌘ K** to find tools and saved records.
 
-Contracts, public references, actors, variables, environment configurations, scenario drafts and the latest 50 calculation results belong to the current browser and origin. In ordinary dev/preview only browser WASM metadata is retained. The opt-in Stage 2 playground server stores verified WASM, private environments, scenarios and run reports locally on disk. Use public addresses only. Browser scenarios are local calculations. They do not deploy contracts or submit transactions.
+Contracts, public references, actors, variables, environment configurations, scenario drafts and the latest 50 calculation results belong to the current browser and origin. In ordinary dev/preview only browser WASM metadata is retained. The opt-in playground server stores verified WASM, private environments, scenarios and run reports locally on disk. Use public addresses only. Browser scenarios are local calculations. They do not deploy contracts or submit transactions.
 
 ### Test Stage 1
 
@@ -26,7 +26,7 @@ To run the existing Checkpoint 1 probe from the browser, install the [sandbox pr
 npm run dev:stage1
 ```
 
-Open [Stage 1 tests](http://127.0.0.1:5190/#/new/stage1). Keep the server running until cleanup finishes. Refreshing the page reconnects to a running test. Run one probe at a time, including terminal runs.
+Open [Stage 1 tests](http://127.0.0.1:5190/sandbox#/new/stage1). Keep the server running until cleanup finishes. Refreshing the page reconnects to a running test. Run one probe at a time, including terminal runs.
 
 - **New manual run** starts with no checks, receipts or workers. Choose two positive whole numbers whose sum fits in an unsigned 64-bit integer. Select **Create manual run**, then **Run 01 · Preflight**. Each numbered Run button executes one step. The inspector stays on the result while you decide when to continue. Selecting a row or **View next** only changes the view.
 - **Stop & clean up** ends a paused run without replacing the saved report. **Close results** returns to the report. The server automatically stops and cleans up after 15 minutes at any pause. Closing the tab leaves the run available until then.
@@ -60,7 +60,7 @@ SOROBOX_RELAY_TRANSPORT=host npm run dev:stage1
 
 For a terminal run, use `SOROBOX_RELAY_TRANSPORT=host npm run checkpoint1`. The worker and relay containers stay on their internal networks. Only the relays mount a temporary Unix socket. The host repeats the same four-method read policy and connects over HTTPS to the default Stellar testnet RPC. This mode rejects custom RPC destinations. The socket closes at teardown. Omit the environment variable to use direct Docker egress again.
 
-### Stage 2 — Smart Contract Playground
+### Smart Contract Playground
 
 Use the [Checkpoint 1 prerequisites](#sandbox-backend--checkpoint-1). Run these commands from the repository root. Setup builds the pinned Fork binary, web app and [four example contracts](contracts/README.md).
 
@@ -70,9 +70,9 @@ npm run setup
 npm run dev:playground
 ```
 
-Open the [Playground](http://127.0.0.1:5191/#/new/playground). Docker and Stellar testnet read access are needed when starting a worker. If Docker reads time out on Linux with a local daemon, start the server with `SOROBOX_RELAY_TRANSPORT=host npm run dev:playground`. The relay uses the host for permitted reads. All deployments and writes stay inside your private worker.
+Open the [Playground](http://127.0.0.1:5191/sandbox#/new/playground). Docker and Stellar testnet read access are needed when starting a worker. If Docker reads time out on Linux with a local daemon, start the server with `SOROBOX_RELAY_TRANSPORT=host npm run dev:playground`. The relay uses the host for permitted reads. All deployments and writes stay inside your private worker.
 
-1. Choose **Upload WASM**, select `artifacts/checkpoint1/sorobox_statebox.wasm` and save it. You can also drop a file into [Contracts](http://127.0.0.1:5191/#/new/contracts). Review the digest and function signatures, then choose **Open in playground**.
+1. Choose **Upload WASM**, select `artifacts/checkpoint1/sorobox_statebox.wasm` and save it. You can also drop a file into [Contracts](http://127.0.0.1:5191/sandbox#/new/contracts). Review the digest and function signatures, then choose **Open in playground**.
 2. Choose **New environment**. Name the environment and give each sandbox actor a positive starting XLM balance. Select the contract and deployer. Choose **Start worker**, review the setup, then **Deploy privately**.
 3. **Read** `get()` to see 0. **Simulate** `add(5)` to see 5. Read `get()` again to verify the value is still 0. Each new call invalidates the last preview.
 4. Simulate `set(17)`. Its return type is `void`. Choose **Apply privately**, review the exact call and confirm once. Read `get()` to see 17. Inspect the receipt, previous read and **Test logs**. If the write outcome is uncertain, read the state before trying another write.
@@ -81,14 +81,29 @@ Open the [Playground](http://127.0.0.1:5191/#/new/playground). Docker and Stella
 
 For the two-actor exercise, upload `artifacts/playground/balances.wasm`. Follow the [transfer walkthrough](docs/stage-2-validation.md#transfer-walkthrough). Native XLM funding is separate from the contract’s test units. Fork uses trusted local authorization. These runs cannot demonstrate signature enforcement. Use public addresses and test data only.
 
+#### Stage 3 multi-contract scenarios
+
+Use `npm run fixtures:compatibility -- --offline --no-build` to check local files. To retrieve missing examples, run `npm run fixtures:compatibility`. The CLI verifies downloaded files against the [pinned manifest](docs/stage-3/fixtures.json). The Blend preset also needs the [Comet dependency](docs/stage-3/dependencies.json).
+
+1. Upload the WASMs in **Contracts**, open **Playground** and create an environment. Choose a preset to see its requirements. **Load preset** creates a dedicated environment with test actors. Review the deployment order and edit steps before saving.
+2. Start with **Add + Sum** using 01a and 01d. The Sum call refers to the new Add instance by alias. Replay the three vector assertions on a fresh worker. Try changing the expected result to see where execution stops.
+3. **Two users with a token** uses 04a. Edit initialization, mint amounts and transfer recipients. Amount fields show raw units alongside the configured precision. Approval expiry uses a ledger offset. Read balances before and after writes for comparison.
+4. **Soroswap** uses 04a, 06d, 06e and 06f. **Blend** uses 04a, 05a, 05b, 05c and Comet. The factories create the pair and pool respectively. SoroBox verifies the returned address against the installed digest before exposing the child. Blend uses stand-ins for the oracle, emitter and backstop’s factory reference.
+5. **Verify a private upgrade** uses 07a and SB1. Review both hashes. The new interface becomes active on the original address after receipt and code verification. Reset starts with the original code.
+
+You can also add **Install code only** to a manual setup. For an address-returning method, choose the installed child digest and an alias before simulating. For an upgrade, choose the new digest. Any edit requires a fresh simulation before confirmation. Replay retains the saved actor list, roles and funding until you explicitly use the latest environment in a revision.
+
 #### Storage and compatibility
 
-- The service validates WASM up to 1 MiB, checks its Soroban metadata and spec, and stores verified bytes by SHA-256. The backend supports up to Protocol 25. Rebuild newer contracts for the supported target. Unsupported signatures have an explanation in Contracts. Inspection alone cannot prove that deployment will work.
+- The service validates WASM up to 1 MiB, checks its Soroban metadata and spec, and stores verified bytes by SHA-256. The backend supports up to Protocol 25. Newer contracts can be inspected without adding them to the runnable catalog. Unsupported signatures have an explanation in Contracts. Inspection alone cannot prove that deployment will work.
 - **Reattach WASM** matches a browser record by digest. Re-upload an older saved artifact to refresh its interface if a supported constructor is still marked unsupported. Public address references cannot supply WASM.
 - The default data directory is `artifacts/playground/` with `playground.sqlite`, `wasm/` and `sessions.sqlite`. Override it with `SOROBOX_PLAYGROUND_DATA`. Temporary inspection files use the system temporary directory or `SOROBOX_PLAYGROUND_TMP`. Saved inputs and reports remain on disk after the disposable worker ends.
 - Ordinary `npm run dev` and `npm run preview` retain the browser-only workflow and block playground mutations. For WASM inspection alone, build the fixtures with `bash ops/setup-fixture.sh` and run `npm run dev:playground`. No worker starts until requested.
 
 ### Development checks
+
+- `npm run test:presets` checks all five editable presets. Set `SOROBOX_LIVE_WORKER=1` to execute them on real private workers.
+- `npm run test:compatibility -- --inspect` checks the pinned interfaces. Run `npm run test:compatibility` for the full suite or append `-- --id 01d` for a single execution case. The full command exits nonzero while required checks are blocked. Reports go to `artifacts/compatibility/`.
 
 - `npm run smoke:playground` exercises real workers after setup. It uses a fresh evidence directory. On Linux the same optional `SOROBOX_RELAY_TRANSPORT=host` prefix applies.
 - `npm run build` compiles the CLI and builds the web app into `dist/web`. Use `npm run preview` to serve the build.
