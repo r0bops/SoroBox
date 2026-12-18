@@ -1,6 +1,3 @@
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
-import './common.css';
 import './workspace.css';
 import icons from './icons.json';
 import { appearance, themeKey } from './theme';
@@ -464,7 +461,11 @@ function render() {
   document.title = title + ' · SoroBox';
   app.className = 'workspace ' + (desktop ? 'desktop' : 'workbench');
   const header = create('header');
-  const brand = button('SoroBox', () => go('overview'), undefined, 'brand');
+  const brand = create('a');
+  brand.className = 'brand';
+  brand.href = '/';
+  brand.setAttribute('aria-label', 'SoroBox home');
+  brand.append(create('span', 'SoroBox'));
   const { logo, toggle } = appearance(desktop);
   brand.prepend(logo);
   const menu = button(workspace, workspaceMenu, 'folder', 'menu');
@@ -487,7 +488,7 @@ function render() {
   heading.append(create('h1', page === 'overview' ? workspace : name));
   if (page === 'playground')
     heading.append(
-      create('p', 'Stage 2 · Private Soroban Fork · Trusted local execution · No public writes'),
+      create('p', 'Stage 3 · Private Soroban Fork · Trusted local execution · No public writes'),
     );
   if (page === 'stage1')
     heading.append(

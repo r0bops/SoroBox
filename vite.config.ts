@@ -18,8 +18,12 @@ export default defineConfig(({ mode }) => {
   const lab = playground ? new Lab(playground.store) : undefined;
   return {
     root: 'web',
-    cacheDir: mode === 'stage1' || mode === 'playground' ? '../node_modules/.vite-' + mode : undefined,
-    base: './',
+    cacheDir:
+      process.env.SOROBOX_E2E === '1'
+        ? '../node_modules/.vite-playwright'
+        : mode === 'stage1' || mode === 'playground'
+          ? '../node_modules/.vite-' + mode
+          : undefined,
     build: { outDir: '../dist/web', emptyOutDir: true },
     server: { host: '127.0.0.1', cors: false, fs: { allow: ['web', 'node_modules'] } },
     preview: { host: '127.0.0.1', cors: false },

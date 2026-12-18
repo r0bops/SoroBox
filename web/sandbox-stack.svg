@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 700" fill="none">
+  <defs>
+    <pattern id="grid" width="96" height="50" patternUnits="userSpaceOnUse">
+      <path d="M0 0 96 50M0 50 96 0" stroke="currentColor" stroke-opacity=".19" stroke-width=".8"/>
+      <path d="M46 25h4m-2-2v4" stroke="currentColor" stroke-opacity=".45"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".45" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="vignette"><ellipse cx="420" cy="358" rx="432" ry="340" fill="url(#fade)"/></mask>
+    <linearGradient id="face" x1=".1" y1="0" x2=".8" y2="1">
+      <stop stop-color="#525057"/><stop offset=".19" stop-color="#323237"/>
+      <stop offset=".46" stop-color="#232226"/><stop offset=".76" stop-color="#19191c"/><stop offset="1" stop-color="#38383b"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#909094"/><stop offset=".25" stop-color="#56565a"/>
+      <stop offset=".48" stop-color="#a9a5a2"/><stop offset=".65" stop-color="#46464a"/><stop offset="1" stop-color="#6a696b"/>
+    </linearGradient>
+    <linearGradient id="side">
+      <stop stop-color="#343438"/><stop offset=".013" stop-color="#222225"/>
+      <stop offset=".22" stop-color="#19191b"/><stop offset=".47" stop-color="#252527"/>
+      <stop offset=".49" stop-color="#313134"/><stop offset=".503" stop-color="#171718"/>
+      <stop offset=".55" stop-color="#101012"/><stop offset=".95" stop-color="#131315"/><stop offset="1" stop-color="#272629"/>
+    </linearGradient>
+    <linearGradient id="copper">
+      <stop stop-color="#ff7500"/><stop offset=".035" stop-color="#ff4500"/>
+      <stop offset=".32" stop-color="#ff6900"/><stop offset=".49" stop-color="#ff9d16"/>
+      <stop offset=".5" stop-color="#ffc45a"/><stop offset=".53" stop-color="#ff6400"/>
+      <stop offset=".78" stop-color="#e83600"/><stop offset="1" stop-color="#ff7500"/>
+    </linearGradient>
+    <linearGradient id="ember" x2="0" y2="1">
+      <stop stop-color="#bc3704"/><stop offset=".58" stop-color="#ff5200"/><stop offset="1" stop-color="#ff990a"/>
+    </linearGradient>
+    <linearGradient id="logo-fill" x2=".2" y2="1">
+      <stop stop-color="#ffab31"/><stop offset=".5" stop-color="#ff7400"/><stop offset="1" stop-color="#ff5500"/>
+    </linearGradient>
+    <pattern id="ribs" width="6" height="8" patternUnits="userSpaceOnUse">
+      <path stroke="#000" stroke-width="2" d="M1 0v8"/><path stroke="#fff" stroke-opacity=".23" d="M3 0v8"/>
+    </pattern>
+    <pattern id="dots" width="16" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="2" r=".85" fill="#fff" opacity=".32"/><circle cx="12" cy="6" r=".85" fill="#fff" opacity=".32"/>
+    </pattern>
+    <filter id="glow" x="-70%" y="-150%" width="240%" height="400%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <filter id="bloom" x="-40%" y="-90%" width="180%" height="280%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+    <path id="plate" d="M-211-9 -18-109Q0-118 18-109L211-9Q228 0 211 9L18 109Q0 118-18 109L-211 9Q-228 0-211-9Z"/>
+    <path id="lip" d="M-219.5 0Q-219 5-211 9L-18 109Q0 118 18 109L211 9Q219 5 219.5 0"/>
+    <path id="body" d="M-219.5 0V48Q-219 53-211 57L-18 157Q0 166 18 157L211 57Q219 53 219.5 48V0Z"/>
+    <path id="band" d="M-219.5 0V23Q-219 28-211 32L-18 132Q0 141 18 132L211 32Q219 28 219.5 23V0Z"/>
+    <g id="shell">
+      <use href="#body" y="6" fill="#0c0c0e" stroke="#4c4c50"/>
+      <use href="#body" fill="url(#side)" stroke="#49494d"/>
+      <use href="#lip" y="46" stroke="#050505" stroke-width="3"/>
+      <use href="#lip" y="43" stroke="#606064" opacity=".55"/>
+      <use href="#lip" y="7" stroke="#030304" stroke-width="2"/>
+      <use href="#plate" fill="url(#face)" stroke="url(#rim)" stroke-width="1.5"/>
+    </g>
+    <g id="node">
+      <path d="m-9 0 9-5 9 5-9 5Z" fill="#ff7300" opacity=".8" filter="url(#bloom)"/>
+      <path d="m-6 0 6-3.5 6 3.5-6 3.5Z" fill="#ff7b00" stroke="#ffb54e"/>
+    </g>
+    <g id="pin">
+      <path d="M-6 0H6M0-6V6" stroke="#ff7211" stroke-width="1.5"/>
+    </g>
+    <g id="led">
+      <rect width="6" height="8" rx="2" fill="#ff5900" filter="url(#bloom)"/>
+      <rect width="6" height="8" rx="2" fill="#ff8b16"/>
+    </g>
+    <g id="symbol">
+      <path d="M-37-63Q-10-95 20-76L64-49Q89-33 69-9Q58 0 43-10Z"/>
+      <path d="M-48-54 51 4Q81 23 55 54L-49-6Q-82-26-56-50Q-53-53-48-54Z"/>
+      <path d="M-59 6 44 66Q17 96-15 77L-63 48Q-87 33-69 12Q-64 7-59 6Z"/>
+    </g>
+  </defs>
+
+  <!-- A projected circuit board behind the three layers. -->
+  <g mask="url(#vignette)">
+    <path fill="url(#grid)" d="M0 0H840V700H0Z"/>
+    <g stroke="#ff7311" stroke-width="1.35" opacity=".85">
+      <path d="m0 300 144 75 96-50 144 75M48 500l144-75 96 50 96-50M144 575l96-50 96 50-96 50"/>
+      <path d="m816 175-144 75 48 25-192 100m312-12.5L720 425l-48-25-144 75M768 550l-144-75-96 50 192 100"/>
+      <path d="M48 175l144 75 96-50M240 75l144 75M624 25 480 100l48 25-96 50"/>
+    </g>
+    <g stroke="currentColor" opacity=".7">
+      <path d="m32 392 112 58 96-50 96 50-192 100m480-100 96 50 96-50m-240-125 144-75-48-25 96-50"/>
+      <path d="M96 150l144 75 144-75M288 650l96-50 96 50 96-50-144-75"/>
+    </g>
+  </g>
+  <use href="#node" x="144" y="375"/><use href="#node" x="192" y="250"/>
+  <use href="#node" x="240" y="525"/><use href="#node" x="672" y="250"/>
+  <use href="#node" x="720" y="425"/><use href="#node" x="624" y="475"/>
+  <use href="#pin" x="145" y="300"/><use href="#pin" x="630" y="137"/>
+  <use href="#pin" x="576" y="588"/><use href="#pin" x="253" y="131"/>
+  <g transform="translate(420 0)">
+    <use href="#plate" y="525" fill="#050405" filter="url(#glow)" opacity=".72"/>
+    <g stroke="#ff8120" stroke-width="1.3" stroke-dasharray="4 6" opacity=".8">
+      <path d="M-210 213V451M210 213V451M0 106V410M-142 261V490M142 261V490"/>
+    </g>
+    <!-- Lower chassis -->
+    <g transform="translate(0 451)">
+      <use href="#shell"/>
+      <use href="#plate" transform="scale(.9)" stroke="#858081" stroke-width="1.2"/>
+      <use href="#plate" transform="scale(.82)" fill="#141416" stroke="#0d0c0e" stroke-width="9"/>
+      <use href="#plate" transform="scale(.82)" fill="url(#dots)" stroke="#454146"/>
+      <use href="#plate" transform="scale(.66)" stroke="#ff6800" stroke-width="5" filter="url(#glow)"/>
+      <use href="#plate" transform="scale(.66)" stroke="#ff7000" stroke-width="2"/>
+      <g transform="translate(-192 36) skewY(27.4)">
+        <use href="#led"/><use href="#led" x="13"/><use href="#led" x="26"/>
+        <rect x="62" y="-5" width="87" height="19" fill="url(#ribs)"/>
+      </g>
+      <g transform="translate(40 108) skewY(-27.4)">
+        <rect width="115" height="18" fill="url(#ribs)"/><use href="#led" x="141" y="4"/>
+      </g>
+    </g>
+    <!-- Lit middle plate -->
+    <g transform="translate(0 350)">
+      <use href="#plate" y="35" fill="#ff5000" opacity=".54" filter="url(#glow)"/>
+      <use href="#band" y="4" fill="#b43200" stroke="#ff7410"/>
+      <use href="#band" fill="url(#copper)"/>
+      <use href="#band" fill="url(#ribs)" opacity=".4"/>
+      <use href="#lip" y="22" stroke="#ffcc63" stroke-width="2"/>
+      <use href="#plate" fill="url(#ember)" stroke="#ffc261" stroke-width="2.5"/>
+      <use href="#plate" fill="url(#dots)"/>
+      <use href="#plate" transform="scale(.94)" stroke="#ffda83" stroke-width="1.6"/>
+      <use href="#plate" transform="scale(.78)" stroke="#ffdd94" stroke-width="1.4"/>
+      <use href="#plate" transform="scale(.71)" stroke="#ffda83" stroke-width="1.4"/>
+      <use href="#plate" y="-16" fill="#af2c00" opacity=".75" filter="url(#glow)"/>
+      <use href="#lip" stroke="#ffb927" stroke-width="6" filter="url(#bloom)"/>
+      <use href="#lip" stroke="#ffedb5" stroke-width="2"/>
+    </g>
+    <!-- Top cover and the S mark -->
+    <g transform="translate(0 214)">
+      <use href="#shell"/>
+      <use href="#lip" y="51" stroke="#ff4d00" stroke-width="6" filter="url(#glow)"/>
+      <use href="#lip" y="52" stroke="#ff6900" stroke-width="2.5"/>
+      <use href="#lip" y="43" stroke="#964119"/>
+      <use href="#plate" transform="scale(.92)" stroke="#101012" stroke-width="3"/>
+      <use href="#plate" transform="scale(.915)" stroke="#706f72"/>
+      <use href="#plate" transform="scale(.87)" fill="url(#dots)" opacity=".5"/>
+      <g transform="translate(30 111) skewY(-27.4)">
+        <use href="#led" x="6" y="3"/><use href="#led" x="19" y="3"/><use href="#led" x="32" y="3"/>
+        <rect x="75" y="-2" width="84" height="18" fill="url(#ribs)"/>
+      </g>
+      <g transform="translate(-188 35) skewY(27.4)">
+        <rect width="107" height="18" fill="url(#ribs)"/>
+        <path d="M132 9h28" stroke="#09090a" stroke-width="8" stroke-linecap="round"/>
+        <path d="M132 9h19" stroke="#ff7616" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(0 -7) scale(1 .72)">
+        <use href="#symbol" y="7" fill="#ff6000" opacity=".4" filter="url(#glow)"/>
+        <use href="#symbol" y="10" fill="#b73b00" stroke="#933000" stroke-width="3"/>
+        <use href="#symbol" y="5" fill="#ed4c00"/>
+        <use href="#symbol" fill="url(#logo-fill)" stroke="#ffb054" stroke-width="1.2"/>
+      </g>
+    </g>
+    <path d="M0 386v71m0 38v62" stroke="#ffae51" stroke-width="1.5" stroke-dasharray="4 6"/>
+  </g>
+</svg>

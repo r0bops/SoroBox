@@ -64,6 +64,11 @@
   font-size: 13px;
 }
 .workspace .brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: inherit;
   font-size: 18px;
   font-weight: 680;
   letter-spacing: -0.5px;
