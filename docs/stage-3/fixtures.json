@@ -1,0 +1,665 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "f0d67fd0c2d9e07fa0c656711a4d35c60613642a",
+  "baselineProtocol": 25,
+  "summary": {
+    "unique": 27,
+    "accepted": 22,
+    "deploymentEligible": 20,
+    "atLeastOneCallableAndEligible": 13,
+    "allCallableAndEligible": 8,
+    "functions": 203,
+    "callable": 100
+  },
+  "fixtures": [
+    {
+      "id": "SB1",
+      "path": "artifacts/checkpoint1/sorobox_statebox.wasm",
+      "sha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+      "requiredProtocol": 25,
+      "source": {
+        "build": "bash ops/setup-fixture.sh"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 3,
+        "callable": [
+          "add",
+          "get",
+          "set"
+        ],
+        "unsupported": []
+      }
+    },
+    {
+      "id": "SB2",
+      "path": "artifacts/checkpoint1/sorobox_statebox_protocol28.wasm",
+      "sha256": "3a9180bc8ea351bdae44cb23a730cd9bb76777d4d1dec3503219e3c957f55495",
+      "requiredProtocol": 28,
+      "source": {
+        "build": "bash ops/setup-fixture.sh"
+      },
+      "baseline": {
+        "accepted": false,
+        "reason": "Contract requires Soroban Protocol 28, but this playground supports Protocol 25."
+      }
+    },
+    {
+      "id": "SB3",
+      "path": "artifacts/playground/is_above.wasm",
+      "sha256": "dd6db049ee13469610c4f7dc97fd6c4f6c08000d74105b3e2139af78de486430",
+      "requiredProtocol": 25,
+      "source": {
+        "build": "bash ops/setup-fixture.sh"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 1,
+        "callable": [
+          "is_above"
+        ],
+        "unsupported": []
+      }
+    },
+    {
+      "id": "SB4",
+      "path": "artifacts/playground/playground_edge.wasm",
+      "sha256": "cadcc3e1b39004825278e430dbefec46be974b3638dfd03cc91c369ea0d15796",
+      "requiredProtocol": 25,
+      "source": {
+        "build": "bash ops/setup-fixture.sh"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 2,
+        "callable": [
+          "ping"
+        ],
+        "unsupported": [
+          "echo"
+        ]
+      }
+    },
+    {
+      "id": "SB5",
+      "path": "artifacts/playground/balances.wasm",
+      "sha256": "0033fad87a555c05b3c99d02500fd32b46d0e385f32a668124c3915065ed6d18",
+      "requiredProtocol": 25,
+      "source": {
+        "build": "bash ops/setup-fixture.sh"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 3,
+        "callable": [
+          "balance",
+          "transfer",
+          "initialize"
+        ],
+        "unsupported": []
+      }
+    },
+    {
+      "id": "01a",
+      "path": "artifacts/testing-rounds/01-Stellar-arithmetic/01a-RUN-rs-soroban-env-example_add_i32.wasm",
+      "sha256": "52dba9650d2a2e5263758525478fe413b92dff00179ba740ca7f7195208f0a9c",
+      "requiredProtocol": 22,
+      "source": {
+        "download": "https://raw.githubusercontent.com/stellar/rs-soroban-env/112b5847f481773021267c94f099490ecb10df28/soroban-test-wasms/wasm-workspace/opt/22/example_add_i32.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 1,
+        "callable": [
+          "add"
+        ],
+        "unsupported": []
+      }
+    },
+    {
+      "id": "01b",
+      "path": "artifacts/testing-rounds/01-Stellar-arithmetic/01b-INSPECT-rs-soroban-sdk-contract.wasm",
+      "sha256": "33d12fec8f6f3ddf2eb0ec76ee9a75a9e37d1fa20af35908d90d278af8264311",
+      "requiredProtocol": 21,
+      "source": {
+        "download": "https://raw.githubusercontent.com/stellar/rs-soroban-sdk/8e5b425dce5fa1dcd5a3fe1d3f3fcd18431586dd/soroban-sdk/doctest_fixtures/contract.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 1,
+        "callable": [
+          "add"
+        ],
+        "unsupported": []
+      }
+    },
+    {
+      "id": "01c",
+      "path": "artifacts/testing-rounds/01-Stellar-arithmetic/01c-INSPECT-rs-soroban-env-example_fib.wasm",
+      "sha256": "3d402a2f44d54ae1ced84e63a291d170d19126a8d2eb3c069085afe22bc500d2",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://raw.githubusercontent.com/stellar/rs-soroban-env/112b5847f481773021267c94f099490ecb10df28/soroban-test-wasms/wasm-workspace/opt/20/example_fib.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 1,
+        "callable": [
+          "main"
+        ],
+        "unsupported": []
+      }
+    },
+    {
+      "id": "01d",
+      "path": "artifacts/testing-rounds/01-Stellar-arithmetic/01d-BLOCKED-rs-soroban-env-example_sum_i32.wasm",
+      "sha256": "32f5489080ab3a52f47ccacf25a751a3b287efd2ab653fa9da7a368e08ecbc4d",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://raw.githubusercontent.com/stellar/rs-soroban-env/112b5847f481773021267c94f099490ecb10df28/soroban-test-wasms/wasm-workspace/opt/20/example_sum_i32.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 1,
+        "callable": [],
+        "unsupported": [
+          "sum"
+        ]
+      }
+    },
+    {
+      "id": "02a",
+      "path": "artifacts/testing-rounds/02-Stellar-storage/02a-RUN-rs-soroban-env-example_contract_data.wasm",
+      "sha256": "fc644715caaead746e6145f4331ff75c427c965c20d2995a9942b01247515962",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://raw.githubusercontent.com/stellar/rs-soroban-env/112b5847f481773021267c94f099490ecb10df28/soroban-test-wasms/wasm-workspace/opt/20/example_contract_data.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 16,
+        "callable": [
+          "put_persistent",
+          "del_persistent",
+          "has_persistent",
+          "get_persistent",
+          "extend_persistent",
+          "put_temporary",
+          "del_temporary",
+          "has_temporary",
+          "get_temporary",
+          "extend_temporary",
+          "put_instance",
+          "del_instance",
+          "has_instance",
+          "get_instance",
+          "extend_instance",
+          "replace_with_bytes_and_extend"
+        ],
+        "unsupported": []
+      }
+    },
+    {
+      "id": "02b",
+      "path": "artifacts/testing-rounds/02-Stellar-storage/02b-BLOCKED-rs-soroban-sdk-contract_with_constructor.wasm",
+      "sha256": "be259a3a3721b5a2364ebe3132f11aef8ecf0f2333419dd0926d6b030859f44d",
+      "requiredProtocol": 22,
+      "source": {
+        "download": "https://raw.githubusercontent.com/stellar/rs-soroban-sdk/8e5b425dce5fa1dcd5a3fe1d3f3fcd18431586dd/soroban-sdk/doctest_fixtures/contract_with_constructor.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 1,
+        "callable": [],
+        "unsupported": [
+          "get_data"
+        ]
+      }
+    },
+    {
+      "id": "03a",
+      "path": "artifacts/testing-rounds/03-Stellar-errors/03a-RUN-rs-soroban-env-example_err.wasm",
+      "sha256": "e921e73a522728118843cfbd2c49084cdc422bda8ec1c3183e6643b0cd975b25",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://raw.githubusercontent.com/stellar/rs-soroban-env/112b5847f481773021267c94f099490ecb10df28/soroban-test-wasms/wasm-workspace/opt/20/example_err.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 11,
+        "callable": [
+          "missing_wasm",
+          "divide",
+          "storage_updated"
+        ],
+        "unsupported": [
+          "err_eek",
+          "err_err",
+          "ok_err",
+          "ok_val_err",
+          "err",
+          "val",
+          "fail_after_updates",
+          "spoof"
+        ]
+      }
+    },
+    {
+      "id": "04a",
+      "path": "artifacts/testing-rounds/04-Soroswap-token/04a-RUN-core-soroban-token-contract_v0.0.6.wasm",
+      "sha256": "2d2fd6219a54e1eae76ab85e0b6ea85443811730fbb11ae3b73f18fd2c614aa0",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://github.com/soroswap/core/releases/download/workflow/sorobanBuildForStellarExpert__contracts_token_soroban-token-contract_pkg0.0.6_cli21.0.0/soroban-token-contract_v0.0.6.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 13,
+        "callable": [
+          "initialize",
+          "mint",
+          "set_admin",
+          "allowance",
+          "approve",
+          "balance",
+          "transfer",
+          "transfer_from",
+          "burn",
+          "burn_from",
+          "decimals",
+          "name",
+          "symbol"
+        ],
+        "unsupported": []
+      }
+    },
+    {
+      "id": "05a",
+      "path": "artifacts/testing-rounds/05-Blend-pool/05a-RUN-blend-contracts-v2-pool_v2.0.0.wasm",
+      "sha256": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+      "requiredProtocol": 22,
+      "source": {
+        "download": "https://github.com/blend-capital/blend-contracts-v2/releases/download/v2.0.0_pool_cli22.0.1/pool_v2.0.0.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 26,
+        "callable": [
+          "propose_admin",
+          "accept_admin",
+          "update_pool",
+          "cancel_set_reserve",
+          "set_reserve",
+          "get_admin",
+          "update_status",
+          "set_status",
+          "gulp",
+          "gulp_emissions",
+          "del_auction",
+          "bad_debt"
+        ],
+        "unsupported": [
+          "queue_set_reserve",
+          "get_config",
+          "get_reserve_list",
+          "get_reserve",
+          "get_positions",
+          "submit",
+          "submit_with_allowance",
+          "flash_loan",
+          "set_emissions_config",
+          "claim",
+          "get_reserve_emissions",
+          "get_user_emissions",
+          "new_auction",
+          "get_auction"
+        ]
+      }
+    },
+    {
+      "id": "05b",
+      "path": "artifacts/testing-rounds/05-Blend-pool/05b-BLOCKED-blend-contracts-v2-pool-factory_v2.0.0.wasm",
+      "sha256": "31328050548831f63d2b72e37bcfd0bb7371b7907135755dbe09ed434d755ca9",
+      "requiredProtocol": 22,
+      "source": {
+        "download": "https://github.com/blend-capital/blend-contracts-v2/releases/download/v2.0.0_pool-factory_cli22.0.1/pool-factory_v2.0.0.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": false,
+        "functions": 2,
+        "callable": [
+          "is_pool"
+        ],
+        "unsupported": [
+          "deploy"
+        ]
+      }
+    },
+    {
+      "id": "05c",
+      "path": "artifacts/testing-rounds/05-Blend-pool/05c-BLOCKED-blend-contracts-v2-backstop_v2.0.0.wasm",
+      "sha256": "c1f4502a757e25c611f5a159bc1ab0eef64085adac6c68123dca66e87faffbc2",
+      "requiredProtocol": 22,
+      "source": {
+        "download": "https://github.com/blend-capital/blend-contracts-v2/releases/download/v2.0.0_backstop_cli22.0.1/backstop_v2.0.0.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": false,
+        "functions": 16,
+        "callable": [
+          "deposit",
+          "dequeue_withdrawal",
+          "withdraw",
+          "backstop_token",
+          "distribute",
+          "gulp_emissions",
+          "remove_reward",
+          "drop",
+          "draw",
+          "donate"
+        ],
+        "unsupported": [
+          "queue_withdrawal",
+          "user_balance",
+          "pool_data",
+          "reward_zone",
+          "add_reward",
+          "claim"
+        ]
+      }
+    },
+    {
+      "id": "06a",
+      "path": "artifacts/testing-rounds/06-Soroswap-router-and-pair/06a-BLOCKED-core-soroswap-router_v0.0.1.wasm",
+      "sha256": "314b95c59c0130ca0e987a1c458cd150979f9b341b43db4ad1ca8d517d5ee6c4",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://github.com/soroswap/core/releases/download/workflow/sorobanBuildForStellarExpert__contracts_router_soroswap-router_pkg0.0.1_cli21.0.0/soroswap-router_v0.0.1.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 20,
+        "callable": [],
+        "unsupported": [
+          "initialize",
+          "add_liquidity",
+          "remove_liquidity",
+          "swap_exact_tokens_for_tokens",
+          "swap_tokens_for_exact_tokens",
+          "get_factory",
+          "router_pair_for",
+          "router_quote",
+          "router_get_amount_out",
+          "router_get_amount_in",
+          "router_get_amounts_out",
+          "router_get_amounts_in",
+          "sort_tokens",
+          "pair_for",
+          "get_reserves",
+          "quote",
+          "get_amount_out",
+          "get_amount_in",
+          "get_amounts_out",
+          "get_amounts_in"
+        ]
+      }
+    },
+    {
+      "id": "06b",
+      "path": "artifacts/testing-rounds/06-Soroswap-router-and-pair/06b-INSPECT-core-soroswap-pair_v0.0.1.wasm",
+      "sha256": "32f910c5221f976070c030f16de6748a1189f6612af3953c39bbe8b1d1f127b7",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://github.com/soroswap/core/releases/download/workflow/sorobanBuildForStellarExpert__contracts_pair_soroswap-pair_pkg0.0.1_cli21.0.0/soroswap-pair_v0.0.1.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 22,
+        "callable": [
+          "total_supply",
+          "allowance",
+          "approve",
+          "balance",
+          "transfer",
+          "transfer_from",
+          "burn",
+          "burn_from",
+          "decimals",
+          "name",
+          "symbol",
+          "token_0",
+          "token_1",
+          "factory",
+          "skim",
+          "sync",
+          "k_last"
+        ],
+        "unsupported": [
+          "initialize",
+          "deposit",
+          "swap",
+          "withdraw",
+          "get_reserves"
+        ]
+      }
+    },
+    {
+      "id": "06c",
+      "path": "artifacts/testing-rounds/06-Soroswap-router-and-pair/06c-BLOCKED-core-soroswap-library_v1.0.21.wasm",
+      "sha256": "f68e32e0e391b1a8032785b78f206a25162b46676c496ca1710824a3ca004e64",
+      "requiredProtocol": 21,
+      "source": {
+        "download": "https://github.com/soroswap/core/releases/download/workflow/sorobanBuildForStellarExpert__contracts_library_soroswap-library_pkg1.0.21_cli21.0.0/soroswap-library_v1.0.21.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 8,
+        "callable": [],
+        "unsupported": [
+          "sort_tokens",
+          "pair_for",
+          "get_reserves",
+          "quote",
+          "get_amount_out",
+          "get_amount_in",
+          "get_amounts_out",
+          "get_amounts_in"
+        ]
+      }
+    },
+    {
+      "id": "06d",
+      "path": "artifacts/testing-rounds/06-Soroswap-router-and-pair/06d-BLOCKED-core-soroswap_factory.optimized.wasm",
+      "sha256": "5db738b05d9148128a240b0e2c1cb935c2805192bf98a579421aacda364c8dae",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://raw.githubusercontent.com/soroswap/core/2adfed2e30cdc37a9d783509be3f89c84b7a1186/public/mainnet-deployment-2024-03/soroswap_factory.optimized.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 12,
+        "callable": [],
+        "unsupported": [
+          "fee_to",
+          "fee_to_setter",
+          "fees_enabled",
+          "all_pairs_length",
+          "get_pair",
+          "all_pairs",
+          "pair_exists",
+          "initialize",
+          "set_fee_to",
+          "set_fee_to_setter",
+          "set_fees_enabled",
+          "create_pair"
+        ]
+      }
+    },
+    {
+      "id": "06e",
+      "path": "artifacts/testing-rounds/06-Soroswap-router-and-pair/06e-INSPECT-core-soroswap_pair.optimized.wasm",
+      "sha256": "18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://raw.githubusercontent.com/soroswap/core/2adfed2e30cdc37a9d783509be3f89c84b7a1186/public/mainnet-deployment-2024-03/soroswap_pair.optimized.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 22,
+        "callable": [
+          "total_supply",
+          "allowance",
+          "approve",
+          "balance",
+          "transfer",
+          "transfer_from",
+          "burn",
+          "burn_from",
+          "decimals",
+          "name",
+          "symbol",
+          "token_0",
+          "token_1",
+          "factory",
+          "skim",
+          "sync",
+          "k_last"
+        ],
+        "unsupported": [
+          "initialize",
+          "deposit",
+          "swap",
+          "withdraw",
+          "get_reserves"
+        ]
+      }
+    },
+    {
+      "id": "06f",
+      "path": "artifacts/testing-rounds/06-Soroswap-router-and-pair/06f-BLOCKED-core-soroswap_router.optimized.wasm",
+      "sha256": "4c3db3ebd2d6a2ab23de1f622eaabb39501539b4611b68622ec4e47f76c4ba07",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://raw.githubusercontent.com/soroswap/core/2adfed2e30cdc37a9d783509be3f89c84b7a1186/public/mainnet-deployment-2024-03/soroswap_router.optimized.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 20,
+        "callable": [],
+        "unsupported": [
+          "initialize",
+          "add_liquidity",
+          "remove_liquidity",
+          "swap_exact_tokens_for_tokens",
+          "swap_tokens_for_exact_tokens",
+          "get_factory",
+          "router_pair_for",
+          "router_quote",
+          "router_get_amount_out",
+          "router_get_amount_in",
+          "router_get_amounts_out",
+          "router_get_amounts_in",
+          "sort_tokens",
+          "pair_for",
+          "get_reserves",
+          "quote",
+          "get_amount_out",
+          "get_amount_in",
+          "get_amounts_out",
+          "get_amounts_in"
+        ]
+      }
+    },
+    {
+      "id": "07a",
+      "path": "artifacts/testing-rounds/07-OpenZeppelin-and-wallet-compatibility/07a-BLOCKED-oz-v0.6.0-upgradeable_v1.wasm",
+      "sha256": "d451e854533a92b9f97c2e0dd857d0f0ec0717c77adf0ef4ce4015fc54e37884",
+      "requiredProtocol": 22,
+      "source": {
+        "download": "https://raw.githubusercontent.com/OpenZeppelin/stellar-contracts/v0.6.0/examples/upgradeable/testdata/upgradeable_v1_example.wasm"
+      },
+      "baseline": {
+        "accepted": true,
+        "deploymentEligible": true,
+        "functions": 1,
+        "callable": [],
+        "unsupported": [
+          "upgrade"
+        ]
+      }
+    },
+    {
+      "id": "07b",
+      "path": "artifacts/testing-rounds/07-OpenZeppelin-and-wallet-compatibility/07b-REJECT-stellar-contracts-upgradeable_v1_example.wasm",
+      "sha256": "2d21f6d41b1d40f5e8818a0f224580d57bea2b21f4bb05472e66f1e853bcc1e6",
+      "requiredProtocol": 26,
+      "source": {
+        "download": "https://raw.githubusercontent.com/OpenZeppelin/stellar-contracts/c7e9cc845ccffc21a4caf24fca02eb84727db66f/examples/upgradeable/testdata/upgradeable_v1_example.wasm"
+      },
+      "baseline": {
+        "accepted": false,
+        "reason": "Contract requires Soroban Protocol 26, but this playground supports Protocol 25."
+      }
+    },
+    {
+      "id": "07c",
+      "path": "artifacts/testing-rounds/07-OpenZeppelin-and-wallet-compatibility/07c-REJECT-stellar-contracts-upgradeable_v2_example.wasm",
+      "sha256": "90f53772c95b648af9c944c2af0a24817098c4ad3b4effe505400908ca921245",
+      "requiredProtocol": 28,
+      "source": {
+        "download": "https://raw.githubusercontent.com/OpenZeppelin/stellar-contracts/c7e9cc845ccffc21a4caf24fca02eb84727db66f/examples/upgradeable/testdata/upgradeable_v2_example.wasm"
+      },
+      "baseline": {
+        "accepted": false,
+        "reason": "Contract requires Soroban Protocol 28, but this playground supports Protocol 25."
+      }
+    },
+    {
+      "id": "07d",
+      "path": "artifacts/testing-rounds/07-OpenZeppelin-and-wallet-compatibility/07d-REJECT-stellar-contracts-multisig_account_example.wasm",
+      "sha256": "bd6c4062febebf6ee5089c983cf9a8365f105ec80979f2879a10c046fb159973",
+      "requiredProtocol": 28,
+      "source": {
+        "download": "https://raw.githubusercontent.com/OpenZeppelin/stellar-contracts/c7e9cc845ccffc21a4caf24fca02eb84727db66f/examples/multisig-smart-account/factory/testdata/multisig_account_example.wasm"
+      },
+      "baseline": {
+        "accepted": false,
+        "reason": "Contract requires Soroban Protocol 28, but this playground supports Protocol 25."
+      }
+    },
+    {
+      "id": "07e",
+      "path": "artifacts/testing-rounds/07-OpenZeppelin-and-wallet-compatibility/07e-REJECT-stellar-demo-wallet-contract_account.wasm",
+      "sha256": "81d56ff8e2d8ea10a8ddafd68265fc51bf5a3838e775a06c3d0f94ba52c8095f",
+      "requiredProtocol": 23,
+      "source": {
+        "download": "https://raw.githubusercontent.com/stellar/stellar-demo-wallet/e9a2f6f465792adb47dacc3695e71f68bfbf8c23/packages/demo-wallet-soroban/example-wasm/contract_account.wasm"
+      },
+      "baseline": {
+        "accepted": false,
+        "reason": "Contract spec references undefined type \"Context\"."
+      }
+    }
+  ]
+}

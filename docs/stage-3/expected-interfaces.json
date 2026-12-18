@@ -1,0 +1,785 @@
+{
+  "SB1": {
+    "sha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+    "requiredProtocol": 25,
+    "accepted": true,
+    "callableNames": [
+      "add",
+      "get",
+      "set"
+    ],
+    "signatures": [
+      "add(delta: u64) -> u64",
+      "get() -> u64",
+      "set(value: u64) -> void"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "SB2": {
+    "sha256": "3a9180bc8ea351bdae44cb23a730cd9bb76777d4d1dec3503219e3c957f55495",
+    "requiredProtocol": 28,
+    "accepted": false,
+    "callableNames": []
+  },
+  "SB3": {
+    "sha256": "dd6db049ee13469610c4f7dc97fd6c4f6c08000d74105b3e2139af78de486430",
+    "requiredProtocol": 25,
+    "accepted": true,
+    "callableNames": [
+      "is_above"
+    ],
+    "signatures": [
+      "is_above(value: i64, limit: i64) -> bool"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "SB4": {
+    "sha256": "cadcc3e1b39004825278e430dbefec46be974b3638dfd03cc91c369ea0d15796",
+    "requiredProtocol": 25,
+    "accepted": true,
+    "callableNames": [
+      "echo",
+      "ping"
+    ],
+    "signatures": [
+      "__constructor(seed: u64)",
+      "echo(data: bytes) -> bytes",
+      "ping() -> u32"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": true,
+      "supported": true,
+      "signature": "__constructor(seed: u64)"
+    }
+  },
+  "SB5": {
+    "sha256": "0033fad87a555c05b3c99d02500fd32b46d0e385f32a668124c3915065ed6d18",
+    "requiredProtocol": 25,
+    "accepted": true,
+    "callableNames": [
+      "balance",
+      "transfer",
+      "initialize"
+    ],
+    "signatures": [
+      "balance(account: address) -> i128",
+      "transfer(from: address, to: address, amount: i128) -> void",
+      "initialize(owner: address, amount: i128) -> void"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "01a": {
+    "sha256": "52dba9650d2a2e5263758525478fe413b92dff00179ba740ca7f7195208f0a9c",
+    "requiredProtocol": 22,
+    "accepted": true,
+    "callableNames": [
+      "add"
+    ],
+    "signatures": [
+      "add(a: i32, b: i32) -> i32"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "01b": {
+    "sha256": "33d12fec8f6f3ddf2eb0ec76ee9a75a9e37d1fa20af35908d90d278af8264311",
+    "requiredProtocol": 21,
+    "accepted": true,
+    "callableNames": [
+      "add"
+    ],
+    "signatures": [
+      "add(a: u64, b: u64) -> u64"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "01c": {
+    "sha256": "3d402a2f44d54ae1ced84e63a291d170d19126a8d2eb3c069085afe22bc500d2",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "main"
+    ],
+    "signatures": [
+      "main() -> void"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "01d": {
+    "sha256": "32f5489080ab3a52f47ccacf25a751a3b287efd2ab653fa9da7a368e08ecbc4d",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "sum"
+    ],
+    "signatures": [
+      "sum(add: address, ints: Vec<i32>) -> i32"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "02a": {
+    "sha256": "fc644715caaead746e6145f4331ff75c427c965c20d2995a9942b01247515962",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "put_persistent",
+      "del_persistent",
+      "has_persistent",
+      "get_persistent",
+      "extend_persistent",
+      "put_temporary",
+      "del_temporary",
+      "has_temporary",
+      "get_temporary",
+      "extend_temporary",
+      "put_instance",
+      "del_instance",
+      "has_instance",
+      "get_instance",
+      "extend_instance",
+      "replace_with_bytes_and_extend"
+    ],
+    "signatures": [
+      "put_persistent(key: symbol, val: u64) -> void",
+      "del_persistent(key: symbol) -> void",
+      "has_persistent(key: symbol) -> bool",
+      "get_persistent(key: symbol) -> u64",
+      "extend_persistent(key: symbol, threshold: u32, extend_to: u32) -> void",
+      "put_temporary(key: symbol, val: u64) -> void",
+      "del_temporary(key: symbol) -> void",
+      "has_temporary(key: symbol) -> bool",
+      "get_temporary(key: symbol) -> u64",
+      "extend_temporary(key: symbol, threshold: u32, extend_to: u32) -> void",
+      "put_instance(key: symbol, val: u64) -> void",
+      "del_instance(key: symbol) -> void",
+      "has_instance(key: symbol) -> bool",
+      "get_instance(key: symbol) -> u64",
+      "extend_instance(threshold: u32, extend_to: u32) -> void",
+      "replace_with_bytes_and_extend(key: symbol, num_kilo_bytes: u32, threshold: u32, extend_to: u32) -> void"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "02b": {
+    "sha256": "be259a3a3721b5a2364ebe3132f11aef8ecf0f2333419dd0926d6b030859f44d",
+    "requiredProtocol": 22,
+    "accepted": true,
+    "callableNames": [
+      "get_data"
+    ],
+    "signatures": [
+      "__constructor(init_key: u32, init_value: i64)",
+      "get_data(key: DataKey) -> Option<i64>"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": true,
+      "supported": true,
+      "signature": "__constructor(init_key: u32, init_value: i64)"
+    }
+  },
+  "03a": {
+    "sha256": "e921e73a522728118843cfbd2c49084cdc422bda8ec1c3183e6643b0cd975b25",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "err_eek",
+      "err_err",
+      "ok_err",
+      "ok_val_err",
+      "err",
+      "val",
+      "missing_wasm",
+      "divide",
+      "fail_after_updates",
+      "storage_updated",
+      "spoof"
+    ],
+    "signatures": [
+      "err_eek() -> Result<(), Eek>",
+      "err_err() -> Result<(), error>",
+      "ok_err() -> Result<error, Eek>",
+      "ok_val_err() -> Result<val, Eek>",
+      "err() -> error",
+      "val() -> val",
+      "missing_wasm() -> void",
+      "divide(denominator: u32) -> u32",
+      "fail_after_updates(token: address) -> Result<(), error>",
+      "storage_updated() -> bool",
+      "spoof() -> Result<(), error>"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "04a": {
+    "sha256": "2d2fd6219a54e1eae76ab85e0b6ea85443811730fbb11ae3b73f18fd2c614aa0",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "initialize",
+      "mint",
+      "set_admin",
+      "allowance",
+      "approve",
+      "balance",
+      "transfer",
+      "transfer_from",
+      "burn",
+      "burn_from",
+      "decimals",
+      "name",
+      "symbol"
+    ],
+    "signatures": [
+      "initialize(admin: address, decimal: u32, name: string, symbol: string) -> void",
+      "mint(to: address, amount: i128) -> void",
+      "set_admin(new_admin: address) -> void",
+      "allowance(from: address, spender: address) -> i128",
+      "approve(from: address, spender: address, amount: i128, expiration_ledger: u32) -> void",
+      "balance(id: address) -> i128",
+      "transfer(from: address, to: address, amount: i128) -> void",
+      "transfer_from(spender: address, from: address, to: address, amount: i128) -> void",
+      "burn(from: address, amount: i128) -> void",
+      "burn_from(spender: address, from: address, amount: i128) -> void",
+      "decimals() -> u32",
+      "name() -> string",
+      "symbol() -> string"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "05a": {
+    "sha256": "a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e",
+    "requiredProtocol": 22,
+    "accepted": true,
+    "callableNames": [
+      "propose_admin",
+      "accept_admin",
+      "update_pool",
+      "queue_set_reserve",
+      "cancel_set_reserve",
+      "set_reserve",
+      "get_config",
+      "get_admin",
+      "get_reserve_list",
+      "get_reserve",
+      "get_positions",
+      "submit",
+      "submit_with_allowance",
+      "flash_loan",
+      "update_status",
+      "set_status",
+      "gulp",
+      "gulp_emissions",
+      "set_emissions_config",
+      "claim",
+      "get_reserve_emissions",
+      "get_user_emissions",
+      "new_auction",
+      "get_auction",
+      "del_auction",
+      "bad_debt"
+    ],
+    "signatures": [
+      "__constructor(admin: address, name: string, oracle: address, bstop_rate: u32, max_positions: u32, min_collateral: i128, backstop_id: address, blnd_id: address)",
+      "propose_admin(new_admin: address) -> void",
+      "accept_admin() -> void",
+      "update_pool(backstop_take_rate: u32, max_positions: u32, min_collateral: i128) -> void",
+      "queue_set_reserve(asset: address, metadata: ReserveConfig) -> void",
+      "cancel_set_reserve(asset: address) -> void",
+      "set_reserve(asset: address) -> u32",
+      "get_config() -> PoolConfig",
+      "get_admin() -> address",
+      "get_reserve_list() -> Vec<address>",
+      "get_reserve(asset: address) -> Reserve",
+      "get_positions(address: address) -> Positions",
+      "submit(from: address, spender: address, to: address, requests: Vec<Request>) -> Positions",
+      "submit_with_allowance(from: address, spender: address, to: address, requests: Vec<Request>) -> Positions",
+      "flash_loan(from: address, flash_loan: FlashLoan, requests: Vec<Request>) -> Positions",
+      "update_status() -> u32",
+      "set_status(pool_status: u32) -> void",
+      "gulp(asset: address) -> i128",
+      "gulp_emissions() -> i128",
+      "set_emissions_config(res_emission_metadata: Vec<ReserveEmissionMetadata>) -> void",
+      "claim(from: address, reserve_token_ids: Vec<u32>, to: address) -> i128",
+      "get_reserve_emissions(reserve_token_index: u32) -> Option<ReserveEmissionData>",
+      "get_user_emissions(user: address, reserve_token_index: u32) -> Option<UserEmissionData>",
+      "new_auction(auction_type: u32, user: address, bid: Vec<address>, lot: Vec<address>, percent: u32) -> AuctionData",
+      "get_auction(auction_type: u32, user: address) -> AuctionData",
+      "del_auction(auction_type: u32, user: address) -> void",
+      "bad_debt(user: address) -> void"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": true,
+      "supported": true,
+      "signature": "__constructor(admin: address, name: string, oracle: address, bstop_rate: u32, max_positions: u32, min_collateral: i128, backstop_id: address, blnd_id: address)"
+    }
+  },
+  "05b": {
+    "sha256": "31328050548831f63d2b72e37bcfd0bb7371b7907135755dbe09ed434d755ca9",
+    "requiredProtocol": 22,
+    "accepted": true,
+    "callableNames": [
+      "deploy",
+      "is_pool"
+    ],
+    "signatures": [
+      "__constructor(pool_init_meta: PoolInitMeta)",
+      "deploy(admin: address, name: string, salt: BytesN<32>, oracle: address, backstop_take_rate: u32, max_positions: u32, min_collateral: i128) -> address",
+      "is_pool(pool_address: address) -> bool"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": true,
+      "supported": true,
+      "signature": "__constructor(pool_init_meta: PoolInitMeta)"
+    }
+  },
+  "05c": {
+    "sha256": "c1f4502a757e25c611f5a159bc1ab0eef64085adac6c68123dca66e87faffbc2",
+    "requiredProtocol": 22,
+    "accepted": true,
+    "callableNames": [
+      "deposit",
+      "queue_withdrawal",
+      "dequeue_withdrawal",
+      "withdraw",
+      "user_balance",
+      "pool_data",
+      "backstop_token",
+      "reward_zone",
+      "distribute",
+      "gulp_emissions",
+      "add_reward",
+      "remove_reward",
+      "claim",
+      "drop",
+      "draw",
+      "donate"
+    ],
+    "signatures": [
+      "__constructor(backstop_token: address, emitter: address, blnd_token: address, usdc_token: address, pool_factory: address, drop_list: Vec<(address, i128)>)",
+      "deposit(from: address, pool_address: address, amount: i128) -> i128",
+      "queue_withdrawal(from: address, pool_address: address, amount: i128) -> Q4W",
+      "dequeue_withdrawal(from: address, pool_address: address, amount: i128) -> void",
+      "withdraw(from: address, pool_address: address, amount: i128) -> i128",
+      "user_balance(pool: address, user: address) -> UserBalance",
+      "pool_data(pool: address) -> PoolBackstopData",
+      "backstop_token() -> address",
+      "reward_zone() -> Vec<address>",
+      "distribute() -> i128",
+      "gulp_emissions(pool: address) -> i128",
+      "add_reward(to_add: address, to_remove: Option<address>) -> void",
+      "remove_reward(to_remove: address) -> void",
+      "claim(from: address, pool_addresses: Vec<address>, min_lp_tokens_out: i128) -> i128",
+      "drop() -> void",
+      "draw(pool_address: address, amount: i128, to: address) -> void",
+      "donate(from: address, pool_address: address, amount: i128) -> void"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": true,
+      "supported": true,
+      "signature": "__constructor(backstop_token: address, emitter: address, blnd_token: address, usdc_token: address, pool_factory: address, drop_list: Vec<(address, i128)>)"
+    }
+  },
+  "06a": {
+    "sha256": "314b95c59c0130ca0e987a1c458cd150979f9b341b43db4ad1ca8d517d5ee6c4",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "initialize",
+      "add_liquidity",
+      "remove_liquidity",
+      "swap_exact_tokens_for_tokens",
+      "swap_tokens_for_exact_tokens",
+      "get_factory",
+      "router_pair_for",
+      "router_quote",
+      "router_get_amount_out",
+      "router_get_amount_in",
+      "router_get_amounts_out",
+      "router_get_amounts_in",
+      "sort_tokens",
+      "pair_for",
+      "get_reserves",
+      "quote",
+      "get_amount_out",
+      "get_amount_in",
+      "get_amounts_out",
+      "get_amounts_in"
+    ],
+    "signatures": [
+      "initialize(factory: address) -> Result<(), CombinedRouterError>",
+      "add_liquidity(token_a: address, token_b: address, amount_a_desired: i128, amount_b_desired: i128, amount_a_min: i128, amount_b_min: i128, to: address, deadline: u64) -> Result<(i128, i128, i128), CombinedRouterError>",
+      "remove_liquidity(token_a: address, token_b: address, liquidity: i128, amount_a_min: i128, amount_b_min: i128, to: address, deadline: u64) -> Result<(i128, i128), CombinedRouterError>",
+      "swap_exact_tokens_for_tokens(amount_in: i128, amount_out_min: i128, path: Vec<address>, to: address, deadline: u64) -> Result<Vec<i128>, CombinedRouterError>",
+      "swap_tokens_for_exact_tokens(amount_out: i128, amount_in_max: i128, path: Vec<address>, to: address, deadline: u64) -> Result<Vec<i128>, CombinedRouterError>",
+      "get_factory() -> Result<address, CombinedRouterError>",
+      "router_pair_for(token_a: address, token_b: address) -> Result<address, CombinedRouterError>",
+      "router_quote(amount_a: i128, reserve_a: i128, reserve_b: i128) -> Result<i128, CombinedRouterError>",
+      "router_get_amount_out(amount_in: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, CombinedRouterError>",
+      "router_get_amount_in(amount_out: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, CombinedRouterError>",
+      "router_get_amounts_out(amount_in: i128, path: Vec<address>) -> Result<Vec<i128>, CombinedRouterError>",
+      "router_get_amounts_in(amount_out: i128, path: Vec<address>) -> Result<Vec<i128>, CombinedRouterError>",
+      "sort_tokens(token_a: address, token_b: address) -> Result<(address, address), SoroswapLibraryError>",
+      "pair_for(factory: address, token_a: address, token_b: address) -> Result<address, SoroswapLibraryError>",
+      "get_reserves(factory: address, token_a: address, token_b: address) -> Result<(i128, i128), SoroswapLibraryError>",
+      "quote(amount_a: i128, reserve_a: i128, reserve_b: i128) -> Result<i128, SoroswapLibraryError>",
+      "get_amount_out(amount_in: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, SoroswapLibraryError>",
+      "get_amount_in(amount_out: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, SoroswapLibraryError>",
+      "get_amounts_out(factory: address, amount_in: i128, path: Vec<address>) -> Result<Vec<i128>, SoroswapLibraryError>",
+      "get_amounts_in(factory: address, amount_out: i128, path: Vec<address>) -> Result<Vec<i128>, SoroswapLibraryError>"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "06b": {
+    "sha256": "32f910c5221f976070c030f16de6748a1189f6612af3953c39bbe8b1d1f127b7",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "total_supply",
+      "allowance",
+      "approve",
+      "balance",
+      "transfer",
+      "transfer_from",
+      "burn",
+      "burn_from",
+      "decimals",
+      "name",
+      "symbol",
+      "initialize",
+      "token_0",
+      "token_1",
+      "factory",
+      "deposit",
+      "swap",
+      "withdraw",
+      "skim",
+      "sync",
+      "get_reserves",
+      "k_last"
+    ],
+    "signatures": [
+      "total_supply() -> i128",
+      "allowance(from: address, spender: address) -> i128",
+      "approve(from: address, spender: address, amount: i128, expiration_ledger: u32) -> void",
+      "balance(id: address) -> i128",
+      "transfer(from: address, to: address, amount: i128) -> void",
+      "transfer_from(spender: address, from: address, to: address, amount: i128) -> void",
+      "burn(from: address, amount: i128) -> void",
+      "burn_from(spender: address, from: address, amount: i128) -> void",
+      "decimals() -> u32",
+      "name() -> string",
+      "symbol() -> string",
+      "initialize(factory: address, token_0: address, token_1: address) -> Result<(), SoroswapPairError>",
+      "token_0() -> address",
+      "token_1() -> address",
+      "factory() -> address",
+      "deposit(to: address) -> Result<i128, SoroswapPairError>",
+      "swap(amount_0_out: i128, amount_1_out: i128, to: address) -> Result<(), SoroswapPairError>",
+      "withdraw(to: address) -> Result<(i128, i128), SoroswapPairError>",
+      "skim(to: address) -> void",
+      "sync() -> void",
+      "get_reserves() -> (i128, i128)",
+      "k_last() -> i128"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "06c": {
+    "sha256": "f68e32e0e391b1a8032785b78f206a25162b46676c496ca1710824a3ca004e64",
+    "requiredProtocol": 21,
+    "accepted": true,
+    "callableNames": [
+      "sort_tokens",
+      "pair_for",
+      "get_reserves",
+      "quote",
+      "get_amount_out",
+      "get_amount_in",
+      "get_amounts_out",
+      "get_amounts_in"
+    ],
+    "signatures": [
+      "sort_tokens(token_a: address, token_b: address) -> Result<(address, address), SoroswapLibraryError>",
+      "pair_for(factory: address, token_a: address, token_b: address) -> Result<address, SoroswapLibraryError>",
+      "get_reserves(factory: address, token_a: address, token_b: address) -> Result<(i128, i128), SoroswapLibraryError>",
+      "quote(amount_a: i128, reserve_a: i128, reserve_b: i128) -> Result<i128, SoroswapLibraryError>",
+      "get_amount_out(amount_in: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, SoroswapLibraryError>",
+      "get_amount_in(amount_out: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, SoroswapLibraryError>",
+      "get_amounts_out(factory: address, amount_in: i128, path: Vec<address>) -> Result<Vec<i128>, SoroswapLibraryError>",
+      "get_amounts_in(factory: address, amount_out: i128, path: Vec<address>) -> Result<Vec<i128>, SoroswapLibraryError>"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "06d": {
+    "sha256": "5db738b05d9148128a240b0e2c1cb935c2805192bf98a579421aacda364c8dae",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "fee_to",
+      "fee_to_setter",
+      "fees_enabled",
+      "all_pairs_length",
+      "get_pair",
+      "all_pairs",
+      "pair_exists",
+      "initialize",
+      "set_fee_to",
+      "set_fee_to_setter",
+      "set_fees_enabled",
+      "create_pair"
+    ],
+    "signatures": [
+      "fee_to() -> Result<address, FactoryError>",
+      "fee_to_setter() -> Result<address, FactoryError>",
+      "fees_enabled() -> Result<bool, FactoryError>",
+      "all_pairs_length() -> Result<u32, FactoryError>",
+      "get_pair(token_a: address, token_b: address) -> Result<address, FactoryError>",
+      "all_pairs(n: u32) -> Result<address, FactoryError>",
+      "pair_exists(token_a: address, token_b: address) -> Result<bool, FactoryError>",
+      "initialize(setter: address, pair_wasm_hash: BytesN<32>) -> Result<(), FactoryError>",
+      "set_fee_to(to: address) -> Result<(), FactoryError>",
+      "set_fee_to_setter(new_setter: address) -> Result<(), FactoryError>",
+      "set_fees_enabled(is_enabled: bool) -> Result<(), FactoryError>",
+      "create_pair(token_a: address, token_b: address) -> Result<address, FactoryError>"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "06e": {
+    "sha256": "18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "total_supply",
+      "allowance",
+      "approve",
+      "balance",
+      "transfer",
+      "transfer_from",
+      "burn",
+      "burn_from",
+      "decimals",
+      "name",
+      "symbol",
+      "initialize",
+      "token_0",
+      "token_1",
+      "factory",
+      "deposit",
+      "swap",
+      "withdraw",
+      "skim",
+      "sync",
+      "get_reserves",
+      "k_last"
+    ],
+    "signatures": [
+      "total_supply() -> i128",
+      "allowance(from: address, spender: address) -> i128",
+      "approve(from: address, spender: address, amount: i128, expiration_ledger: u32) -> void",
+      "balance(id: address) -> i128",
+      "transfer(from: address, to: address, amount: i128) -> void",
+      "transfer_from(spender: address, from: address, to: address, amount: i128) -> void",
+      "burn(from: address, amount: i128) -> void",
+      "burn_from(spender: address, from: address, amount: i128) -> void",
+      "decimals() -> u32",
+      "name() -> string",
+      "symbol() -> string",
+      "initialize(factory: address, token_0: address, token_1: address) -> Result<(), SoroswapPairError>",
+      "token_0() -> address",
+      "token_1() -> address",
+      "factory() -> address",
+      "deposit(to: address) -> Result<i128, SoroswapPairError>",
+      "swap(amount_0_out: i128, amount_1_out: i128, to: address) -> Result<(), SoroswapPairError>",
+      "withdraw(to: address) -> Result<(i128, i128), SoroswapPairError>",
+      "skim(to: address) -> void",
+      "sync() -> void",
+      "get_reserves() -> (i128, i128)",
+      "k_last() -> i128"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "06f": {
+    "sha256": "4c3db3ebd2d6a2ab23de1f622eaabb39501539b4611b68622ec4e47f76c4ba07",
+    "requiredProtocol": 20,
+    "accepted": true,
+    "callableNames": [
+      "initialize",
+      "add_liquidity",
+      "remove_liquidity",
+      "swap_exact_tokens_for_tokens",
+      "swap_tokens_for_exact_tokens",
+      "get_factory",
+      "router_pair_for",
+      "router_quote",
+      "router_get_amount_out",
+      "router_get_amount_in",
+      "router_get_amounts_out",
+      "router_get_amounts_in",
+      "sort_tokens",
+      "pair_for",
+      "get_reserves",
+      "quote",
+      "get_amount_out",
+      "get_amount_in",
+      "get_amounts_out",
+      "get_amounts_in"
+    ],
+    "signatures": [
+      "initialize(factory: address) -> Result<(), CombinedRouterError>",
+      "add_liquidity(token_a: address, token_b: address, amount_a_desired: i128, amount_b_desired: i128, amount_a_min: i128, amount_b_min: i128, to: address, deadline: u64) -> Result<(i128, i128, i128), CombinedRouterError>",
+      "remove_liquidity(token_a: address, token_b: address, liquidity: i128, amount_a_min: i128, amount_b_min: i128, to: address, deadline: u64) -> Result<(i128, i128), CombinedRouterError>",
+      "swap_exact_tokens_for_tokens(amount_in: i128, amount_out_min: i128, path: Vec<address>, to: address, deadline: u64) -> Result<Vec<i128>, CombinedRouterError>",
+      "swap_tokens_for_exact_tokens(amount_out: i128, amount_in_max: i128, path: Vec<address>, to: address, deadline: u64) -> Result<Vec<i128>, CombinedRouterError>",
+      "get_factory() -> Result<address, CombinedRouterError>",
+      "router_pair_for(token_a: address, token_b: address) -> Result<address, CombinedRouterError>",
+      "router_quote(amount_a: i128, reserve_a: i128, reserve_b: i128) -> Result<i128, CombinedRouterError>",
+      "router_get_amount_out(amount_in: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, CombinedRouterError>",
+      "router_get_amount_in(amount_out: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, CombinedRouterError>",
+      "router_get_amounts_out(amount_in: i128, path: Vec<address>) -> Result<Vec<i128>, CombinedRouterError>",
+      "router_get_amounts_in(amount_out: i128, path: Vec<address>) -> Result<Vec<i128>, CombinedRouterError>",
+      "sort_tokens(token_a: address, token_b: address) -> Result<(address, address), SoroswapLibraryError>",
+      "pair_for(factory: address, token_a: address, token_b: address) -> Result<address, SoroswapLibraryError>",
+      "get_reserves(factory: address, token_a: address, token_b: address) -> Result<(i128, i128), SoroswapLibraryError>",
+      "quote(amount_a: i128, reserve_a: i128, reserve_b: i128) -> Result<i128, SoroswapLibraryError>",
+      "get_amount_out(amount_in: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, SoroswapLibraryError>",
+      "get_amount_in(amount_out: i128, reserve_in: i128, reserve_out: i128) -> Result<i128, SoroswapLibraryError>",
+      "get_amounts_out(factory: address, amount_in: i128, path: Vec<address>) -> Result<Vec<i128>, SoroswapLibraryError>",
+      "get_amounts_in(factory: address, amount_out: i128, path: Vec<address>) -> Result<Vec<i128>, SoroswapLibraryError>"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": false,
+      "supported": true,
+      "signature": ""
+    }
+  },
+  "07a": {
+    "sha256": "d451e854533a92b9f97c2e0dd857d0f0ec0717c77adf0ef4ce4015fc54e37884",
+    "requiredProtocol": 22,
+    "accepted": true,
+    "callableNames": [
+      "upgrade"
+    ],
+    "signatures": [
+      "__constructor(admin: address)",
+      "upgrade(new_wasm_hash: BytesN<32>, operator: address) -> void"
+    ],
+    "hostCallbacks": [],
+    "constructor": {
+      "present": true,
+      "supported": true,
+      "signature": "__constructor(admin: address)"
+    }
+  },
+  "07b": {
+    "sha256": "2d21f6d41b1d40f5e8818a0f224580d57bea2b21f4bb05472e66f1e853bcc1e6",
+    "requiredProtocol": 26,
+    "accepted": false,
+    "callableNames": []
+  },
+  "07c": {
+    "sha256": "90f53772c95b648af9c944c2af0a24817098c4ad3b4effe505400908ca921245",
+    "requiredProtocol": 28,
+    "accepted": false,
+    "callableNames": []
+  },
+  "07d": {
+    "sha256": "bd6c4062febebf6ee5089c983cf9a8365f105ec80979f2879a10c046fb159973",
+    "requiredProtocol": 28,
+    "accepted": false,
+    "callableNames": []
+  },
+  "07e": {
+    "sha256": "81d56ff8e2d8ea10a8ddafd68265fc51bf5a3838e775a06c3d0f94ba52c8095f",
+    "requiredProtocol": 23,
+    "accepted": true,
+    "callableNames": [],
+    "signatures": [
+      "__constructor(credential_id: bytes, public_key: BytesN<65>)"
+    ],
+    "hostCallbacks": [
+      "__check_auth"
+    ],
+    "constructor": {
+      "present": true,
+      "supported": true,
+      "signature": "__constructor(credential_id: bytes, public_key: BytesN<65>)"
+    }
+  }
+}

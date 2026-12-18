@@ -12,7 +12,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && npm run build:web",
     "check": "tsc -p tsconfig.json --noEmit && tsc -p web",
-    "test": "node --test dist/**/*.test.js",
+    "fixtures:compatibility": "node ops/fixtures-prepare.mjs",
+    "test:presets": "tsc -p tsconfig.json && node ops/presets-smoke.mjs",
+    "test:compatibility": "tsc -p tsconfig.json && node ops/fixtures-compatibility.mjs",
+    "test": "node --test dist/**/*.test.js ops/fixtures/integrity.test.mjs",
     "setup": "bash ops/setup.sh",
     "checkpoint1": "bash ops/checkpoint1.sh",
     "checkpoint1:live": "bash ops/checkpoint1.sh checkpoint1:live",

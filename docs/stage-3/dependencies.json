@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "note": "Additional dependencies used by declarative compatibility cases. These are not part of the original 27-fixture manifest and are reported separately.",
+  "dependencies": [
+    {
+      "id": "blend-comet",
+      "label": "Blend Comet LP token v2.0.0",
+      "path": "artifacts/dependencies/blend-comet-v2.0.0.wasm",
+      "sha256": "5d721fa580714291f6846fc01738e86d70acb47e449ea75312e272a0f7436dd8",
+      "requiredProtocol": 20,
+      "source": {
+        "download": "https://raw.githubusercontent.com/blend-capital/blend-contracts-v2/c19abee5b9be4f49e0cda9057e87d343e5dcc095/comet.wasm"
+      }
+    }
+  ]
+}
