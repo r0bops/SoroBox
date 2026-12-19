@@ -1,16 +1,19 @@
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './common.css';
+import { normalizeLocation, workspaceRoute } from './routes';
 
-// Preserve workspace bookmarks and WASM reattachment links from before the home page.
-const legacy = () => location.hash.startsWith('#/') || new URLSearchParams(location.search).has('reattach');
-const workspaceUrl = () => '/sandbox' + location.search + location.hash;
-if (location.pathname === '/' && !legacy()) {
+const url = normalizeLocation();
+if (url.pathname === '/') {
   void import('./home');
   window.addEventListener('hashchange', () => {
-    if (legacy()) location.replace(workspaceUrl());
+    if (location.hash.startsWith('#/') || ['#demo', '#workflow'].includes(location.hash)) location.reload();
   });
-} else {
-  if (location.pathname !== '/sandbox') history.replaceState(null, '', workspaceUrl());
-  void import('./workspace');
+} else if (url.pathname === '/demo') void import('./demo');
+else if (url.pathname === '/docs' || url.pathname.startsWith('/docs/')) void import('./docs');
+else if (workspaceRoute(url)) void import('./workspace');
+else {
+  void import('./not-found').then(({ notFound }) => notFound());
+  // Dropping an invalid legacy fragment can be a same-document navigation.
+  window.addEventListener('hashchange', () => location.reload());
 }

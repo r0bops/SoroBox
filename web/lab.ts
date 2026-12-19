@@ -1,3 +1,4 @@
+import { navigateWorkspace, workspaceRoute } from './routes';
 import { tokenInfo, appliedCalls, tokenPanel } from './token-tools';
 import type {
   DeploymentPlan,
@@ -10,6 +11,7 @@ import type {
 } from '../src/core/lab-types';
 import type { PlaygroundArtifact } from '../src/core/playground-types';
 import { create, panel } from './ui';
+import { demoMode, projectFetch, storageKey } from './storage';
 import { playgroundState, refreshPlayground } from './playground';
 import {
   data,
@@ -38,6 +40,7 @@ import { PRESETS, resolvePreset, type PresetDefinition } from './presets';
 export function labRecords(section: string) {
   if (section === 'environments')
     return data.environments.map((env) => ({
+      remove: { resource: 'environment', id: env.id },
       name: env.name,
       detail: 'Private · ' + env.actors.length + ' actors',
       open: () => editEnvironment(env),
@@ -52,16 +55,28 @@ export function labRecords(section: string) {
     );
   if (section === 'scenarios')
     return data.scenarios.map((s) => ({
+      remove: { resource: 'scenario', id: s.id, version: s.version },
       name: s.name,
       detail: 'Private · v' + s.version + ' · ' + s.steps.length + ' steps',
       open: () => navigate('edit/' + s.id),
     }));
   if (section === 'runs')
-    return data.history.map((h) => ({
-      name: h.name,
-      detail: 'Private · ' + h.state + ' · ' + new Date(h.started).toLocaleString(),
-      open: () => navigate('run/' + h.id),
-    }));
+    return [
+      ...data.history.map((h) => ({
+        remove: { resource: 'run', id: h.id },
+        name: h.name,
+        createdAt: h.started,
+        detail: 'Private · ' + h.state + ' · ' + new Date(h.started).toLocaleString(),
+        open: () => navigate('run/' + h.id),
+      })),
+      ...(data.archives ?? []).map((h) => ({
+        name: h.name,
+        createdAt: h.started,
+        remove: { resource: 'archive', index: h.index, started: h.started },
+        detail: 'Imported · ' + h.state + ' · ' + new Date(h.started).toLocaleString(),
+        open: () => navigate('archive/' + h.index),
+      })),
+    ];
   return [];
 }
 const artifactById = (id: string) => playgroundState().artifacts.find((a) => a.id === id);
@@ -1021,30 +1036,26 @@ function addDeploymentDialog(run: LabRun, perform: Perform) {
   form.onsubmit = (e) => e.preventDefault();
 }
 
-export function playground(upload: () => void) {
+export function playground(upload: () => void, heading: HTMLElement) {
   const root = box('lab'),
     body = box('lab-stack'),
     error = alertBox();
-  const [, , , view, id] = location.hash.split('/');
+  const { view, id } = workspaceRoute()!;
   let draft: Draft | undefined;
-  const home = btn('← Playground', () => navigate());
-  root.append(
-    actions(
-      home,
-      btn('Contracts', () => {
-        location.hash = '#/new/contracts';
-      }),
-      btn('Refresh', () => void load()),
-    ),
-    error,
-    body,
+  const home = btn(!demoMode && view === 'run' ? 'New worker' : '← Playground', () =>
+    navigate(!demoMode && view === 'run' ? 'setup/new' : ''),
   );
+  const refresh = btn('Refresh', () => void load());
+  const tools = actions(home, refresh);
+  tools.classList.add('bench-tools');
+  heading.append(tools);
+  root.append(error, body);
 
   async function perform(action: string, params: object) {
     if (body.inert) return;
-    const current = location.hash;
     const requestId = crypto.randomUUID();
     body.inert = true;
+    tools.inert = true;
     error.textContent = '';
     const status = box(
       'lab-note',
@@ -1096,7 +1107,7 @@ export function playground(upload: () => void) {
     try {
       const result = await send(action, params, requestId);
       const run = result.run!;
-      if (!root.isConnected || location.hash !== current) return;
+      if (!root.isConnected) return;
       if (run.id !== id || view !== 'run') navigate('run/' + run.id);
       else {
         if (action === 'simulate' || action === 'read') {
@@ -1115,6 +1126,7 @@ export function playground(upload: () => void) {
     } finally {
       clearInterval(poll);
       body.inert = false;
+      tools.inert = false;
       status.remove();
     }
   }
@@ -1315,7 +1327,10 @@ export function playground(upload: () => void) {
             actions(
               btn(
                 'Open local playground',
-                () => (location.href = 'http://127.0.0.1:5191/sandbox#/new/playground'),
+                () =>
+                  (location.href =
+                    'http://127.0.0.1:5191' +
+                    (demoMode ? '/demo/playground' + location.search : '/sandbox/playground')),
               ),
             ),
           ),
@@ -1326,6 +1341,58 @@ export function playground(upload: () => void) {
       if (data.warning) error.textContent = data.warning;
       if (view === 'run' && id) {
         drawRun(await getReport(id));
+        return;
+      }
+      if (view === 'archive' && id && /^\d+$/.test(id)) {
+        const response = await projectFetch('/api/playground/projects/reports/' + id);
+        if (!response.ok) throw Error('Imported report unavailable.');
+        const { report, steps } = (await response.json()) as { report: LabRun; steps?: Step[] };
+        const raw = create('pre', JSON.stringify(report, null, 2));
+        raw.className = 'project-report';
+        body.replaceChildren(
+          box(
+            'lab-card',
+            create('strong', 'IMPORTED REPORT · READ ONLY'),
+            create('h2', report.name),
+            create(
+              'p',
+              new Date(report.started).toLocaleString() +
+                ' · ' +
+                report.state +
+                ' · ' +
+                report.entries.length +
+                ' recorded steps',
+            ),
+            create(
+              'p',
+              'This file records a previous session. Run a saved scenario on a fresh worker to verify its results.',
+            ),
+            ...(steps
+              ? [
+                  create(
+                    'p',
+                    'Review the completed calls below before saving a new scenario. Failed, pending and skipped steps are excluded.',
+                  ),
+                  ...steps.map((step) => create('code', stepSummary(step))),
+                  actions(
+                    btn(
+                      'Review recorded calls',
+                      () => editor(report.setup, undefined, steps, report.name),
+                      'primary',
+                    ),
+                  ),
+                ]
+              : []),
+            actions(btn('Build from setup', () => editor(report.setup))),
+            details('Recorded inputs, results and logs', raw),
+          ),
+        );
+        return;
+      }
+      if (view === 'draft' && id) {
+        const worker = data.live.find((run) => run.id === id);
+        if (!worker) throw Error('This worker has stopped. Return to Playground to choose a new setup.');
+        editor(worker.setup);
         return;
       }
       if (view === 'edit' && id) {

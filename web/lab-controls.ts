@@ -1,3 +1,5 @@
+import { navigateWorkspace } from './routes';
+import { projectFetch } from './storage';
 import type {
   Actor,
   Argument,
@@ -15,7 +17,7 @@ import './lab.css';
 export let data: LabState & { csrf?: string } = { live: [], environments: [], history: [], scenarios: [] };
 const api = '/api/playground/lab';
 async function request(path: string, opts?: RequestInit) {
-  const response = await fetch(api + path, { cache: 'no-store', ...opts });
+  const response = await projectFetch(api + path, { cache: 'no-store', ...opts });
   const result = await response.json();
   if (!response.ok) throw Error(result.error?.message ?? 'Could not reach the playground.');
   return result;
@@ -43,9 +45,7 @@ export async function send(
 }
 export function navigate(path = '') {
   panel.close();
-  const hash = '#/new/playground' + (path ? '/' + path : '');
-  if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
-  else location.hash = hash;
+  navigateWorkspace('playground', path);
 }
 export function box(cls = '', ...children: (Node | string)[]) {
   const el = create('div');
@@ -109,6 +109,9 @@ export function editEnvironment(env?: Environment, done?: (e: Environment) => vo
     env ? 'Edit environment' : 'New private environment',
     'Choose sandbox actors, descriptive roles and starting native XLM. Your contract token balances are separate. Changes take effect on new workers.',
   );
+  const signed = create('input');
+  signed.type = 'checkbox';
+  signed.checked = !!env?.signed;
   const name = input(env?.name ?? '', 'Example · Transfer tests');
   const group = box('lab-stack');
   const actors = structuredClone(
@@ -160,6 +163,7 @@ export function editEnvironment(env?: Environment, done?: (e: Environment) => vo
           id: env?.id,
           environment: {
             name: name.value,
+            signed: signed.checked,
             actors: actors.map(({ name: actorName, xlm, role }) => ({
               name: actorName,
               xlm,
@@ -180,11 +184,16 @@ export function editEnvironment(env?: Environment, done?: (e: Environment) => vo
   draw();
   form.append(
     field('Environment name', name),
+    field(
+      'Verify actor signatures',
+      signed,
+      'Use new temporary addresses for every run. Choose actor references in saved steps. Only the selected actor signs. Other accounts cannot authorize this call.',
+    ),
     group,
     actions(add),
     create(
       'p',
-      'Each new actor gets a local public address. Renaming an actor creates a new identity. Roles are descriptive only; contract and backend authorization decide access.',
+      'In trusted mode each actor keeps its address until renamed. In signed mode the worker generates new addresses at launch. The contract decides what each role may do.',
     ),
     error,
     actions(

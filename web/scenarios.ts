@@ -76,7 +76,7 @@ function evaluateSteps(steps: Step[]) {
 
 export function newScenario(go: Go) {
   form(
-    'New scenario',
+    'New browser calculation',
     { Name: '' },
     ([name]) => {
       const scenario = { id: crypto.randomUUID(), name, steps: [] };
@@ -134,7 +134,7 @@ export function editScenario(scenario: Scenario, go: Go) {
   option('Add step', () => addStep(scenario, go));
   if (scenario.steps.length)
     option(
-      'Run scenario',
+      'Run calculation',
       () => {
         const result = {
           name: scenario.name,
@@ -151,10 +151,10 @@ export function editScenario(scenario: Scenario, go: Go) {
     persist(scenario);
     go(30);
   });
-  option('Delete scenario', () => {
+  option('Delete calculation', () => {
     openPanel(
       'Delete ' + scenario.name + '?',
-      'This removes the local scenario. Saved results are retained.',
+      'This removes the browser calculation. Saved results are retained.',
     );
     option('Delete', () => {
       persist(scenario, true);

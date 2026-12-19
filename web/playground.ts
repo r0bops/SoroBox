@@ -1,3 +1,5 @@
+import { navigateWorkspace } from './routes';
+import { demoMode, projectFetch } from './storage';
 import type {
   PlaygroundApiError,
   PlaygroundArtifact,
@@ -23,7 +25,7 @@ interface PlaygroundState {
 const state: PlaygroundState = {
   available: false,
   loaded: false,
-  backendCeiling: 25,
+  backendCeiling: 30,
   maxBytes: 1024 * 1024,
   artifacts: [],
 };
@@ -53,7 +55,7 @@ export function initPlayground(listener: () => void): void {
 export async function refreshPlayground(): Promise<PlaygroundState> {
   const token = ++refreshToken;
   try {
-    const response = await fetch('/api/playground/artifacts', {
+    const response = await projectFetch('/api/playground/artifacts', {
       cache: 'no-store',
       headers: { Accept: 'application/json' },
     });
@@ -63,7 +65,7 @@ export async function refreshPlayground(): Promise<PlaygroundState> {
     if (token !== refreshToken) return state;
     if (response.ok && body.enabled === true && Array.isArray(body.artifacts)) {
       state.available = true;
-      state.backendCeiling = body.backendCeiling ?? 25;
+      state.backendCeiling = body.backendCeiling ?? 30;
       state.maxBytes = body.maxBytes ?? 1024 * 1024;
       state.artifacts = body.artifacts;
     } else {
@@ -130,7 +132,7 @@ function errorFromResponse(body: unknown): PlaygroundApiError | undefined {
 }
 
 async function uploadFileBytes(file: File): Promise<PlaygroundUploadResponse> {
-  const response = await fetch('/api/playground/artifacts', {
+  const response = await projectFetch('/api/playground/artifacts', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/wasm',
@@ -185,7 +187,10 @@ function showFailure(error: unknown): void {
       }
       panel.append(meta);
       if (Array.isArray(detail.details.signatures)) {
-        panel.append(create('h3', 'Interface inspection only'), create('code', String(detail.details.sha256)));
+        panel.append(
+          create('h3', 'Interface inspection only'),
+          create('code', String(detail.details.sha256)),
+        );
         for (const sig of detail.details.signatures) panel.append(create('p', String(sig)));
       }
     }
@@ -349,7 +354,7 @@ function typeDefinitionDetails(type: PlaygroundTypeDefinition): HTMLDetailsEleme
 export async function reopenArtifact(id: string) {
   openPanel('Verifying saved contract…');
   try {
-    const response = await fetch('/api/playground/artifacts/' + encodeURIComponent(id), {
+    const response = await projectFetch('/api/playground/artifacts/' + encodeURIComponent(id), {
       cache: 'no-store',
     });
     if (!response.ok) throw Error();
@@ -391,7 +396,7 @@ export function showArtifactDetail(artifact: PlaygroundArtifact): void {
     start.className = 'primary';
     start.onclick = () => {
       panel.close();
-      location.hash = '#/new/playground/setup/' + artifact.id;
+      navigateWorkspace('playground', 'setup/' + artifact.id);
     };
     panel.append(start);
   }
@@ -546,6 +551,15 @@ async function performUpload(file: File, onUploaded?: (artifact: PlaygroundArtif
     'Saving the original bytes and verifying the Soroban protocol and interface on the local server.',
   );
   try {
+    const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    if (!/\.wasm$/i.test(file.name) || ![0, 97, 115, 109, 1, 0, 0, 0].every((n, i) => header[i] === n)) {
+      if (panel.open && panel.getAttribute('aria-label') === loadingTitle)
+        openPanel(
+          'Upload rejected · Invalid WASM',
+          'Choose a compiled .wasm binary. No bytes were sent to the server.',
+        );
+      return;
+    }
     const result = await uploadFileBytes(file);
     const stillOpen = panel.open && panel.getAttribute('aria-label') === loadingTitle;
     upsertArtifact(result.artifact);
@@ -601,7 +615,11 @@ export function reattachLegacyWasm(
         ),
       );
       const link = create('a', 'Verify in playground');
-      link.href = 'http://127.0.0.1:5191/sandbox?reattach=' + encodeURIComponent(legacy.hash) + '#/new/contracts';
+      link.href =
+        'http://127.0.0.1:5191' +
+        (demoMode ? '/demo/playground' : '/sandbox') +
+        '/contracts?reattach=' +
+        encodeURIComponent(legacy.hash);
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       panel.append(link);

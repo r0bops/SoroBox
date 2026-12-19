@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('appearance follows the chosen theme across layouts, dialogs and reloads', async ({ page }) => {
-  await page.goto('/#/new/overview');
+  await page.goto('/sandbox');
   const control = page.getByRole('switch', { name: 'Dark mode' });
   const mark = page.locator('.brand-mark');
   const checkTheme = async (mode: 'dark' | 'light') => {
@@ -17,7 +17,7 @@ test('appearance follows the chosen theme across layouts, dialogs and reloads', 
   await checkTheme('light');
   await page.reload();
   await checkTheme('light');
-  await page.getByRole('button', { name: 'Untitled workspace' }).click();
+  await page.getByRole('button', { name: 'Local workspace' }).click();
   await expect(page.getByRole('dialog')).toHaveCSS('color-scheme', 'light');
   await page.getByRole('dialog').getByText('Desktop').click();
   await expect(page.locator('main.desktop')).toBeVisible();
@@ -26,5 +26,5 @@ test('appearance follows the chosen theme across layouts, dialogs and reloads', 
   await page.reload();
   await expect(page.locator('main.desktop')).toBeVisible();
   await checkTheme('dark');
-  await expect(page.locator('.summary small')).toHaveText(Array(6).fill('0'));
+  await expect(page.locator('.summary small')).toHaveText(Array(7).fill('0'));
 });
