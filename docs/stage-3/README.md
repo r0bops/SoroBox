@@ -30,7 +30,7 @@ A direct temporary worker experiment deployed `01a` and `01d` together on Protoc
 
 ## First developer walkthrough
 
-1. Open [Playground](http://127.0.0.1:5191/sandbox#/new/playground). Import `01a` and `01d`. Save a private environment with Alice as deployer and 1,000 native test XLM.
+1. Open [Playground](http://127.0.0.1:5191/sandbox/playground). Import `01a` and `01d`. Save a private environment with Alice as deployer and 1,000 native test XLM.
 2. Start one worker. Deploy `01a` as **Add**, then `01d` as **Sum** without resetting. Show two distinct contract IDs, one runtime ID and both sets of receipts.
 3. Choose `Sum.sum`. For `add` choose **Contracts → Add**. For `ints` enter three signed integers through a repeatable list or the JSON editor. Display the resolved target and values before simulation.
 4. Simulate `[1,-2,3]` → `2`, `[]` → `0` and `[-7,2]` → `-5`. There must be no write receipt for simulation. The empty vector alone cannot prove a nested call.

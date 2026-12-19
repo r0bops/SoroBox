@@ -2,6 +2,10 @@
 
 Reviewed the local working tree based on `a4380e3` on 18 December 2026. The review covered the Vite app, loopback APIs, WASM inspection and storage, private workers, read relay, scenarios and fixture workflows. Live runs used isolated data, Docker workers and the host read relay to Stellar Testnet.
 
+## Changes after the review
+
+The Protocol 30 Playground worker adds opt-in source signature verification. It checks the testnet transaction envelope and enforces authorizations for one temporary actor. The trusted mode described below remains the default. Verify wallet credentials, account thresholds and network transaction admission separately. The [desktop development shell](desktop.md) has a separate storage profile and per-launch token. These additions postdate the review.
+
 ## Trust boundaries
 
 Use SoroBox on a trusted development machine with a private workspace. Open the URL on `127.0.0.1` and keep the port local. Host, Origin, fetch metadata and session checks limit what browser pages can do. Other processes running under the same account can still access local files and send requests. The Stellar CLI parses uploaded files on the host. Use public addresses and test data only.

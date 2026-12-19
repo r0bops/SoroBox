@@ -2,7 +2,7 @@
 
 17 December 2026 · Local Linux Docker daemon · Node 24.16.0 · Protocol 25
 
-The playground implements milestones 2.1 through 2.5 in the [implementation brief](stage-2-smart-contract-playground.md). See the [quick start](../README.md#stage-2--smart-contract-playground) for setup and a first Statebox session.
+The playground implements milestones 2.1 through 2.5 in the [implementation brief](stage-2-smart-contract-playground.md). See the [quick start](../README.md#smart-contract-playground) for setup and a first Statebox session.
 
 | Implementation | Commit |
 | --- | --- |

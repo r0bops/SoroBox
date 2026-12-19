@@ -72,7 +72,7 @@ CHROMIUM_PATH=/path/to/chromium npm run test:web   # or install Playwright Chrom
 npm run dev:playground
 ```
 
-Open `http://127.0.0.1:5191/#/new/contracts`.
+Open `http://127.0.0.1:5191/sandbox/contracts`.
 
 1. Choose or drop `artifacts/checkpoint1/sorobox_statebox.wasm`, click **Save artifact**, and inspect the verified interface. Close the dialog, reload the page, and reopen it.
 2. Choose or drop `artifacts/playground/is_above.wasm` and verify the independent `is_above(value: i64, limit: i64) -> bool` signature.

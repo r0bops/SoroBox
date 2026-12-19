@@ -1,5 +1,25 @@
 # SoroBox Stage 3 validation
 
+## Protocol 30 update · 19 December 2026
+
+The [current verification guide](../developer-workflow.md#protocol-30-verification) covers the new Playground worker. It accepts all 27 pinned fixtures and recognizes all 275 ordinary signatures. The signed token and upgrade exercises now test an incorrect source. The original report below remains a record of the Protocol 25 baseline.
+
+### Verification on the Protocol 30 worker
+
+The [local full report](../../artifacts/compatibility/2026-12-19T16-07-03-135Z-4f68b4/report.md) recorded **404 passes, 39 expected rejections, 3 blocked checks and no unexpected failures**. The totals include interface and cleanup checks. Of 330 runtime checks, 288 passed, 39 rejected as expected and three were blocked. All 27 WASMs were deployment eligible. One contract exposes only a host callback, so 26 artifacts have a selectable method. The full command exits 1 when any required check is blocked. To recreate the report, run `SOROBOX_RELAY_TRANSPORT=host npm run test:compatibility -- --concurrency 2` on Linux after preparing the fixtures.
+
+| Case | Evidence | Limit |
+| --- | --- | --- |
+| 01c | The actual Fibonacci call returned a host budget error. | It exceeds the normal worker budget. |
+| 07d | The smart account deployed with a delegated signer and one context rule. A plain source signer could not spend its 100 units. | The positive multisig policy exercise requires delegated wallet credentials. |
+| 07e | The wallet deployed and rejected a transfer lacking wallet authorization. Its balance stayed at 100. | The worker cannot supply the custom credential for a successful host-driven `__check_auth` call. |
+
+The signed V1 token exercise checked the administrator, balance and total supply. After upgrading V1 to V2 in place and calling migrate, the verified code hash changed to V2. The administrator, supply, balance and manager and migrator memberships matched the pre-upgrade observations. The independent signed-worker exercise also rejected a missing envelope signature. It restored an 80-unit branch after testing a 95-unit alternative.
+
+All seven presets ran on private workers. Both TypeScript checks, the production build, 52 backend tests, 40 ordinary browser tests and six worker-enabled browser tests passed. The Linux desktop smoke test restored a signed environment and theme after quitting. Windows launch arguments were tested on Linux. Native Windows testing is pending. The final Docker inventory contained no managed containers or networks.
+
+## Historical baseline
+
 18 December 2026 · Local Linux Docker daemon · Node 24.16.0 · npm 11.13.0 · Stellar CLI 26.1.0 · @stellar/stellar-sdk 17.5.0 · pinned soroban-fork 0.9.5 (`4c42410df21711fb49d7b936e0017b35b3d933f0`) · Protocol 25 host ceiling
 
 ## Verification after the implementation review
@@ -173,8 +193,8 @@ Every fixture has its own evidence directory under the full report. Individual c
 
 ## Reproduction: Add + Sum in the normal browser UI
 
-1. Start the worker-enabled local playground: `SOROBOX_RELAY_TRANSPORT=host npm run dev:playground` (omit the prefix for Docker relay egress on a host where Docker read egress works). Open **http://127.0.0.1:5191/sandbox#/new/contracts** and upload `artifacts/testing-rounds/01-Stellar-arithmetic/01a-RUN-rs-soroban-env-example_add_i32.wasm` and `artifacts/testing-rounds/01-Stellar-arithmetic/01d-BLOCKED-rs-soroban-env-example_sum_i32.wasm`.
-2. Open **http://127.0.0.1:5191/sandbox#/new/playground**. Create an environment with Alice and 1,000 native test XLM. Add a deployment plan with alias `Add` (01a) and `Sum` (01d), deployer Alice, then click **Start worker** and **Deploy privately**. Both deployment cards show distinct contract IDs, verified code hashes, upload receipts and deploy receipts on one runtime.
+1. Start the worker-enabled local playground: `SOROBOX_RELAY_TRANSPORT=host npm run dev:playground` (omit the prefix for Docker relay egress on a host where Docker read egress works). Open **http://127.0.0.1:5191/sandbox/contracts** and upload `artifacts/testing-rounds/01-Stellar-arithmetic/01a-RUN-rs-soroban-env-example_add_i32.wasm` and `artifacts/testing-rounds/01-Stellar-arithmetic/01d-BLOCKED-rs-soroban-env-example_sum_i32.wasm`.
+2. Open **http://127.0.0.1:5191/sandbox/playground**. Create an environment with Alice and 1,000 native test XLM. Add a deployment plan with alias `Add` (01a) and `Sum` (01d), deployer Alice, then click **Start worker** and **Deploy privately**. Both deployment cards show distinct contract IDs, verified code hashes, upload receipts and deploy receipts on one runtime.
 3. In **03 · FUNCTION CALL**, choose Deployment `Sum`, Function `sum`, Actor Alice. Set the `add` source to **Contract · Add**. Enter `ints` as a typed `Vec<i32>` using the repeatable list or the per-argument **JSON** view (e.g. `{"type":"Vec<i32>","value":[{"type":"i32","value":"1"},{"type":"i32","value":"-2"},{"type":"i32","value":"3"}]}`).
 4. Click **Simulate** for `[1,-2,3]` → 2, `[]` → 0, `[-7,2]` → -5. No receipt is produced; refreshed state reads remain unchanged.
 5. To use the saved assertion preset: stop and clean up the interactive worker, return to Playground, choose preset **Add + Sum**, click **Load preset** (or save the manual steps as a scenario), click **Save scenario**, then **Run all** and confirm **Run all privately**. The fresh worker resolves the contract reference to new deployment addresses and records 2, 0, −5. Reload and replay again; old run handles are rejected while earlier reports stay readable.
