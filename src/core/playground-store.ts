@@ -361,6 +361,31 @@ export class PlaygroundStore {
     });
   }
 
+  removeArtifact(id: string) {
+    const artifact = this.getArtifact(id);
+    if (
+      id !== 'art_' + artifact.sha256 ||
+      !/^[a-f0-9]{64}$/.test(artifact.sha256) ||
+      lstatSync(this.wasmDir).isSymbolicLink()
+    )
+      throw Error('Invalid artifact location.');
+    const path = this.wasmPath(artifact.sha256);
+    const pending = path + '.delete-' + randomBytes(12).toString('hex');
+    const file = lstatSync(path, { throwIfNoEntry: false });
+    if (file && !file.isFile()) throw Error('Invalid artifact file.');
+    if (file) renameSync(path, pending);
+    try {
+      if (
+        this.db.prepare('DELETE FROM artifacts WHERE id=? AND sha256=?').run(id, artifact.sha256).changes !==
+        1
+      )
+        throw Error('Artifact changed.');
+    } catch (error) {
+      if (file) renameSync(pending, path);
+      throw error;
+    }
+    if (file) rmSync(pending);
+  }
   getArtifact(id: string): PlaygroundArtifact {
     if (typeof id !== 'string' || !/^art_[a-f0-9]{64}$/.test(id)) {
       throw new PlaygroundError(

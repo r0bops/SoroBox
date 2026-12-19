@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
+import { StrKey } from '@stellar/stellar-sdk';
+import { projectIdPattern, type PlaygroundProject } from './project-file.js';
 import { PlaygroundError } from './playground-errors.js';
 import { LabStore } from './lab-store.js';
 import { LabWorker } from './lab-worker.js';
@@ -48,6 +50,7 @@ interface Session {
   preview?: { token: string; step: Step; revision: number; entry: Entry };
 }
 interface Command {
+  resource: 'artifact' | 'environment' | 'scenario' | 'run';
   snapshotId: string;
   name: string;
   ledgers: number;
@@ -353,12 +356,18 @@ export class Lab {
       'Use 1–50 steps.',
     );
     check(draft.id === undefined || typeof draft.id === 'string', 'Invalid scenario ID.');
-    check(data.refreshEnvironment === undefined || typeof data.refreshEnvironment === 'boolean', 'Invalid environment refresh choice.');
+    check(
+      data.refreshEnvironment === undefined || typeof data.refreshEnvironment === 'boolean',
+      'Invalid environment refresh choice.',
+    );
     const old = draft.id ? this.store.config<Scenario>('scenario', draft.id) : undefined;
     if (draft.id) conflict(old?.version === draft.version && old);
     const snapshot = old?.setup.environment;
     if (snapshot && data.environmentId !== snapshot.id)
-      check(data.refreshEnvironment === true && data.reviewedEnvironment, 'Review the replacement environment before saving.');
+      check(
+        data.refreshEnvironment === true && data.reviewedEnvironment,
+        'Review the replacement environment before saving.',
+      );
     const setup = this.plan(
       data,
       snapshot?.id === data.environmentId && !data.refreshEnvironment ? snapshot : undefined,
@@ -448,6 +457,65 @@ export class Lab {
     };
     this.store.save('scenario', scenario);
     return { scenario };
+  }
+  // Only used inside a new, unpublished project. IDs stay stable inside that
+  // project so literal addresses, saved revisions and actor references agree.
+  restoreConfigs(project: PlaygroundProject) {
+    const used = new Set<string>();
+    const unique = (id: string) => {
+      check(
+        typeof id === 'string' && projectIdPattern.test(id) && !used.has(id),
+        'Invalid or duplicate project record ID.',
+      );
+      used.add(id);
+    };
+    for (const env of project.environments.slice().reverse()) {
+      unique(env.id);
+      this.store.save('environment', this.importEnvironment(env));
+    }
+    for (const draft of project.scenarios.slice().reverse()) {
+      unique(draft.id);
+      check(Number.isSafeInteger(draft.version) && draft.version > 0, 'Invalid scenario revision.');
+      check(Buffer.byteLength(JSON.stringify(draft)) <= 256 * 1024, 'The saved scenario is too large.');
+      this.persistScenario(draft, this.importSetup(draft.setup), draft.id, draft.version);
+    }
+  }
+  private importEnvironment(raw: Environment) {
+    const env = environment(raw.id, raw, raw);
+    check(
+      new Set(env.actors.map((a) => a.address)).size === env.actors.length &&
+        env.actors.every(
+          (a, i) => a.address === raw.actors[i]?.address && StrKey.isValidEd25519PublicKey(a.address),
+        ),
+      'Use distinct public sandbox actor addresses.',
+    );
+    return env;
+  }
+  importSetup(raw: Setup) {
+    const env = this.importEnvironment(raw.environment);
+    check(this.store.config('environment', env.id), 'Missing saved environment for this setup.');
+    return this.plan({ ...raw, environmentId: env.id }, env);
+  }
+  // Reports are untrusted evidence. Only offer a draft if the recorded calls
+  // pass the same validation as a new scenario. Never execute these on import.
+  archiveDraft(report: LabRun) {
+    try {
+      const steps = report.entries
+        .filter((e) => !e.pending && !e.skipped && !e.error && (!e.rejected || e.step.expectFailure))
+        .map((e) => {
+          if (e.step.kind === 'simulate') {
+            const { registerChild, expectedCode, ...simulation } = e.step;
+            return simulation;
+          }
+          return e.receipt && e.codeIdentity && e.codeIdentity !== e.artifactSha256
+            ? { ...e.step, expectedCode: e.codeIdentity }
+            : e.step;
+        });
+      this.validateSteps(steps, report.setup);
+      return steps;
+    } catch {
+      return undefined;
+    }
   }
   private async start(
     launchId: string,
@@ -898,6 +966,34 @@ export class Lab {
     conflict(!this.seen.has(data.requestId));
     this.seen.add(data.requestId);
     if (this.seen.size > 5000) this.seen.delete(this.seen.values().next().value!);
+    if (data.action === 'remove') {
+      const { resource, id } = data;
+      check(
+        typeof id === 'string' &&
+          id.length > 0 &&
+          ['artifact', 'environment', 'scenario', 'run'].includes(resource),
+        'Invalid resource.',
+      );
+      if (resource === 'run') {
+        check(
+          !this.live.has(id) && this.store.remove('run', id),
+          'Only completed runs with successful cleanup can be deleted.',
+        );
+      } else {
+        if (resource === 'scenario') {
+          const saved = this.store.config<Scenario>('scenario', id);
+          conflict(saved && data.version === saved.version, 'Scenario changed. Refresh before deleting.');
+          check(![...this.live.values()].some((s) => s.run.scenario?.id === id), 'Stop the replay first.');
+        } else
+          check(
+            !this.store.references(id),
+            'This resource is used by a saved scenario or run. Remove dependent records first.',
+          );
+        if (resource === 'artifact') this.artifacts.removeArtifact(id);
+        else check(this.store.remove(resource, id), 'This record no longer exists.');
+      }
+      return {};
+    }
     if (data.action === 'cleanup') {
       const cleaned = await recoverOrphans(new Set([...this.store.tracked(), ...this.live.keys()]));
       return { cleaned };

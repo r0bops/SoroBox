@@ -48,6 +48,17 @@ export class LabStore {
     const row = this.db.prepare('SELECT body FROM runs WHERE id=?').get(id);
     return row ? JSON.parse(String(row.body)) : undefined;
   }
+  references(id: string) {
+    return !!(
+      this.db.prepare("SELECT 1 FROM configs WHERE kind='scenario' AND instr(body,?)>0 LIMIT 1").get(id) ||
+      this.db.prepare('SELECT 1 FROM runs WHERE instr(body,?)>0 LIMIT 1').get(id)
+    );
+  }
+  remove(kind: 'run' | 'scenario' | 'environment', id: string) {
+    return kind === 'run'
+      ? this.db.prepare('DELETE FROM runs WHERE id=? AND owner IS NULL').run(id).changes === 1
+      : this.db.prepare('DELETE FROM configs WHERE kind=? AND id=?').run(kind, id).changes === 1;
+  }
   tracked() {
     return new Set(
       this.db

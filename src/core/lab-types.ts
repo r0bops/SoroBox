@@ -191,6 +191,7 @@ export type LabState = {
   environments: Environment[];
   scenarios: Scenario[];
   history: Summary[];
+  archives?: { index: number; name: string; started: string; state: string }[];
   live: LabRun[];
   warning?: string;
   profiles?: Array<{ id: string; protocol: number; status: string; reason?: string }>;

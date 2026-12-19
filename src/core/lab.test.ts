@@ -107,6 +107,14 @@ test('saved plans enforce actor scope, typed references and immutable revisions'
   assert.deepEqual(scenario.setup.environment, environment);
   assert.equal(lab.snapshot().environments[0]?.actors[0]?.address, environment.actors[0]?.address);
   assert.deepEqual(lab.snapshot().history, []);
+  const remove=(resource:string,id:string,version?:number)=>cmd('remove',{resource,id,version});
+  await assert.rejects(remove('artifact',artifact.id),/dependent/);
+  await assert.rejects(remove('environment',environment.id),/dependent/);
+  await assert.rejects(remove('scenario',scenario.id,1),/changed/);
+  await remove('scenario',scenario.id,3);
+  await remove('environment',environment.id);
+  await remove('artifact',artifact.id);
+  assert.equal(service.list().artifacts.length,0);
 });
 
 test('private controls require loopback origin, current session and unique request IDs', async (t) => {

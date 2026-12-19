@@ -1,13 +1,13 @@
 // Only reset Playwright's private database after recovering interrupted runs.
-import { existsSync, rmSync } from 'node:fs';
+import { globSync, rmSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Lab } from '../dist/core/lab.js';
 import { PlaygroundStore } from '../dist/core/playground-store.js';
 
 const dir = '.cache/playground-e2e';
-const sessions = dir + '/sessions.sqlite';
-if (existsSync(sessions)) {
-  const artifacts = new PlaygroundStore(dir);
+for (const sessions of globSync([dir + '/sessions.sqlite', dir + '/projects/*/sessions.sqlite'])) {
+  const artifacts = new PlaygroundStore(dirname(sessions));
   try {
     await new Lab(artifacts).close();
   } finally {

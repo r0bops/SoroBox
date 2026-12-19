@@ -1,8 +1,12 @@
+import { importTestnet } from './testnet-import.js';
+import { loadExamples } from './example-loader.js';
 import { localHeaders, localRequest } from './local-api.js';
 import type { Lab } from './lab.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { PlaygroundError } from './playground-errors.js';
 import type { PlaygroundService } from './playground-service.js';
+import type { Projects, ProjectScope } from './projects.js';
+import { parseProject, PROJECT_LIMIT } from './project-file.js';
 import {
   PLAYGROUND_BACKEND_PROTOCOL,
   PLAYGROUND_MAX_BYTES,
@@ -104,7 +108,9 @@ function readBoundedBody(req: IncomingMessage, maxBytes: number): Promise<Buffer
             413,
             maxBytes === PLAYGROUND_MAX_BYTES
               ? 'The artifact exceeds the 1 MiB (1,048,576-byte) limit.'
-              : 'This action exceeds the 128 KiB limit.',
+              : maxBytes === PROJECT_LIMIT
+                ? 'Project files are limited to 32 MiB.'
+                : 'This action exceeds the 128 KiB limit.',
             'Reduce the request size and retry.',
             { maxBytes, receivedBytes: total },
           ),
@@ -152,7 +158,7 @@ function unavailableError(): PlaygroundError {
     'PLAYGROUND_UNAVAILABLE',
     403,
     'This server is read-only. The local playground service is not enabled.',
-    'Start the playground with "npm run dev:playground" and open http://127.0.0.1:5191/sandbox#/new/contracts.',
+    'Start the playground with "npm run dev:playground" and open http://127.0.0.1:5191/sandbox/contracts.',
   );
 }
 
@@ -165,7 +171,11 @@ function decodeFileName(raw: string | undefined): string {
   }
 }
 
-export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
+export function playgroundMiddleware(
+  defaultService?: PlaygroundService,
+  defaultLab?: Lab,
+  projects?: Projects,
+) {
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const path = requestPath(req);
     if (path !== PREFIX && !path.startsWith(`${PREFIX}/`)) {
@@ -181,12 +191,28 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
           'FORBIDDEN',
           403,
           'The playground API failed the local origin check.',
-          'Open the playground through a loopback address such as http://127.0.0.1:5191/sandbox#/new/contracts.',
+          'Open the playground through a loopback address such as http://127.0.0.1:5191/sandbox/contracts.',
         ),
       );
       return;
     }
 
+    let scope: ProjectScope | undefined;
+    const projectId = headerText(req, 'x-sorobox-project');
+    const projectPath = PREFIX + '/projects';
+    try {
+      if (projects && req.method === 'GET' && path === projectPath)
+        return sendJson(res, 200, { projects: projects.list() });
+      scope = projects?.scope(projectId);
+    } catch {
+      req.resume();
+      return sendError(
+        res,
+        new PlaygroundError('PROJECT_NOT_FOUND', 404, 'Project unavailable.', 'Open another workspace.'),
+      );
+    }
+    const service = scope?.service ?? defaultService;
+    const lab = scope?.lab ?? defaultLab;
     if (service && req.method === 'GET') {
       try {
         await service.ready;
@@ -198,6 +224,52 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
             503,
             'Catalog initialization failed.',
             'Check local storage and restart the playground.',
+          ),
+        );
+      }
+    }
+    if (path === projectPath || path.startsWith(projectPath + '/')) {
+      if (!projects || !scope || !lab) return sendError(res, unavailableError());
+      try {
+        if (
+          req.method === 'GET' &&
+          (path === projectPath + '/export' || path === projectPath + '/export-with-reports')
+        )
+          return sendJson(res, 200, projects.export(scope, path.endsWith('-with-reports')));
+        const archive = /^\/api\/playground\/projects\/reports\/(\d+)$/.exec(path);
+        if (req.method === 'GET' && archive) {
+          const report = scope.archives[Number(archive[1])];
+          if (!report)
+            throw new PlaygroundError(
+              'NOT_FOUND',
+              404,
+              'Archived report unavailable.',
+              'Refresh the project.',
+            );
+          return sendJson(res, 200, { report, steps: lab.archiveDraft(report) });
+        }
+        if (
+          req.method !== 'POST' ||
+          path !== projectPath ||
+          !originAllowed(req) ||
+          headerText(req, 'x-sorobox-session') !== lab.csrf ||
+          req.headers['content-type'] !== 'application/json'
+        ) {
+          req.resume();
+          throw new PlaygroundError('FORBIDDEN', 403, 'Invalid project request.', 'Reload the playground.');
+        }
+        const raw = await readBoundedBody(req, PROJECT_LIMIT);
+        const file = parseProject(raw.toString('utf8'));
+        return sendJson(res, 201, await projects.create(file));
+      } catch (error) {
+        if (error instanceof PlaygroundError) return sendError(res, error);
+        return sendError(
+          res,
+          new PlaygroundError(
+            'INVALID_PROJECT',
+            422,
+            'Could not restore this project. Check the file and local storage.',
+            'Open a valid SoroBox project file.',
           ),
         );
       }
@@ -223,7 +295,17 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
       }
       try {
         if (get) {
-          if (path === base) return sendJson(res, 200, { ...lab.snapshot(), csrf: lab.csrf });
+          if (path === base)
+            return sendJson(res, 200, {
+              ...lab.snapshot(),
+              csrf: lab.csrf,
+              archives: scope?.archives.map(({ name, state, started }, index) => ({
+                name,
+                state,
+                started,
+                index,
+              })),
+            });
           return sendJson(res, 200, { run: lab.report(path.slice(base.length + 1)) });
         }
         if (req.method !== 'POST' || path !== base || req.headers['content-type'] !== 'application/json') {
@@ -257,6 +339,32 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
             'Secret keys are forbidden.',
             'Choose a sandbox actor.',
           );
+        if ('action' in data && data.action === 'remove' && scope && projects) {
+          const target = data as Record<string, unknown>;
+          if (target.resource === 'archive') {
+            projects.deleteArchive(scope, target.index as number, target.started as string);
+            return sendJson(res, 200, {});
+          }
+          if (
+            (target.resource === 'environment' || target.resource === 'artifact') &&
+            typeof target.id === 'string' &&
+            scope.archives.some((r) => JSON.stringify(r).includes(String(target.id)))
+          )
+            throw new PlaygroundError(
+              'CONFLICT',
+              409,
+              'An imported report still needs this resource.',
+              'Delete the imported report first.',
+            );
+        }
+        if ('action' in data && data.action === 'importTestnet') {
+          const imported = await importTestnet(service, 'contract' in data ? data.contract : undefined);
+          return sendJson(res, 200, { imported });
+        }
+        if ('action' in data && data.action === 'loadExamples') {
+          await loadExamples(service, 'digests' in data ? data.digests : undefined);
+          return sendJson(res, 200, {});
+        }
         const result = await lab.command(data);
         return sendJson(res, 200, result);
       } catch (error) {
@@ -290,7 +398,7 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
               'FORBIDDEN',
               403,
               'The playground API host did not match the local server.',
-              'Open the playground through http://127.0.0.1:5191/sandbox#/new/contracts.',
+              'Open the playground through http://127.0.0.1:5191/sandbox/contracts.',
             ),
           );
           return;
@@ -325,7 +433,7 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
               'FORBIDDEN',
               403,
               'The playground save request failed the local origin check.',
-              'Open the playground through http://127.0.0.1:5191/sandbox#/new/contracts and use the Upload WASM control.',
+              'Open the playground through http://127.0.0.1:5191/sandbox/contracts and use the Upload WASM control.',
             ),
           );
           return;
@@ -461,7 +569,7 @@ export function playgroundMiddleware(service?: PlaygroundService, lab?: Lab) {
             'FORBIDDEN',
             403,
             'The playground API host did not match the local server.',
-            'Open the playground through http://127.0.0.1:5191/sandbox#/new/contracts.',
+            'Open the playground through http://127.0.0.1:5191/sandbox/contracts.',
           ),
         );
         return;
