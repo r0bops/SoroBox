@@ -1,0 +1,45 @@
+name: SoroBox checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      # No private worker, external WASM, signing keys or public RPC required.
+      - name: Check evidence decoding, cleanup rules, relay and token math
+        run: node --test dist/core/{lab-debug,lab-recovery,host-reads,token-units}.test.js ops/fixtures/integrity.test.mjs
+      - name: Test desktop launch configuration and isolated API
+        run: node --test desktop/backend.test.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Check public pages, docs, themes and navigation
+        run: npx playwright test tests/docs.spec.ts tests/home.spec.ts tests/theme.spec.ts --workers=2
+
+  windows-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.16.0
+      - run: node --test desktop/backend.test.mjs
