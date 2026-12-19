@@ -1,0 +1,292 @@
+.workspace .files-view,
+.workspace .settings-view {
+  display: grid;
+  flex: none;
+  align-content: start;
+  gap: 20px;
+  padding: 24px;
+}
+.desktop.workspace :is(.files-view, .settings-view) {
+  padding: 0 0 24px;
+}
+.workspace .files-drop,
+.workspace .files-list,
+.settings-view section {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  min-width: 0;
+}
+.workspace .files-drop {
+  display: flex;
+  padding: 24px;
+  align-items: center;
+  gap: 18px;
+  border: 1px dashed var(--border);
+}
+.workspace .files-drop.dragging {
+  outline: 2px solid var(--highlight);
+  background: var(--tint);
+}
+.files-drop > div {
+  flex: 1;
+}
+.files-drop p {
+  max-width: 64ch;
+}
+.workspace .files-drop > i {
+  color: var(--highlight);
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 12px;
+  width: 48px;
+  height: 48px;
+}
+.workspace button.file-upload,
+.workspace .settings-view button.pref-primary {
+  justify-content: center;
+  border-radius: 7px;
+  background: var(--action);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 620;
+  padding: 10px 14px;
+}
+.workspace button.file-upload:hover,
+.workspace .settings-view button.pref-primary:hover {
+  background: #ff953e;
+}
+.files-bar {
+  display: flex;
+  gap: 10px;
+  padding: 16px 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.workspace .files-bar h2 {
+  margin-right: auto;
+}
+.files-bar h2 span {
+  color: var(--muted);
+  font:
+    12px 'Geist Mono Variable',
+    monospace;
+  padding-left: 12px;
+}
+.files-bar input,
+.files-bar select {
+  background: var(--editor);
+  color: var(--fg);
+  border: 1px solid var(--edge);
+  padding: 9px 11px;
+  border-radius: 6px;
+  font: 13px var(--font);
+  min-width: 0;
+}
+.workspace .files-empty {
+  border-top: 1px solid var(--edge);
+  padding: 64px 22px;
+  text-align: center;
+}
+.workspace .files-empty i {
+  color: var(--muted);
+  width: 33px;
+  height: 33px;
+  margin: 0 auto 16px;
+}
+.workspace .files-list .file-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) 102px 90px 16px;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--edge);
+  padding: 16px 20px;
+}
+.workspace .file-row i:first-child {
+  color: var(--highlight);
+}
+.workspace .file-row time,
+.file-row i:last-child {
+  color: var(--muted);
+  font-size: 12px;
+}
+.file-window {
+  width: min(760px, 94vw);
+}
+.file-preview {
+  max-height: 45dvh;
+  min-height: 140px;
+  margin: 0;
+  padding: 16px;
+  background: var(--editor);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font:
+    13px/1.65 'Geist Mono Variable',
+    monospace;
+}
+.file-window.maximized .file-preview {
+  max-height: calc(94dvh - 235px);
+}
+.file-window footer {
+  flex-wrap: wrap;
+}
+.file-window button.file-remove {
+  margin-right: auto;
+  color: var(--negative);
+}
+
+.settings-view {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  max-width: 1240px;
+}
+.settings-column {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  min-width: 0;
+}
+.settings-view section {
+  padding: 20px;
+}
+.settings-view h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 16px;
+}
+.settings-view h2 i {
+  color: var(--highlight);
+}
+.pref-row,
+.shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 0;
+  border-top: 1px solid var(--edge);
+}
+.pref-row:last-child,
+.shortcut:last-child {
+  padding-bottom: 0;
+}
+.pref-label {
+  flex: 1 1 168px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pref-label b {
+  font-weight: 550;
+}
+.settings-view .pref-label p {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.choices,
+.pref-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.choices {
+  background: var(--editor);
+  padding: 3px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  gap: 3px;
+}
+.workspace .settings-view button {
+  background: var(--control);
+  border: 1px solid var(--edge);
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.workspace .settings-view button:hover {
+  border-color: var(--highlight);
+}
+.workspace .choices button {
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 6px 10px;
+}
+.workspace .choices button[aria-pressed='true'] {
+  color: var(--highlight);
+  background: var(--tint);
+}
+.pref-actions {
+  margin-top: 16px;
+}
+.storage-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.storage-stat strong {
+  font-size: 27px;
+  font-weight: 550;
+  letter-spacing: -0.7px;
+}
+.storage-stat span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.shortcut {
+  font-size: 13px;
+  padding-block: 11px;
+}
+.workspace .shortcut kbd {
+  font-size: 12px;
+}
+@media (max-width: 1170px) {
+  .settings-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 820px) {
+  .pref-sidebar {
+    display: none;
+  }
+  .files-bar h2 {
+    flex-basis: 100%;
+  }
+  .files-bar input {
+    flex: 1;
+    width: 100px;
+  }
+  .workspace .files-drop {
+    flex-wrap: wrap;
+    padding: 18px;
+  }
+  .workspace .files-drop > div {
+    flex: 1 1 200px;
+  }
+  .workspace .files-drop > i {
+    display: none;
+  }
+  .workspace .files-view,
+  .workspace .settings-view {
+    padding: 15px;
+    gap: 15px;
+  }
+  .workspace .files-list .file-row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 9px;
+    padding: 15px;
+  }
+  .files-bar,
+  .settings-view section {
+    padding: 15px;
+  }
+  .file-row time {
+    display: none;
+  }
+}
