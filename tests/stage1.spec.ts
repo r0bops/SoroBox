@@ -1,17 +1,44 @@
 import { expect, test } from '@playwright/test';
 
+test('all nine Stage 1 steps fit on a phone in both layouts', async ({ page }) => {
+  for (const layout of ['new', 'desktop']) {
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/sandbox#/' + layout + '/stage1');
+      await expect(page).toHaveURL('/demo/playground/stage1');
+      const steps = page.locator('.stage-sequence button');
+      await expect(steps).toHaveCount(9);
+      await expect(page.getByText(/Reading local results/)).toHaveCount(0);
+      for (const step of await steps.all()) {
+        const bounds = (await step.boundingBox())!;
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+        expect(await step.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+      await steps.nth(3).click();
+      await expect(page.locator('.stage-detail h2')).toHaveText('Simulate a write');
+    }
+  }
+});
+
 test('ordinary preview is read-only and opening Stage 1 never seeds the workspace', async ({
   page,
   request,
 }) => {
   expect((await request.post('/api/stage1')).status()).toBe(405);
-  await page.goto('/#/new/overview');
-  await page.getByRole('button', { name: 'Test private sandbox' }).click();
+  await page.goto('/demo');
+  await page.getByRole('link', { name: 'Open Statebox tests' }).click();
+  await expect(page).toHaveURL('/demo/playground/stage1');
+  await expect(page.getByRole('button', { name: 'Test private sandbox' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await expect(page.getByText(/Read-only view/)).toBeVisible();
   await expect(page.locator('.stage-sequence button')).toHaveCount(9);
   await expect(page.getByRole('button', { name: /Run again|Run Stage 1/ })).toHaveCount(0);
-  await page.getByRole('navigation').getByRole('button', { name: 'Overview' }).click();
-  await expect(page.locator('.summary small')).toHaveText(Array(6).fill('0'));
+  await page.getByRole('button', { name: 'Exit demo' }).click();
+  await expect(page).toHaveURL('/sandbox');
+  await expect(page.locator('.summary small')).toHaveText(Array(7).fill('0'));
 });
 
 test('a stopped run stays separate from older successful readings and receipts', async ({ page }) => {
@@ -41,7 +68,7 @@ test('a stopped run stays separate from older successful readings and receipts',
   };
   await page.route('**/api/stage1', (route) => route.fulfill({ json: { enabled: true, run, lastPassed } }));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#/new/stage1');
+  await page.goto('/demo/playground/stage1');
   await expect(page.locator('.stage-detail h2')).toHaveText('Start workers');
   await expect(page.locator('.stage-inspector')).toContainText('stopped');
   await page.getByText('Review last pass').click();
@@ -59,7 +86,7 @@ test('a stopped run stays separate from older successful readings and receipts',
 
 test('an empty machine offers a test without displaying sample results', async ({ page }) => {
   await page.route('**/api/stage1', (route) => route.fulfill({ json: { enabled: true, run: null } }));
-  await page.goto('/#/new/stage1');
+  await page.goto('/demo/playground/stage1');
   await expect(page.getByText('Run Stage 1', { exact: true })).toBeVisible();
   await expect(page.locator('.stage-sequence small')).toHaveText(Array(9).fill('—'));
   await page.getByText('Next step').click();
@@ -93,7 +120,7 @@ test('live logs update, filter issues and copy only the visible run', async ({ p
       },
     });
   });
-  await page.goto('/#/new/stage1');
+  await page.goto('/demo/playground/stage1');
   const logs = page.getByRole('log');
   await expect(logs).toContainText('Starting workers');
   await expect(logs).toContainText('getLatestLedger');
@@ -146,7 +173,7 @@ test('manual creation starts empty and only the run button executes the next ste
     return route.fulfill({ status: 202, json: {} });
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#/new/stage1');
+  await page.goto('/demo/playground/stage1');
   await page.getByText('New manual run').click();
   await expect(page.getByRole('dialog')).toContainText('No XLM or real money moves');
   await expect(page.getByLabel('Set value')).toHaveAccessibleDescription(/Replaces the number/);
@@ -193,4 +220,22 @@ test('manual creation starts empty and only the run button executes the next ste
   await page.getByText('Stop & clean up').click();
   await expect(page.locator('.stage-info')).toContainText('Stopped');
   expect(actions).toEqual(['manual', 'advance', 'stop']);
+});
+
+test('Statebox tests and CLI reports are absent from personal projects, including search', async ({
+  page,
+}) => {
+  await page.goto('/sandbox/settings');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+  await expect(page.getByText(/Stage 1|Checkpoint 1|Test private sandbox/i)).toHaveCount(0);
+  for (const name of ['Search workspace', 'Local workspace', 'Help']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).not.toContainText(/Stage 1|Checkpoint 1|Test private sandbox/i);
+    await dialog.getByLabel('Close').click();
+  }
+  await page.goto('/sandbox#/new/stage1');
+  await expect(page).toHaveURL('/demo/playground/stage1');
+  await expect(page.locator('.stage-sequence button')).toHaveCount(9);
 });

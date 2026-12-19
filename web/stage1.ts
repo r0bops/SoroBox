@@ -204,10 +204,6 @@ export function stage1() {
 
   function renderSelection() {
     steps.forEach((row, index) => row.setAttribute('aria-pressed', String(index === selected)));
-    const active = steps[selected];
-    if (list.scrollWidth > list.clientWidth) {
-      list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
-    }
     const controls = box('actions');
     const back = action('Previous', () => select(selected - 1));
     const next = action(run?.manual ? 'View next' : 'Next step', () => select(selected + 1));
