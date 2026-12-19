@@ -1,0 +1,308 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -30,9 +30,9 @@
+ # `recording_mode` is required for `invoke_host_function_in_recording_mode`,
+ # the host primitive that powers `simulateTransaction`. The feature has no
+ # transitive dep cost, just unlocks more code paths in env-host.
+-soroban-env-host = { version = "25.0.1", features = ["testutils", "recording_mode"] }
+-soroban-sdk = { version = "25.3.0", features = ["testutils"] }
+-soroban-ledger-snapshot = "25.3.0"
++soroban-env-host = { version = "30.0.1", features = ["testutils", "recording_mode"] }
++soroban-sdk = { version = "30.0.0", features = ["testutils"] }
++soroban-ledger-snapshot = "30.0.0"
+ stellar-strkey = "0.0.16"
+ # Deterministic ed25519 keypair derivation for the pre-funded test
+ # accounts the fork mints at build time. Used in `src/test_accounts.rs`.
+--- a/src/source.rs
++++ b/src/source.rs
+@@ -53,6 +53,7 @@
+ /// `live_until` ledger hint from the RPC. Storing bytes (not a parsed
+ /// `LedgerEntry` wrapped in `Rc`) is what gives the source its
+ /// `Send + Sync` guarantee — see the module-level docs.
++pub(crate) type ForkCache = BTreeMap<LedgerKey, Option<CachedBytes>>;
+ type CachedBytes = (Vec<u8>, Option<u32>);
+ 
+ /// A [`SnapshotSource`] backed by a Soroban RPC + local cache.
+@@ -71,6 +72,7 @@
+ /// `Rc` never escapes its caller's thread.
+ pub struct RpcSnapshotSource {
+     cache: Mutex<BTreeMap<LedgerKey, Option<CachedBytes>>>,
++    changes: Mutex<Vec<serde_json::Value>>,
+     client: Arc<RpcClient>,
+     fetch_count: AtomicU32,
+     fetch_mode: FetchMode,
+@@ -88,11 +90,31 @@
+ };
+ 
+ impl RpcSnapshotSource {
++    pub(crate) fn checkpoint(&self) -> Option<ForkCache> {
++        let cache = self.cache.lock().ok()?;
++        let size: usize = cache
++            .iter()
++            .map(|(k, v)| {
++                k.to_xdr(Limits::none()).map_or(0, |b| b.len())
++                    + v.as_ref().map_or(0, |(b, _)| b.len())
++            })
++            .sum();
++        (cache.len() <= 20000 && size <= 16 * 1024 * 1024).then(|| cache.clone())
++    }
++    pub(crate) fn restore(&self, cache: &ForkCache) {
++        *self.cache.lock().unwrap() = cache.clone();
++        self.changes.lock().unwrap().clear();
++    }
++    pub(crate) fn last_changes(&self) -> Vec<serde_json::Value> {
++        self.changes.lock().unwrap().clone()
++    }
++
+     /// Wrap the given RPC client. `Arc` so the source can be cloned cheaply
+     /// and shared with other harnesses (e.g. a pre-warmer).
+     pub fn new(client: Arc<RpcClient>) -> Self {
+         Self {
+             cache: Mutex::new(BTreeMap::new()),
++            changes: Mutex::new(Vec::new()),
+             client,
+             fetch_count: AtomicU32::new(0),
+             fetch_mode: FetchMode::Strict,
+@@ -211,6 +233,16 @@
+         I: IntoIterator<Item = soroban_env_host::e2e_invoke::LedgerEntryChange>,
+     {
+         let mut cache = self.cache.lock().expect("cache mutex poisoned");
++        use base64::{engine::general_purpose::STANDARD as B64, Engine};
++        use sha2::{Digest, Sha256};
++        let mut evidence_log = self.changes.lock().unwrap();
++        evidence_log.clear();
++        let evidence = |item: Option<&CachedBytes>| {
++            item.map(|(b,ttl)| {
++            serde_json::json!({"ttl":ttl, "xdr": if b.len()<=32768 {Some(B64.encode(b))} else {None},
++                              "sha256":format!("{:x}",Sha256::digest(b))})
++        })
++        };
+         let mut applied: u32 = 0;
+         for change in changes {
+             if change.read_only {
+@@ -218,6 +250,8 @@
+             }
+             let key = LedgerKey::from_xdr(&change.encoded_key, Limits::none())
+                 .unwrap_or_else(|e| panic!("apply_changes: bad LedgerKey from host: {e}"));
++            let before = cache.get(&key).and_then(|x| x.clone());
++            let previous_key = key.clone();
+             match change.encoded_new_value {
+                 Some(bytes) => {
+                     let live_until = change.ttl_change.as_ref().map(|t| t.new_live_until_ledger);
+@@ -227,6 +261,11 @@
+                     cache.insert(key, None);
+                 }
+             }
++            let after = cache.get(&previous_key).and_then(|v| v.as_ref());
++            if before.as_ref() != after {
++                evidence_log.push(serde_json::json!({"key":B64.encode(&change.encoded_key),
++                    "before":evidence(before.as_ref()),"after":evidence(after)}));
++            }
+             applied = applied.saturating_add(1);
+         }
+         applied
+--- a/src/server/actor.rs
++++ b/src/server/actor.rs
+@@ -56,6 +56,11 @@
+ /// command surface explicit and `Debug`-printable for tracing.
+ #[derive(Debug)]
+ pub(crate) enum Command {
++    SoroBox {
++        action: String,
++        id: String,
++        reply: oneshot::Sender<serde_json::Value>,
++    },
+     /// Snapshot of network metadata captured at fork-build time. No
+     /// upstream call.
+     GetNetwork {
+@@ -371,8 +376,44 @@
+     // don't have to make `TxReceipt: Send` or wrap in Arc/Mutex.
+     let mut receipts: HashMap<[u8; 32], TxReceipt> = HashMap::new();
+ 
++    use soroban_sdk::testutils::Ledger as _;
++    let mut checkpoints = HashMap::new();
+     while let Some(cmd) = rx.blocking_recv() {
+         match cmd {
++            Command::SoroBox { action, id, reply } => {
++                use serde_json::json;
++                let source = env.snapshot_source();
++                let value = match action.as_str() {
++                    "features" => json!({"version":1, "signed":signed()}),
++                    "changes" => json!({"changes":source.last_changes()}),
++                    "save"
++                        if checkpoints.len() < 4
++                            && id.len() == 36
++                            && !checkpoints.contains_key(&id) =>
++                    {
++                        if let Some(cache) = source.checkpoint() {
++                            checkpoints
++                                .insert(id, (cache, env.env().ledger().get(), receipts.clone()));
++                            json!({"ok":true,"sequence":env.ledger_sequence(),"timestamp":env.ledger_close_time().to_string()})
++                        } else {
++                            json!({"ok":false})
++                        }
++                    }
++                    "restore" => {
++                        if let Some((cache, info, old)) = checkpoints.get(&id) {
++                            source.restore(cache);
++                            env.env().ledger().set(info.clone());
++                            receipts = old.clone();
++                            json!({"ok":true})
++                        } else {
++                            json!({"ok":false})
++                        }
++                    }
++                    "delete" => json!({"ok":checkpoints.remove(&id).is_some()}),
++                    _ => json!({"ok":false}),
++                };
++                let _ = reply.send(value);
++            }
+             Command::GetNetwork { reply } => {
+                 let passphrase = env
+                     .passphrase()
+@@ -494,7 +535,7 @@
+     // non-root authorizations (per the host's terminology). Callers
+     // who want to enforce specific signed entries can use
+     // `sendTransaction` in v0.6 with explicit auth.
+-    let auth_mode = RecordingInvocationAuthMode::Recording(false);
++    let auth_mode = authorization(env, &host_function, &source_account);
+ 
+     let mut diagnostic_events: Vec<DiagnosticEvent> = Vec::new();
+     let result = invoke_host_function_in_recording_mode(
+@@ -578,7 +619,7 @@
+     let snapshot_source: Rc<dyn SnapshotSource> = env.snapshot_source().clone();
+     let ledger_info = env.env().ledger().get();
+     let budget = Budget::default();
+-    let auth_mode = RecordingInvocationAuthMode::Recording(false);
++    let auth_mode = authorization(env, &host_function, &source_account);
+ 
+     let mut diagnostic_events: Vec<DiagnosticEvent> = Vec::new();
+     let invoke_result = invoke_host_function_in_recording_mode(
+@@ -667,7 +708,10 @@
+ /// matters because clients build their own hash from the envelope
+ /// they sent and use it as the lookup key. A raw envelope hash would
+ /// be internally consistent but invisible to those clients.
+-fn canonical_tx_hash(envelope_bytes: &[u8], network_id: &[u8; 32]) -> Result<[u8; 32], String> {
++pub(crate) fn canonical_tx_hash(
++    envelope_bytes: &[u8],
++    network_id: &[u8; 32],
++) -> Result<[u8; 32], String> {
+     let envelope = TransactionEnvelope::from_xdr(envelope_bytes, Limits::none())
+         .map_err(|e| format!("envelope decode for hash: {e}"))?;
+     let tagged = match envelope {
+@@ -820,3 +864,62 @@
+     }
+     s
+ }
++
++pub(crate) fn signed() -> bool {
++    std::env::var("SOROBOX_SIGNED").as_deref() == Ok("1")
++}
++
++// The envelope signature authenticates only the source. Discover its call
++// tree on a throwaway host, then execute again under Soroban enforcement.
++// Never approve another address or pass recording-mode writes to the cache.
++fn authorization(
++    env: &crate::ForkedEnv,
++    function: &HostFunction,
++    source: &AccountId,
++) -> RecordingInvocationAuthMode {
++    use soroban_env_host::xdr::SorobanCredentials;
++    use soroban_sdk::testutils::Ledger as _;
++    let recording = RecordingInvocationAuthMode::recording(false, false);
++    if !signed() {
++        return recording;
++    }
++    let rec = invoke_host_function_in_recording_mode(
++        &Budget::default(),
++        false,
++        function,
++        source,
++        recording,
++        env.env().ledger().get(),
++        env.snapshot_source().clone(),
++        [0u8; 32],
++        &mut Vec::new(),
++    );
++    // A contract rejection can roll back the recorded auth tree. Still
++    // enforce the verified source's exact root call so a downstream
++    // contract error isn't masked by an empty auth list. Never synthesize
++    // authorization for other addresses or any sub-invocations.
++    if rec
++        .as_ref()
++        .is_ok_and(|r| r.invoke_result.is_err() && r.auth.is_empty())
++    {
++        if let HostFunction::InvokeContract(args) = function {
++            use soroban_env_host::xdr::{SorobanAuthorizedFunction, SorobanAuthorizedInvocation};
++            return RecordingInvocationAuthMode::Enforcing(vec![SorobanAuthorizationEntry {
++                credentials: SorobanCredentials::SourceAccount,
++                root_invocation: SorobanAuthorizedInvocation {
++                    function: SorobanAuthorizedFunction::ContractFn(args.clone()),
++                    sub_invocations: Default::default(),
++                },
++            }]);
++        }
++    }
++    let authorized = rec
++        .map(|r| {
++            r.auth
++                .into_iter()
++                .filter(|a| matches!(a.credentials, SorobanCredentials::SourceAccount))
++                .collect()
++        })
++        .unwrap_or_default();
++    RecordingInvocationAuthMode::Enforcing(authorized)
++}
+--- a/src/server/handlers.rs
++++ b/src/server/handlers.rs
+@@ -76,6 +76,15 @@
+     req: &JsonRpcRequest,
+ ) -> Result<serde_json::Value, JsonRpcError> {
+     match req.method.as_str() {
++        "soroboxState" => {
++            let action = req.params["action"].as_str().unwrap_or("").to_owned();
++            let id = req.params["id"].as_str().unwrap_or("").to_owned();
++            state
++                .actor
++                .send(|reply| Command::SoroBox { action, id, reply })
++                .await
++                .map_err(|e| JsonRpcError::internal_error(e.to_string()))
++        }
+         "getHealth" => handle_get_health(state).await,
+         "getVersionInfo" => handle_get_version_info(state).await,
+         "getNetwork" => handle_get_network(state).await,
+@@ -355,6 +364,34 @@
+         )));
+     }
+     let op: &Operation = &operations[0];
++    if crate::server::actor::signed() {
++        use ed25519_dalek::{Signature, VerifyingKey};
++        use sha2::{Digest, Sha256};
++        let invalid = || {
++            JsonRpcError::invalid_params(
++                "SoroBox authorization: invalid or missing source signature",
++            )
++        };
++        let TransactionEnvelope::Tx(v1) = env else {
++            return Err(invalid());
++        };
++        let MuxedAccount::Ed25519(key) = &source else {
++            return Err(invalid());
++        };
++        if op.source_account.is_some() || v1.signatures.len() != 1 {
++            return Err(invalid());
++        }
++        let network = Sha256::digest(b"Test SDF Network ; September 2015").into();
++        let bytes = env.to_xdr(Limits::none()).map_err(|_| invalid())?;
++        let hash =
++            crate::server::actor::canonical_tx_hash(&bytes, &network).map_err(|_| invalid())?;
++        let sig =
++            Signature::from_slice(v1.signatures[0].signature.as_slice()).map_err(|_| invalid())?;
++        VerifyingKey::from_bytes(&key.0)
++            .map_err(|_| invalid())?
++            .verify_strict(&hash, &sig)
++            .map_err(|_| invalid())?;
++    }
+ 
+     let invoke_op = match &op.body {
+         OperationBody::InvokeHostFunction(ihf) => ihf,

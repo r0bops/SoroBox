@@ -11,6 +11,7 @@ fi
 
 npm run build
 bash ops/setup-fork.sh
+bash ops/setup-playground.sh
 bash ops/setup-fixture.sh
 
 command -v docker >/dev/null || { echo "docker is required" >&2; exit 1; }
