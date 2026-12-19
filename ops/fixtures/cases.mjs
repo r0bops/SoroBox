@@ -46,6 +46,21 @@ function scenarioSumStep(id, values, expected) {
 
 const zeroBytes65 = '11'.repeat(65);
 
+// A plain source signature must never authorize a contract wallet. The
+// positive contract-credential checks are tracked separately below.
+const walletFunds = { alias:'Funds', fixture:'SB5', deployer:'Admin' };
+const walletProtection = [
+  { op:'apply', phase:'apply', deployment:'Funds', name:'fund_wallet', fn:'initialize', args:[contract('Wallet'),i128(100)], expectResult:VOID },
+  { op:'simulate', phase:'simulate', deployment:'Funds', name:'source_cannot_spend_wallet_funds', fn:'transfer', args:[contract('Wallet'),addr('Admin'),i128(1)], expectFailure:true, expectError:{domain:'authorization'} },
+  { op:'read', phase:'assert', deployment:'Funds', name:'wallet_funds_unchanged', fn:'balance', args:[contract('Wallet')], expectResult:i128(100) },
+];
+
+const tokenState = (phase) => [
+  { op:'read',phase:'assert',deployment:'V1',fn:'total_supply',args:[],name:phase+'_supply',expectResult:i128(100) },
+  { op:'read',phase:'assert',deployment:'V1',fn:'get_admin',args:[],name:phase+'_admin',expectResult:optSome('address',T('address',actorAddress('Admin'))) },
+  { op:'read',phase:'assert',deployment:'V1',fn:'balance',args:[addr('Admin')],name:phase+'_balance',expectResult:i128(100) },
+];
+
 export const CASES = {
   SB1: {
     sessions: [
@@ -77,10 +92,9 @@ export const CASES = {
     ],
   },
   SB2: {
-    staticChecks: [
-      { phase: 'deploy', name: 'negative_no_worker_launched', status: 'PASS', reason: 'Protocol 28 metadata on a Protocol 25 backend is rejected during inspection; no worker was launched.' },
-      { phase: 'deploy', name: 'not_native_protocol28_evidence', status: 'PASS', reason: 'Negative rejection only; no native Protocol 28 runtime claim.' },
-    ],
+    sessions:[{name:'Metadata28',deployments:[{alias:'State',fixture:'SB2',deployer:'Alice'}],operations:[
+      {op:'read',phase:'assert',fn:'get',name:'metadata_probe_28',expectResult:u64(0)}
+    ]}],
   },
   SB3: {
     sessions: [{
@@ -109,11 +123,13 @@ export const CASES = {
   },
   SB5: {
     sessions: [{
-      name: 'twoActorBalances',
+      name: 'twoActorBalances', signed: true,
       actors: [{ name: 'Alice', xlm: '1000' }, { name: 'Bob', xlm: '1000' }],
       deployments: [{ alias: 'Balances', fixture: 'SB5', deployer: 'Alice' }],
       operations: [
         { op: 'apply', phase: 'apply', name: 'initialize_alice_1000', fn: 'initialize', args: [addr('Alice'), i128(1000)], expectResult: VOID },
+        { op: 'simulate', phase: 'simulate', name: 'reject_wrong_signature', fn: 'transfer', actor: 'Bob', args: [addr('Alice'), addr('Bob'), i128(100)], expectFailure: true, expectError: { domain: 'authorization' } },
+        { op: 'read', phase: 'assert', name: 'wrong_signer_left_alice_1000', fn: 'balance', args: [addr('Alice')], expectResult: i128(1000) },
         { op: 'simulate', phase: 'simulate', name: 'simulate_transfer_100', fn: 'transfer', args: [addr('Alice'), addr('Bob'), i128(100)], expectResult: VOID, expectNoReceipt: true },
         { op: 'read', phase: 'assert', name: 'simulation_left_alice_1000', fn: 'balance', args: [addr('Alice')], expectResult: i128(1000) },
         { op: 'read', phase: 'assert', name: 'simulation_left_bob_0', fn: 'balance', args: [addr('Bob')], expectResult: i128(0) },
@@ -283,7 +299,7 @@ export const CASES = {
   },
   '04a': {
     sessions: [{
-      name: 'tokenFlow',
+      name: 'tokenFlow', signed: true,
       actors: [{ name: 'Admin', xlm: '1000' }, { name: 'Alice', xlm: '1000' }, { name: 'Bob', xlm: '1000' }],
       deployments: [{ alias: 'Token', fixture: '04a', deployer: 'Admin' }],
       operations: [
@@ -294,6 +310,8 @@ export const CASES = {
         { op: 'read', phase: 'assert', name: 'metadata_decimals', fn: 'decimals', args: [], expectResult: u32(0) },
         { op: 'read', phase: 'assert', name: 'metadata_name', fn: 'name', args: [], expectResult: str('Test Token') },
         { op: 'read', phase: 'assert', name: 'metadata_symbol', fn: 'symbol', args: [], expectResult: str('TEST') },
+        { op: 'simulate', phase: 'simulate', name: 'reject_wrong_signature', fn: 'transfer', actor: 'Bob', args: [addr('Alice'), addr('Bob'), i128(100)], expectFailure: true, expectError: { domain: 'authorization' } },
+        { op: 'read', phase: 'assert', name: 'wrong_signer_left_alice_1000', fn: 'balance', args: [addr('Alice')], expectResult: i128(1000) },
         { op: 'simulate', phase: 'simulate', name: 'simulate_transfer_100', fn: 'transfer', actor: 'Alice', args: [addr('Alice'), addr('Bob'), i128(100)], expectResult: VOID, expectNoReceipt: true },
         { op: 'read', phase: 'assert', name: 'simulation_left_alice_1000', fn: 'balance', args: [addr('Alice')], expectResult: i128(1000) },
         { op: 'read', phase: 'assert', name: 'simulation_left_bob_0', fn: 'balance', args: [addr('Bob')], expectResult: i128(0) },
@@ -313,15 +331,10 @@ export const CASES = {
         { op: 'read', phase: 'assert', name: 'burned_bob_100', fn: 'balance', args: [addr('Bob')], expectResult: i128(100) },
       ],
     }],
-    blocked: [{
-      phase: 'authorization',
-      name: 'verified_signature_enforcement',
-      reason: 'Trusted-local backend (soroban-fork 0.9.5) invokes with RecordingInvocationAuthMode::Recording(false); it mocks authorization and cannot prove signature or unauthorized-call enforcement. A qualified enforcing backend/credential mechanism is unavailable in this checkout.',
-    }],
   },
   '07a': {
     sessions: [{
-      name: 'upgradeableV1',
+      name: 'upgradeableV1', signed: true,
       actors: [{ name: 'Admin', xlm: '1000' }, { name: 'Other', xlm: '1000' }],
       deployments: [
         { alias: 'Oz', fixture: '07a', deployer: 'Admin', constructorArgs: [addr('Admin')] },
@@ -330,22 +343,23 @@ export const CASES = {
       operations: [
         { op: 'expect_input_reject', phase: 'simulate', name: 'reject_31_byte_hash', fn: 'upgrade', actor: 'Admin', args: [bytesN(32, '22'.repeat(31)), addr('Admin')], match: /Expected exactly 32 bytes/i },
         { op: 'simulate', phase: 'simulate', name: 'unauthorized_operator_rejected', fn: 'upgrade', actor: 'Other', args: [bytesN(32, fixtureSha('SB1')), addr('Other')], expectFailure: true, expectError: { domain: 'contract', code: 1 } },
+        { op: 'simulate', phase: 'simulate', name: 'reject_impersonated_admin', fn: 'upgrade', actor: 'Other', args: [bytesN(32, fixtureSha('SB1')), addr('Admin')], expectFailure: true, expectError: { domain: 'authorization' } },
         { op: 'apply', phase: 'apply', name: 'authorized_upgrade_receipt', fn: 'upgrade', actor: 'Admin', args: [bytesN(32, fixtureSha('SB1')), addr('Admin')], expectResult: VOID },
         { op: 'verify_code', phase: 'assert', name: 'upgrade_updates_code_identity', deployment: 'Oz', expectedSha256: fixtureSha('SB1') },
         { op: 'read', phase: 'assert', name: 'read_new_get_after_upgrade', deployment: 'Oz', fn: 'get', actor: 'Admin', args: [], expectResult: u64(0) },
         { op: 'expect_input_reject', phase: 'simulate', name: 'removed_upgrade_method_rejected', deployment: 'Oz', fn: 'upgrade', actor: 'Admin', args: [], match: /missing or unsupported/i },
       ],
     }],
-    blocked: [{ phase: 'authorization', name: 'unauthorized_signature_enforcement', reason: 'Backend runs trusted local authorization; contract argument checks reject the wrong operator but cannot prove cryptographic enforcement of an unsigned admin call.' }],
   },
   '07e': {
     sessions: [{
-      name: 'demoWallet',
+      name: 'demoWallet', signed: true,
       actors: [{ name: 'Admin', xlm: '1000' }],
-      deployments: [{ alias: 'Wallet', fixture: '07e', deployer: 'Admin', constructorArgs: [bytes('0102'), bytesN(65, zeroBytes65)] }],
+      deployments: [{ alias: 'Wallet', fixture: '07e', deployer: 'Admin', constructorArgs: [bytes('0102'), bytesN(65, zeroBytes65)] }, walletFunds],
       operations: [
         { op: 'expect_plan_reject', phase: 'deploy', name: 'reject_64_byte_public_key', deployments: [{ fixture: '07e', alias: 'BadWallet', deployer: 'Admin', constructorArgs: [bytes('0102'), bytesN(65, '11'.repeat(64))] }], match: /Expected exactly 65 bytes/i },
-        { op: 'assert_deployments', phase: 'deploy', name: 'deployed_with_no_selectable_methods', aliases: ['Wallet'] },
+        { op: 'assert_deployments', phase: 'deploy', name: 'deployed_with_no_selectable_methods', aliases: ['Wallet','Funds'] },
+        ...walletProtection,
       ],
     }],
     staticChecks: [
@@ -354,20 +368,41 @@ export const CASES = {
     blocked: [{
       phase: 'authorization',
       name: 'host_driven_check_auth_flow',
-      reason: 'No enforcing authorization backend or ephemeral credential mechanism is available: soroban-fork 0.9.5 uses RecordingInvocationAuthMode::Recording(false) and mocks auth. __check_auth cannot be exercised as an ordinary callable method; valid and invalid host-driven evidence remains open.',
+      reason: 'The signed worker enforces source accounts only. Contract wallet credentials are unsupported. __check_auth cannot be exercised as an ordinary callable method; valid and invalid host-driven evidence remains open.',
     }],
   },
   '07b': {
-    staticChecks: [{ phase: 'inspect', name: 'protocol26_rejected_on_25', status: 'EXPECTED_REJECTION', reason: 'Upload inspection rejects Protocol 26 before deployment on the Protocol 25 backend.' }],
-    blocked: [{ phase: 'deploy', name: 'qualified_protocol26_runtime', reason: 'Pinned soroban-fork 0.9.5 / soroban-env-host 25.2.2 host ceiling is Protocol 25; no qualified Protocol 26 runtime or credentials are present in this checkout.' }],
+    sessions:[{name:'SignedToken',signed:true,actors:[{name:'Admin',xlm:'50'},{name:'Bob',xlm:'50'}],
+      deployments:[{alias:'V1',fixture:'07b',deployer:'Admin',constructorArgs:[addr('Admin'),i128(100)]}],
+      operations:[
+        ...tokenState('initial'),
+        {op:'apply',phase:'apply',fn:'transfer',args:[addr('Admin'),addr('Bob'),i128(10)],name:'signed_transfer',expectResult:VOID},
+        {op:'read',phase:'assert',fn:'balance',args:[addr('Bob')],name:'recipient_balance',expectResult:i128(10)}
+      ]}],
   },
   '07c': {
-    staticChecks: [{ phase: 'inspect', name: 'protocol28_rejected_on_25', status: 'EXPECTED_REJECTION', reason: 'Upload inspection rejects Protocol 28 before deployment on the Protocol 25 backend.' }],
-    blocked: [{ phase: 'deploy', name: 'qualified_protocol28_v1_to_v2_upgrade', reason: 'Pinned soroban-fork 0.9.5 / soroban-env-host 25.2.2 host ceiling is Protocol 25; no qualified Protocol 28 runtime is available to test V1→V2 migration.' }],
+    sessions:[{name:'Migration',signed:true,actors:[{name:'Admin',xlm:'50'}],
+      deployments:[{alias:'V1',fixture:'07b',deployer:'Admin',constructorArgs:[addr('Admin'),i128(100)]},{alias:'V2',fixture:'07c',deployer:'Admin'}],
+      operations:[
+        ...['manager','migrator'].map(role=>({op:'apply',phase:'apply',deployment:'V1',fn:'grant_role',args:[addr('Admin'),sym(role),addr('Admin')],name:'grant_'+role,expectResult:VOID})),
+        ...tokenState('before_migration'),
+        ...['manager','migrator'].map(role=>({op:'read',phase:'assert',deployment:'V1',fn:'has_role',args:[addr('Admin'),sym(role)],name:'before_'+role,expectResult:optSome('u32',u32(0))})),
+        {op:'apply',phase:'apply',deployment:'V1',fn:'upgrade',args:[bytesN(32,fixtureSha('07c')),addr('Admin')],name:'upgrade_to_v2',expectResult:VOID},
+        {op:'verify_code',phase:'assert',deployment:'V1',name:'verify_v2_digest',expectedSha256:fixtureSha('07c')},
+        {op:'apply',phase:'apply',deployment:'V1',fn:'migrate',args:[addr('Admin')],name:'migrate_v2',expectResult:VOID},
+        ...tokenState('after_migration'),
+        ...['manager','migrator'].map(role=>({op:'read',phase:'assert',deployment:'V1',fn:'has_role',args:[addr('Admin'),sym(role)],name:'after_'+role,expectResult:optSome('u32',u32(0))}))
+      ]}],
   },
   '07d': {
-    staticChecks: [{ phase: 'inspect', name: 'protocol28_rejected_on_25', status: 'EXPECTED_REJECTION', reason: 'Upload inspection rejects Protocol 28 before deployment on the Protocol 25 backend.' }],
-    blocked: [{ phase: 'deploy', name: 'qualified_protocol28_multisig_account', reason: 'Pinned soroban-fork 0.9.5 / soroban-env-host 25.2.2 host ceiling is Protocol 25; no qualified Protocol 28 runtime is available for multisig policy/signer checks.' }],
+    sessions:[{name:'SmartAccount',signed:true,actors:[{name:'Admin',xlm:'50'}],
+      deployments:[{alias:'Wallet',fixture:'07d',deployer:'Admin',constructorArgs:[str('Wallet'),T('Vec<Signer>',[T('Signer',{case:'Delegated',values:[addr('Admin')]})]),T('Map<address, val>',[])]},walletFunds],
+      operations:[
+        {op:'assert_deployments',phase:'deploy',name:'smart_account_deployed',aliases:['Wallet','Funds']},
+        {op:'read',phase:'assert',deployment:'Wallet',fn:'get_context_rules_count',args:[],name:'initial_context_rule',expectResult:u32(1)},
+        ...walletProtection
+      ]}],
+    blocked:[{phase:'authorization',name:'multisig_policy_authorization',reason:'The worker verifies a single source signature. Exercising a smart account policy with sufficient and insufficient delegated credentials requires wallet-specific signing.'}],
   },
   '05b': {
     sessions: [{

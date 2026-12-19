@@ -151,31 +151,10 @@ function compareBaseline(current, baseline, item) {
         observed: false,
         reason: current?.reason,
       });
-  } else if (current?.accepted) {
-    checks.push({
-      check: 'accepted',
-      status: 'FAIL',
-      expected: false,
-      observed: true,
-      reason: 'baseline expected rejection, but upload was accepted',
-    });
-  } else if (item.id === 'SB2') {
-    checks.push({
-      check: 'rejected_protocol_28_on_25',
-      status: current?.rejectionCode === 'UNSUPPORTED_PROTOCOL' ? 'EXPECTED_REJECTION' : 'FAIL',
-      expected: 'UNSUPPORTED_PROTOCOL',
-      observed: current?.rejectionCode ?? current?.reason,
-    });
-  } else {
-    const ok = current?.rejectionCode === 'UNSUPPORTED_PROTOCOL';
-    const newerProtocol = item.requiredProtocol > manifest.baselineProtocol;
-    checks.push({
-      check: newerProtocol ? 'protocol_rejection_on_25' : 'rejection_baseline',
-      status: ok ? 'EXPECTED_REJECTION' : 'FAIL',
-      expected: 'UNSUPPORTED_PROTOCOL',
-      observed: current?.rejectionCode ?? current?.reason,
-    });
-  }
+  } else if (item.requiredProtocol>manifest.baselineProtocol) {
+    checks.push({check:'protocol_upgrade',status:current?.accepted&&current.requiredProtocol===item.requiredProtocol&&current.backendCeiling>=item.requiredProtocol?'PASS':'FAIL',
+      expected:'Accepted on the upgraded host',observed:current?.requiredProtocol});
+  } else checks.push({check:'rejection_baseline',status:current?.accepted?'FAIL':'EXPECTED_REJECTION'});
   return checks;
 }
 
@@ -569,13 +548,13 @@ async function main() {
     inspectOnly,
     baselineCommit: manifest.baselineCommit,
     baselineProtocol: manifest.baselineProtocol,
-    backendCeiling: manifest.baselineProtocol,
-    authorization: 'trusted-local (signature enforcement not verified)',
+    backendCeiling: service.backendCeiling,
+    authorization: 'Per-session authorization, trusted-local unless signed is selected',
     tools: {
       node: toolVersion('node', ['-v']),
       npm: toolVersion('npm', ['-v']),
       stellar: toolVersion('stellar', ['--version']),
-      fork: toolVersion(join(ROOT, '.cache/soroban-fork/target/debug/soroban-fork'), ['--version']),
+      fork: toolVersion(join(ROOT, '.cache/fork30/target/debug/soroban-fork'), ['--version']),
       sdk: '17.5.0',
       os: `${process.platform} ${process.arch}`,
     },

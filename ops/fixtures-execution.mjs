@@ -125,7 +125,9 @@ export async function runDeclarativeCase({
       const keys = Object.keys(value);
       if (keys.length === 1) {
         if ('actorAddress' in value) {
-          const actor = runtime.env?.actors.find((item) => item.name === value.actorAddress);
+          // A signed run replaces template addresses with temporary identities.
+          const env = runtime.run?.setup.environment.id === runtime.env?.id ? runtime.run.setup.environment : runtime.env;
+          const actor = env?.actors.find((item) => item.name === value.actorAddress);
           if (!actor) throw new Error(`unknown actor ${value.actorAddress}`);
           return actor.address;
         }
@@ -212,6 +214,7 @@ export async function runDeclarativeCase({
       const envResult = await cmd('environment', {
         environment: {
           name: session.name ?? `${fixture.id}-${sIndex + 1}`,
+          signed: session.signed === true,
           actors: session.actors ?? [{ name: 'Alice', xlm: '1000' }],
         },
       });
