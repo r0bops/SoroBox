@@ -64,9 +64,11 @@ try {
     for (const req of preset.requirements) {
       if (artifacts.some((a) => a.sha256 === req.digest)) continue;
       const item = inventory.find((i) => i.sha256 === req.digest);
-      assert(item, req.label);
+      const local = /^contracts\/wasm\/sorobox_(escrow|oracle|consumer)\.wasm$/.test(req.label);
+      assert(item || local, req.label);
+      const bytes = item ? verifyFile(process.cwd(), item) : readFileSync(req.label);
       artifacts.push(
-        (await service.saveArtifact(verifyFile(process.cwd(), item), item.id + '.wasm')).artifact,
+        (await service.saveArtifact(bytes, item ? item.id + '.wasm' : req.label.split('/').pop())).artifact,
       );
     }
     const { deployments, missing } = resolvePreset(preset.id, artifacts);

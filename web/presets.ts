@@ -1,3 +1,5 @@
+import { DIGEST } from '../src/core/example-catalog.ts';
+import quote from '../contracts/reflector-btc-usd.json' with { type: 'json' };
 import type { Argument, Actor, DeploymentPlan, Step } from '../src/core/lab-types';
 import type { PlaygroundArtifact } from '../src/core/playground-types';
 
@@ -47,20 +49,6 @@ const init = (target: string, symbol: string) =>
     T('string', symbol),
     T('string', symbol),
   ]);
-const DIGEST = {
-  comet: '5d721fa580714291f6846fc01738e86d70acb47e449ea75312e272a0f7436dd8',
-  oz: 'd451e854533a92b9f97c2e0dd857d0f0ec0717c77adf0ef4ce4015fc54e37884',
-  statebox: 'aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2',
-  add01a: '52dba9650d2a2e5263758525478fe413b92dff00179ba740ca7f7195208f0a9c',
-  sum01d: '32f5489080ab3a52f47ccacf25a751a3b287efd2ab653fa9da7a368e08ecbc4d',
-  token04a: '2d2fd6219a54e1eae76ab85e0b6ea85443811730fbb11ae3b73f18fd2c614aa0',
-  pair06e: '18051456816b66f12e773a56f77c5794fac1b1fb7ab6e22d4fad5a412770f73e',
-  factory06d: '5db738b05d9148128a240b0e2c1cb935c2805192bf98a579421aacda364c8dae',
-  router06f: '4c3db3ebd2d6a2ab23de1f622eaabb39501539b4611b68622ec4e47f76c4ba07',
-  pool05a: 'a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e',
-  factory05b: '31328050548831f63d2b72e37bcfd0bb7371b7907135755dbe09ed434d755ca9',
-  backstop05c: 'c1f4502a757e25c611f5a159bc1ab0eef64085adac6c68123dca66e87faffbc2',
-} as const;
 
 function assertStep(
   id: string,
@@ -72,6 +60,32 @@ function assertStep(
 ): Step {
   return { id, kind: 'assert', actor, deployment, fn, args, expected, compare: 'eq' };
 }
+
+// Test USDC uses seven decimal places. Check both the approval gate and
+// signer independently: a trusted-local auth recording is not a signature.
+const principal = 10_000_000_000;
+const escrowBalance = (id: string, target: Argument, value: number) =>
+  assertStep(id, 'Client', 'USDC', 'balance', [target], i128(value));
+const rejectRelease = (id: string, code: number): Step => ({
+  ...write(id, 'Escrow', 'release_funds', [addr('Freelancer')], 'Freelancer'),
+  kind: 'simulate',
+  expectFailure: true,
+  expectError: { domain: 'contract', code },
+});
+
+// Replay the actual captured age, not the age of the JSON file today.
+const age = quote.observedAt - quote.sourceTimestamp;
+const maxAge = 900;
+const priceAt = (bps: bigint) => i128(((BigInt(quote.price) * bps) / 10000n).toString());
+const eligible = (id: string, result: boolean, bps = 9000n) =>
+  assertStep(
+    id,
+    'Admin',
+    'Consumer',
+    'eligible',
+    [contract('Oracle'), priceAt(bps), u64(maxAge)],
+    bool(result),
+  );
 
 export const PRESETS: PresetDefinition[] = [
   {
@@ -92,6 +106,85 @@ export const PRESETS: PresetDefinition[] = [
       assertStep('sum_1', 'Alice', 'Sum', 'sum', [{ deploymentRef: 'Add' }, sumVec([1, -2, 3])], i32(2)),
       assertStep('sum_2', 'Alice', 'Sum', 'sum', [{ deploymentRef: 'Add' }, sumVec([])], i32(0)),
       assertStep('sum_3', 'Alice', 'Sum', 'sum', [{ deploymentRef: 'Add' }, sumVec([-7, 2])], i32(-5)),
+    ],
+  },
+  {
+    id: 'trustless-work-escrow',
+    name: 'Trustless Work Escrow',
+    description:
+      'Local single-release model with four roles, two rejected releases and a 2.5% fee. Uses a test SEP-41 token.',
+    requirements: [
+      { digest: DIGEST.token04a, label: '04a token' },
+      { digest: DIGEST.escrow, label: 'contracts/wasm/sorobox_escrow.wasm' },
+    ],
+    actors: [
+      { name: 'Client', role: 'Approver', xlm: '1000' },
+      { name: 'Freelancer', role: 'Service Provider', xlm: '1000' },
+      { name: 'ReleaseSigner', role: 'Release signer', xlm: '1000' },
+      { name: 'Platform', role: 'Token admin and fee recipient', xlm: '1000' },
+    ],
+    deployments: [
+      { alias: 'USDC', digest: DIGEST.token04a, deployer: 'Platform' },
+      { alias: 'Escrow', digest: DIGEST.escrow, deployer: 'Client' },
+    ],
+    steps: [
+      write(
+        'init_token',
+        'USDC',
+        'initialize',
+        [addr('Platform'), u32(7), T('string', 'Test USDC'), T('string', 'USDC')],
+        'Platform',
+      ),
+      write('mint', 'USDC', 'mint', [addr('Client'), i128(principal)], 'Platform'),
+      write(
+        'terms',
+        'Escrow',
+        'initialize_escrow',
+        [
+          contract('USDC'),
+          addr('Client'),
+          addr('Freelancer'),
+          addr('ReleaseSigner'),
+          addr('Platform'),
+          i128(principal),
+          u32(250),
+        ],
+        'Client',
+      ),
+      write('fund', 'Escrow', 'fund_escrow', [], 'Client'),
+      escrowBalance('locked', contract('Escrow'), principal),
+      rejectRelease('early', 1),
+      escrowBalance('unchanged', contract('Escrow'), principal),
+      write('approve', 'Escrow', 'approve_milestone', [], 'Client'),
+      rejectRelease('wrong_signer', 2),
+      write('release', 'Escrow', 'release_funds', [addr('ReleaseSigner')], 'ReleaseSigner'),
+      escrowBalance('payout', addr('Freelancer'), 9_750_000_000),
+      escrowBalance('fee', addr('Platform'), 250_000_000),
+      escrowBalance('settled', contract('Escrow'), 0),
+    ],
+  },
+  {
+    id: 'reflector-oracle',
+    name: 'Reflector Oracle',
+    description: `Replay BTC/USD from Stellar testnet ledger ${quote.simulationLedger} on a local feed. Check a 30% drop and a stale quote.`,
+    requirements: [
+      { digest: DIGEST.oracle, label: 'contracts/wasm/sorobox_oracle.wasm' },
+      { digest: DIGEST.consumer, label: 'contracts/wasm/sorobox_consumer.wasm' },
+    ],
+    actors: [{ name: 'Admin', role: 'Local feed operator', xlm: '1000' }],
+    deployments: [
+      { alias: 'Oracle', digest: DIGEST.oracle, deployer: 'Admin' },
+      { alias: 'Consumer', digest: DIGEST.consumer, deployer: 'Admin' },
+    ],
+    steps: [
+      eligible('missing', false),
+      write('seed', 'Oracle', 'put_age', [i128(quote.price), u64(age)]),
+      eligible('fresh', true),
+      write('shock', 'Oracle', 'put_age', [priceAt(7000n), u64(age)]),
+      eligible('below_limit', false),
+      eligible('lower_limit', true, 6500n),
+      write('expire', 'Oracle', 'put_age', [i128(quote.price), u64(maxAge + 1)]),
+      eligible('stale', false),
     ],
   },
   {
