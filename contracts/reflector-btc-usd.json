@@ -1,0 +1,15 @@
+{
+  "network": "Stellar testnet",
+  "rpc": "https://soroban-testnet.stellar.org",
+  "contract": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+  "wasmSha256": "25fc306065cbb9b05461db78ec259802cb916053ba5b3ab911b0a72dd1a81439",
+  "method": "lastprice(Other(BTC))",
+  "asset": "BTC/USD",
+  "price": "4770010087415660149",
+  "decimals": 14,
+  "sourceTimestamp": 1796761500,
+  "observedAt": 1796761736,
+  "simulationLedger": 6147617,
+  "protocol": 30,
+  "resultXdr": "AAAAEQAAAAEAAAACAAAADwAAAAVwcmljZQAAAAAAAAoAAAAAAAAAAEIyeubjcL51AAAADwAAAAl0aW1lc3RhbXAAAAAAAAAFAAAAAGsYZ5w="
+}

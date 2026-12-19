@@ -1630,7 +1630,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sorobox-consumer"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "sorobox-escrow"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "sorobox-is-above"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "sorobox-oracle"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
