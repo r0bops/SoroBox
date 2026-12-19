@@ -3,6 +3,21 @@ export const themeKey = 'sorobox.theme';
 type Theme = 'dark' | 'light';
 let fallback: Theme = 'dark';
 
+const preference = matchMedia('(prefers-color-scheme: dark)');
+export function themePreference() {
+  const stored = localStorage.getItem(themeKey);
+  if (stored === 'system') return 'System';
+  return document.documentElement.dataset.theme === 'dark' ? 'Dark' : 'Light';
+}
+export function setTheme(choice: string) {
+  const value = choice.toLowerCase();
+  localStorage.setItem(themeKey, value);
+  apply(value);
+}
+preference.onchange = () => {
+  if (localStorage.getItem(themeKey) === 'system') apply('system');
+};
+
 const logo = document.createElement('img');
 logo.className = 'brand-mark';
 logo.alt = '';
@@ -23,19 +38,32 @@ toggle.innerHTML = `
   </svg>`;
 
 function apply(value: string | null) {
-  const theme = value === 'dark' || value === 'light' ? value : fallback;
+  const theme =
+    value === 'system'
+      ? preference.matches
+        ? 'dark'
+        : 'light'
+      : value === 'dark' || value === 'light'
+        ? value
+        : fallback;
   document.documentElement.dataset.theme = theme;
   toggle.setAttribute('aria-checked', String(theme === 'dark'));
+  toggle.setAttribute(
+    'aria-description',
+    theme === 'dark'
+      ? 'Dark theme active. Switch to light mode.'
+      : 'Light theme active. Switch to dark mode.',
+  );
   toggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
   const url = new URL(import.meta.env.BASE_URL + 'sorobox-' + theme + '.png', document.baseURI).href;
   if (logo.src !== url) logo.src = url;
   if (favicon.href !== url) favicon.href = url;
+  window.dispatchEvent(new Event('theme-change'));
 }
 
 toggle.onclick = () => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  localStorage.setItem(themeKey, next);
-  apply(next);
+  setTheme(next);
 };
 window.addEventListener('storage', (event) => {
   if (event.key === themeKey || event.key === null) apply(localStorage.getItem(themeKey));

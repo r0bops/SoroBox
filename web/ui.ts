@@ -44,20 +44,52 @@ export function notify(message: string) {
 }
 
 export function openPanel(title: string, description?: string) {
-  panel.classList.remove('design-map', 'playground-detail');
+  panel.classList.remove('design-map', 'playground-detail', 'file-window', 'maximized');
+  panel.style.removeProperty('width');
+  panel.style.removeProperty('height');
+  const bar = create('header');
+  bar.className = 'window-bar';
   const heading = create('h2', title);
+  const expand = create('button');
+  expand.className = 'window-size';
+  function labelSize() {
+    const label = panel.classList.contains('maximized') ? 'Restore window' : 'Maximize window';
+    expand.title = label;
+    expand.setAttribute('aria-label', label);
+  }
+  labelSize();
+  expand.onclick = () => {
+    panel.classList.toggle('maximized');
+    labelSize();
+  };
+  bar.ondblclick = (event) => {
+    if (!(event.target as Element).closest('button')) expand.click();
+  };
   const close = create('button', '×');
   close.setAttribute('aria-label', 'Close');
+  close.title = 'Close (Esc)';
   close.onclick = () => panel.close();
-  heading.append(close);
-  panel.replaceChildren(heading);
+  bar.append(heading, expand, close);
+  panel.replaceChildren(bar);
   panel.setAttribute('aria-label', title);
   if (description) panel.append(create('p', description));
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
 }
+// Resizing a centered dialog can release the pointer beyond its new edge.
+// Only dismiss gestures that both start and end on the backdrop.
+function onBackdrop(event: MouseEvent) {
+  if (event.target !== panel) return false;
+  const { left, right, top, bottom } = panel.getBoundingClientRect();
+  return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+}
+let backdropPress = false;
+panel.onpointerdown = (event) => {
+  backdropPress = onBackdrop(event);
+};
 panel.onclick = (event) => {
-  if (event.target === panel && !panel.matches(':hover')) panel.close();
+  if (backdropPress && onBackdrop(event)) panel.close();
+  backdropPress = false;
 };
 
 export function option(text: string, action: Action, detail = '') {
