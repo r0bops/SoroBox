@@ -42,16 +42,29 @@ async function main(): Promise<void> {
     }
     return;
   }
+  if (command === 'run') {
+    const [, , , path, flag, ...extra] = process.argv;
+    if (!path || (flag !== undefined && flag !== '--check') || extra.length)
+      throw Error('Usage: sorobox run <scenario.json> [--check]');
+    const { runScenario } = await import('./run.js');
+    const result = await runScenario(path, flag === '--check');
+    console.log(JSON.stringify(result, null, 2));
+    if (flag !== '--check' && (result.state !== 'passed' || result.cleanup !== 'Complete'))
+      process.exitCode = 1;
+    return;
+  }
   if (command === 'cleanup') {
     await cleanup();
     return;
   }
   console.error(`unknown command ${command}`);
-  console.error('usage: node dist/cli/main.js [checkpoint1|checkpoint1:live|cleanup]');
+  console.error(
+    'usage: node dist/cli/main.js [checkpoint1|checkpoint1:live|cleanup|run <scenario.json> [--check]]',
+  );
   process.exitCode = 2;
 }
 
 main().catch((error: Error) => {
-  console.error(`\nCHECKPOINT FAILED: ${error.message}`);
+  console.error(`\nSOROBOX FAILED: ${error.message}`);
   process.exitCode = 1;
 });

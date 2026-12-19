@@ -71,7 +71,7 @@ test(
   { skip: process.platform !== 'linux' },
   async (t) => {
     const forwarded: boolean[] = [];
-    t.mock.method(console, 'log', (line: string) => forwarded.push(JSON.parse(line).forwarded));
+    t.mock.method(console, 'error', (line: string) => forwarded.push(JSON.parse(line).forwarded));
     let cancelled = false;
     let count = 0;
     t.mock.method(globalThis, 'fetch', async () => {

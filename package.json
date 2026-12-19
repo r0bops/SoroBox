@@ -9,7 +9,9 @@
     "node": "24.16.0",
     "npm": "11.13.0"
   },
+  "bin": { "sorobox": "dist/cli/main.js" },
   "scripts": {
+    "sorobox": "node dist/cli/main.js",
     "build": "tsc -p tsconfig.json && npm run build:web",
     "check": "tsc -p tsconfig.json --noEmit && tsc -p web",
     "fixtures:compatibility": "node ops/fixtures-prepare.mjs",

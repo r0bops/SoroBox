@@ -36,8 +36,12 @@ type AuditEvent = {
 
 function audit(event: AuditEvent): void {
   const line = JSON.stringify(event);
+  // Embedded host reads share stdout with the CLI's machine-readable report.
+  if (!AUDIT_PATH) {
+    console.error(line);
+    return;
+  }
   console.log(line);
-  if (!AUDIT_PATH) return;
   try {
     appendFileSync(AUDIT_PATH, `${line}\n`, { encoding: 'utf8' });
   } catch (error) {
