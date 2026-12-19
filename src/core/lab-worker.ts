@@ -3,53 +3,18 @@ import {
   type PlaygroundArtifact,
   type PlaygroundFunction,
 } from './playground-types.js';
-import { resolve, join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { unlink, rmdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Contract, Keypair, xdr } from '@stellar/stellar-sdk';
 import { ForkWorker } from '../backends/fork/worker.js';
 import { PrivateSandbox } from '../backends/fork/private-sandbox.js';
 import { startHostReads } from '../backends/fork/host-reads.js';
 import { DEFAULT_PUBLIC_RPC, TESTNET_PASSPHRASE } from './public-rpc.js';
-import { dockerOutput } from './docker.js';
+import { reconcile } from './lab-recovery.js';
 import { check, inputs, stroops, resultValueNode, typeContext } from './lab-values.js';
 import { decodeTypedValue } from './typed-values.js';
 import type { LabRun, Entry, Typed, Deployment, DeploymentPlan } from './lab-types.js';
 import type { PlaygroundStore } from './playground-store.js';
-
-// Recovery is scoped to an exact persisted playground runtime, never to all Docker workers.
-export async function reconcile(id: string) {
-  check(/^lab-[a-f0-9]{32}$/.test(id), 'Invalid runtime ID.');
-  const filters = [
-    '--filter',
-    'label=sorobox.checkpoint=2',
-    '--filter',
-    'label=sorobox.managed=true',
-    '--filter',
-    'label=sorobox.session=' + id,
-  ];
-  for (const network of [false, true]) {
-    const rows = await dockerOutput([
-      ...(network ? ['network', 'ls'] : ['ps', '-a']),
-      ...filters,
-      '-q',
-      '--no-trunc',
-    ]);
-    for (const resource of rows.split(/\s+/).filter(Boolean)) {
-      check(/^[0-9a-f]{64}$/.test(resource), 'Unexpected Docker ID.');
-      await dockerOutput(network ? ['network', 'rm', resource] : ['rm', '-f', resource]);
-    }
-  }
-  const dir = join(tmpdir(), 'sorobox-reads-' + id);
-  for (const clean of [() => unlink(join(dir, 'rpc.sock')), () => rmdir(dir)]) {
-    try {
-      await clean();
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-    }
-  }
-}
 
 function decodeResult(artifact: PlaygroundArtifact, fn: PlaygroundFunction, raw: string | null): Typed {
   const node = resultValueNode(fn);
@@ -90,6 +55,7 @@ export class LabWorker {
       );
     const worker = (this.worker = await ForkWorker.start({
       playground: true,
+      runRoot: resolve(this.store.dataDir, 'runs'),
       sessionId: this.run.id,
       id: 'private',
       rootDir: process.cwd(),

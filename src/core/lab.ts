@@ -1,7 +1,9 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import { PlaygroundError } from './playground-errors.js';
 import { LabStore } from './lab-store.js';
-import { LabWorker, reconcile } from './lab-worker.js';
+import { LabWorker } from './lab-worker.js';
+import { recoverOrphans, reconcile } from './lab-recovery.js';
 import {
   aliasLabel,
   atLedger,
@@ -98,13 +100,22 @@ export class Lab {
   private warning?: string;
   private recovery: Promise<void>;
   private closing = false;
-  constructor(private artifacts: PlaygroundStore) {
+  constructor(
+    private artifacts: PlaygroundStore,
+    private workerCount = () => this.live.size,
+    // Standalone test stores stay isolated. Projects enables discovery once
+    // for the service root, including a custom SOROBOX_PLAYGROUND_DATA.
+    discoverOrphans = resolve(artifacts.dataDir) === resolve('artifacts/playground'),
+  ) {
     this.store = new LabStore(artifacts.dataDir);
-    this.recovery = this.recover();
+    this.recovery = this.recover(discoverOrphans);
     this.timer = setInterval(() => void this.expire(), 5000);
     this.timer.unref();
   }
-  private async recover() {
+  get liveCount() {
+    return this.live.size;
+  }
+  private async recover(discoverOrphans: boolean) {
     for (const run of this.store.abandoned()) {
       if (!run.finished) {
         const last = run.entries.at(-1);
@@ -126,6 +137,13 @@ export class Lab {
         this.warning = 'Recovery incomplete. Check Docker and restart the playground.';
       }
       this.store.write(run);
+    }
+    if (discoverOrphans) {
+      try {
+        await recoverOrphans(this.store.tracked());
+      } catch {
+        this.warning = 'Could not verify orphaned workers. Check Docker and restart the playground.';
+      }
     }
   }
   async expire(time = Date.now()) {
@@ -353,7 +371,10 @@ export class Lab {
     scenario?: Scenario,
     all = false,
   ): Promise<LabResponse> {
-    check(this.live.size < 4, 'Stop a session before starting another. Four private workers are allowed.');
+    check(
+      this.workerCount() < 4,
+      'Stop a session before starting another. Four private workers are allowed across projects.',
+    );
     const setup = this.storedSetup(inputSetup);
     validateDeploymentPlan(setup, (id) => this.artifacts.getArtifact(id));
     const run: LabRun = {
@@ -777,6 +798,10 @@ export class Lab {
     conflict(!this.seen.has(data.requestId));
     this.seen.add(data.requestId);
     if (this.seen.size > 5000) this.seen.delete(this.seen.values().next().value!);
+    if (data.action === 'cleanup') {
+      const cleaned = await recoverOrphans(new Set([...this.store.tracked(), ...this.live.keys()]));
+      return { cleaned };
+    }
     if (data.action === 'environment') {
       const old = data.id ? this.store.config<Environment>('environment', data.id) : undefined;
       check(!data.id || old, 'Environment missing.');

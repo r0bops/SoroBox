@@ -185,6 +185,7 @@ export type LabState = {
   profiles?: Array<{ id: string; protocol: number; status: string; reason?: string }>;
 };
 export type LabResponse = {
+  cleaned?: number;
   run?: LabRun;
   preview?: string;
   environment?: Environment;

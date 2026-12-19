@@ -1,3 +1,4 @@
+import { ownerAlive } from './lab-recovery.js';
 import type { DatabaseSync } from 'node:sqlite';
 import { privateDatabase } from './private-database.js';
 import { join } from 'node:path';
@@ -47,20 +48,17 @@ export class LabStore {
     const row = this.db.prepare('SELECT body FROM runs WHERE id=?').get(id);
     return row ? JSON.parse(String(row.body)) : undefined;
   }
+  tracked() {
+    return new Set(
+      this.db
+        .prepare('SELECT id FROM runs WHERE owner IS NOT NULL')
+        .all()
+        .map((row) => String(row.id)),
+    );
+  }
   abandoned(): LabRun[] {
     const rows = this.db.prepare('SELECT owner,body FROM runs WHERE owner IS NOT NULL').all();
-    return rows
-      .filter((row) => {
-        const pid = Number(row.owner);
-        if (pid === process.pid) return true;
-        try {
-          process.kill(pid, 0);
-          return false;
-        } catch (error) {
-          return (error as NodeJS.ErrnoException).code === 'ESRCH';
-        }
-      })
-      .map((row) => JSON.parse(String(row.body)));
+    return rows.filter((row) => !ownerAlive(Number(row.owner))).map((row) => JSON.parse(String(row.body)));
   }
   history(): Summary[] {
     return this.db

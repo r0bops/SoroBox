@@ -1,3 +1,4 @@
+import { hostname } from 'node:os';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { WorkerStartupError, RpcError } from '../../core/errors.js';
@@ -15,6 +16,7 @@ import { decodeJsonRpc, parseHttpResponse, type ParsedHttpResponse } from '../..
 export interface ForkWorkerOptions {
   sessionId: string;
   playground?: boolean;
+  runRoot?: string;
   id: string;
   rootDir: string;
   forkBinary: string;
@@ -88,7 +90,7 @@ export class ForkWorker {
     this.networkName = `sorobox-net-${slug}`;
     this.runDir = resolve(
       options.rootDir,
-      options.playground ? 'artifacts/playground/runs' : 'artifacts/checkpoint1/runs',
+      options.runRoot ?? (options.playground ? 'artifacts/playground/runs' : 'artifacts/checkpoint1/runs'),
       options.sessionId,
     );
     this.auditDir = resolve(this.runDir, `worker-${options.id}`);
@@ -116,6 +118,10 @@ export class ForkWorker {
       '--label',
       'sorobox.managed=true',
       '--label',
+      `sorobox.owner=${hostname()}/${process.pid}`,
+      '--label',
+      `sorobox.checkout=${resolve('.')}`,
+      '--label',
       `sorobox.session=${this.sessionId}`,
       '--label',
       `sorobox.worker=${this.id}`,
@@ -136,20 +142,7 @@ export class ForkWorker {
         ]
       : ['-e', 'SOROBOX_UPSTREAM=' + upstreamUrl];
 
-    await docker([
-      'network',
-      'create',
-      '--internal',
-      '--label',
-      'sorobox.managed=true',
-      '--label',
-      `sorobox.session=${this.sessionId}`,
-      '--label',
-      `sorobox.worker=${this.id}`,
-      '--label',
-      this.options.playground ? 'sorobox.checkpoint=2' : 'sorobox.checkpoint=1',
-      this.networkName,
-    ]);
+    await docker(['network', 'create', '--internal', ...this.labels(), this.networkName]);
 
     await docker([
       'run',
