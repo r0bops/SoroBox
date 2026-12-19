@@ -1,0 +1,13 @@
+{
+  "name": "sorobox-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SoroBox private sandbox desktop development shell",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}
