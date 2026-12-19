@@ -20,6 +20,7 @@
     "checkpoint1": "bash ops/checkpoint1.sh",
     "checkpoint1:live": "bash ops/checkpoint1.sh checkpoint1:live",
     "smoke:playground": "tsc -p tsconfig.json && node ops/playground-smoke.mjs",
+    "smoke:roadmap": "tsc -p tsconfig.json && node ops/roadmap-smoke.mjs",
     "smoke:sandbox": "bash ops/checkpoint1.sh",
     "cleanup": "node dist/cli/main.js cleanup",
     "dev": "vite",

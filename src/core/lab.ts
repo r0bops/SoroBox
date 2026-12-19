@@ -40,6 +40,7 @@ import type {
 } from './lab-types.js';
 
 interface Session {
+  snapshots?: Map<string, LabRun>;
   run: LabRun;
   worker: LabWorker;
   busy: boolean;
@@ -47,6 +48,10 @@ interface Session {
   preview?: { token: string; step: Step; revision: number; entry: Entry };
 }
 interface Command {
+  snapshotId: string;
+  name: string;
+  ledgers: number;
+  seconds: number;
   action: string;
   requestId: string;
   id: string;
@@ -193,6 +198,8 @@ export class Lab {
     s.busy = true;
     const { run } = s;
     run.state = 'stopping';
+    delete run.snapshots;
+    s.snapshots?.clear();
     delete s.preview;
     this.skipRemaining(run);
     log(run, 'Removing worker, relay and network');
@@ -347,16 +354,80 @@ export class Lab {
         JSON.stringify(data.reviewedEnvironment) === JSON.stringify(setup.environment),
         'Environment changed during review. Reload before saving.',
       );
+    return this.persistScenario(draft, setup, old?.id ?? randomUUID(), (old?.version ?? 0) + 1);
+  }
+  private validateClock(step: Step) {
+    check(
+      Number.isSafeInteger(step.ledgers) && step.ledgers! >= 1 && step.ledgers! <= 1000000,
+      'Choose 1 to 1,000,000 ledgers.',
+    );
+    check(
+      Number.isSafeInteger(step.seconds) && step.seconds! >= 1 && step.seconds! <= 31536000,
+      'Choose 1 to 31,536,000 seconds.',
+    );
+    check(
+      step.fn === 'advance' &&
+        Array.isArray(step.args) &&
+        !step.args.length &&
+        Object.keys(step).every((k) =>
+          ['actor', 'kind', 'fn', 'id', 'args', 'ledgers', 'seconds'].includes(k),
+        ),
+      'Invalid ledger step.',
+    );
+  }
+  private async moveClock(s: Session, step: Step) {
+    this.validateClock(step);
+    const { run } = s;
+    delete s.preview;
+    run.revision++;
+    const start = Date.now();
+    const clock = await s.worker.advance(step.ledgers!, step.seconds!);
+    const entry: Entry = { step, at: now(), duration: Date.now() - start };
+    run.entries.push(entry);
+    run.lastAdvance = { ...clock, afterEntries: run.entries.length };
+    log(
+      run,
+      'Advanced ' +
+        step.ledgers +
+        ' ledgers and ' +
+        step.seconds +
+        ' seconds · Ledger ' +
+        clock.sequence +
+        ' · Unix time ' +
+        clock.timestamp,
+    );
+    return entry;
+  }
+
+  private validateSteps(steps: Step[], setup: Setup) {
+    check(Array.isArray(steps) && steps.length > 0 && steps.length <= 50, 'Use 1–50 steps.');
     const prior = new Map<string, PriorInfo>();
     const evolving = structuredClone(setup);
-    for (const step of draft.steps) {
+    const ids = new Set<string>();
+    for (const step of steps) {
+      check(
+        step && typeof step.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(step.id) && !ids.has(step.id),
+        'Use a unique step ID.',
+      );
+      ids.add(step.id);
+      if (step.kind === 'advance') {
+        check(
+          setup.environment.actors.some((actor) => actor.name === step.actor),
+          'Choose a saved actor for the ledger step.',
+        );
+        this.validateClock(step);
+        continue;
+      }
       const output = validateStep(step, evolving, (id) => this.artifacts.getArtifact(id), prior);
       this.validateTransition(step, evolving, output);
     }
+  }
+  private persistScenario(draft: Scenario, setup: Setup, id: string, version: number) {
+    this.validateSteps(draft.steps, setup);
     const scenario: Scenario = {
       name: label(draft.name),
-      id: old?.id ?? randomUUID(),
-      version: (old?.version ?? 0) + 1,
+      id,
+      version,
       steps: draft.steps,
       setup,
       ...(draft.metadata ? { metadata: draft.metadata } : {}),
@@ -546,6 +617,7 @@ export class Lab {
   }
   private async execute(s: Session, step: Step, priorPreview?: Entry) {
     const { run } = s;
+    if (step.kind === 'advance') return this.moveClock(s, step);
     // Keep the initial plan immutable so reset always redeploys the original code.
     const live = runtimeDeployments(run);
     const activeSetup: Setup = {
@@ -832,8 +904,10 @@ export class Lab {
       );
     }
     if (s.run.scenario) {
-      check(['next', 'all', 'stop', 'verifyAddressCode', 'verifyCode'].includes(data.action),
-        'A replay can only run the saved plan. Edit a revision to change the setup.');
+      check(
+        ['next', 'all', 'stop', 'verifyAddressCode', 'verifyCode'].includes(data.action),
+        'A replay can only run the saved plan. Edit a revision to change the setup.',
+      );
     }
     if (data.action === 'stop') {
       if (s.busy) {
@@ -847,6 +921,70 @@ export class Lab {
     conflict(!s.busy && data.revision === run.revision && Date.parse(run.expires) > Date.now());
     s.busy = true;
     try {
+      if (
+        data.action === 'saveSnapshot' ||
+        data.action === 'restoreSnapshot' ||
+        data.action === 'deleteSnapshot'
+      ) {
+        check(run.state === 'active', 'Deploy a contract before using snapshots.');
+        const snapshots = (s.snapshots ??= new Map());
+        const restoring = data.action === 'restoreSnapshot';
+        if (data.action === 'saveSnapshot') {
+          check(snapshots.size < 4, 'Delete a snapshot first. The limit is four per worker.');
+          const name = label(data.name);
+          const id = randomUUID();
+          const { sequence, timestamp } = await s.worker.checkpoint('save', id);
+          snapshots.set(id, structuredClone(run));
+          (run.snapshots ??= []).push({ id, name, sequence, timestamp, steps: run.entries.length });
+          log(run, 'Saved snapshot · ' + name);
+        } else {
+          const point = run.snapshots?.find((x) => x.id === data.snapshotId);
+          const saved = snapshots.get(data.snapshotId);
+          check(point && saved, 'Choose a snapshot from this worker.');
+          try {
+            await s.worker.checkpoint(restoring ? 'restore' : 'delete', point.id);
+          } catch (error) {
+            if (restoring) await this.finish(s, 'failed');
+            throw error;
+          }
+          if (restoring) {
+            const preserved = { revision: run.revision, snapshots: run.snapshots, logs: run.logs };
+            delete run.lastAdvance;
+            delete run.error;
+            Object.assign(run, structuredClone(saved), preserved);
+            s.worker.restoreUploads();
+            log(run, 'Restored snapshot · ' + point.name);
+          } else {
+            snapshots.delete(point.id);
+            run.snapshots = run.snapshots!.filter((x) => x.id !== point.id);
+          }
+        }
+        delete s.preview;
+        run.revision++;
+        return { run };
+      }
+      if (data.action === 'advance') {
+        check(run.entries.length < 150, 'Start a fresh interactive session.');
+        check(run.state === 'active', 'Deploy a contract before advancing the ledger.');
+        const step: Step = {
+          kind: 'advance',
+          id: randomUUID(),
+          fn: 'advance',
+          actor: run.setup.deployer,
+          args: [],
+          ledgers: data.ledgers,
+          seconds: data.seconds,
+        };
+        this.validateClock(step);
+        try {
+          await this.moveClock(s, step);
+        } catch (error) {
+          log(run, 'Could not confirm ledger advance.');
+          await this.finish(s, 'failed');
+          throw error;
+        }
+        return { run };
+      }
       if (data.action === 'reset') {
         check(!run.scenario, 'Replay the saved scenario on a fresh worker.');
         const hadDeployments = runtimeDeployments(run).length > 0;

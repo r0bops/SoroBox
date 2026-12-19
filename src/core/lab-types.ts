@@ -29,7 +29,9 @@ export type ExpectedError = {
 };
 export type Step = Call & {
   id: string;
-  kind: 'read' | 'simulate' | 'apply' | 'assert';
+  kind: 'read' | 'simulate' | 'apply' | 'assert' | 'advance';
+  ledgers?: number;
+  seconds?: number;
   expected?: Argument;
   compare?: 'eq' | 'gte' | 'lte' | 'gt' | 'lt';
   expectFailure?: boolean;
@@ -174,6 +176,8 @@ export type LabRun = {
   worker?: string;
   backend?: string;
   ledger?: number;
+  snapshots?: { id: string; name: string; sequence: number; timestamp: string; steps: number }[];
+  lastAdvance?: { sequence: number; timestamp: string; afterEntries: number };
   authorizationMode?: string;
   entries: Entry[];
   logs: string[];

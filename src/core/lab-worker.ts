@@ -170,6 +170,35 @@ export class LabWorker {
     return { client, op, fn, deployment, encodedArgs };
   }
 
+  async checkpoint(action: 'save' | 'delete' | 'restore', id: string) {
+    check(this.worker, 'The worker is unavailable.');
+    const reply = await this.worker.call<{ ok: boolean; sequence: number; timestamp: string }>(
+      'soroboxState',
+      { action, id },
+    );
+    check(reply.ok === true, 'Snapshot unavailable. Each worker supports four snapshots of up to 16 MiB.');
+    return reply;
+  }
+
+  restoreUploads() {
+    this.uploaded.clear();
+    for (const [digest, receipt] of Object.entries(this.run.uploads ?? {}))
+      this.uploaded.set(digest, { receipt, wasmHash: Buffer.from(digest, 'hex') });
+  }
+
+  async advance(ledgers: number, seconds: number) {
+    check(this.worker, 'The worker is unavailable.');
+    const reply = await this.worker.call<{ newSequence: number; newCloseTime: string }>('fork_closeLedgers', {
+      ledgers,
+      timestampAdvanceSeconds: seconds,
+    });
+    check(
+      Number.isSafeInteger(reply.newSequence) && /^\d{1,20}$/.test(reply.newCloseTime),
+      'Unexpected worker ledger response. Refresh the session.',
+    );
+    return { sequence: reply.newSequence, timestamp: reply.newCloseTime };
+  }
+
   async simulate(artifact: PlaygroundArtifact, entry: Entry, args: Typed[]) {
     const { client, op, fn, deployment } = this.target(artifact, entry, args);
     const inv = await client.simulate(op, entry.step.omitSignature).catch((error: unknown) => {
