@@ -5,6 +5,7 @@ export type Argument = Typed | Reference;
 export type Actor = { name: string; address: string; xlm: string; role?: string };
 export type Environment = { signed?: boolean; id: string; name: string; actors: Actor[] };
 export type DeploymentPlan = {
+  testnet?: string;
   alias: string;
   artifactId: string;
   file: string;
@@ -125,6 +126,7 @@ export type Entry = {
   expectedErrorMatched?: { code?: number; name?: string };
 };
 export type Deployment = {
+  testnet?: string;
   id: string;
   alias: string;
   contract: string;
@@ -194,6 +196,7 @@ export type LabState = {
   profiles?: Array<{ id: string; protocol: number; status: string; reason?: string }>;
 };
 export type LabResponse = {
+  imported?: { contract: string; artifactId: string; ledger: number; digest: string };
   cleaned?: number;
   run?: LabRun;
   preview?: string;

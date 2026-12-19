@@ -127,6 +127,29 @@ export class LabWorker {
   ): Promise<Deployment> {
     const client = this.clients.get(plan.deployer);
     check(client, 'Choose a funded deployer.');
+    if (plan.testnet) {
+      // Resolve the instance on the isolated worker. Ledger misses flow through
+      // the read-only relay. Reject upgrades since the verified local import.
+      const digest = await client.codeIdentity(plan.testnet);
+      check(
+        digest === artifact.sha256,
+        'The testnet contract is unavailable or changed. Import it again before attaching.',
+      );
+      return {
+        id: randomUUID(),
+        alias: plan.alias,
+        contract: plan.testnet,
+        testnet: plan.testnet,
+        artifactId: artifact.id,
+        artifactSha256: artifact.sha256,
+        verifiedCodeSha256: digest,
+        deployer: plan.deployer,
+        upload: '',
+        deploy: '',
+        ledger: this.run.ledger ?? null,
+        history: [],
+      };
+    }
     const args = inputs(constructorArgs, artifact.constructor.inputs, artifact);
     const upload = await this.install(artifact, plan.deployer);
     const created = await client.createCustomContract(upload.wasmHash, randomBytes(32), args);

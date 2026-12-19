@@ -272,6 +272,16 @@ export function validateDeploymentPlan(
         return PLACEHOLDER_CONTRACT;
       },
     });
+    if (rawPlan.testnet !== undefined) {
+      check(
+        typeof rawPlan.testnet === 'string' &&
+          StrKey.isValidContract(rawPlan.testnet) &&
+          !rawPlan.constructorArgs.length,
+        'Testnet imports require a valid contract address and no constructor arguments.',
+      );
+      normalized.push({ ...rawPlan, alias, artifact });
+      continue;
+    }
     if (artifact.constructor.inputs.length !== (rawPlan.constructorArgs ?? []).length) {
       throw new PlaygroundError(
         'INVALID_INPUT',

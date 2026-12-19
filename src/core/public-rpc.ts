@@ -38,10 +38,22 @@ export class PublicReadClient {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: this.nextId++, method, params }),
     });
+    // Bound the decompressed response, including HTTP errors. The largest
+    // import is a 1 MiB WASM plus the instance, XDR and JSON framing.
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    if (response.body)
+      for await (const chunk of response.body) {
+        size += chunk.byteLength;
+        if (size > 4 * 1024 * 1024)
+          throw new RpcError('Public RPC response too large.', undefined, undefined);
+        chunks.push(chunk);
+      }
+    const body = Buffer.concat(chunks).toString('utf8');
     if (!response.ok) {
-      throw new RpcError(`public RPC HTTP ${response.status}`, undefined, await response.text());
+      throw new RpcError(`public RPC HTTP ${response.status}`, undefined, body.slice(0, 2048));
     }
-    const payload = (await response.json()) as {
+    const payload = JSON.parse(body) as {
       result?: T;
       error?: { code: number; message: string; data?: unknown };
     };

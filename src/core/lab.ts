@@ -222,10 +222,16 @@ export class Lab {
   private normalizePlans(rawPlans: DeploymentPlan[]): DeploymentPlan[] {
     check(rawPlans.length > 0 && rawPlans.length <= 16, 'Choose 1–16 deployments in this environment.');
     return rawPlans.map((plan, index) => {
-      check(plan && typeof plan.artifactId === 'string' &&
-        (plan.constructorArgs === undefined || Array.isArray(plan.constructorArgs)) &&
-        (plan.dependsOn === undefined || (Array.isArray(plan.dependsOn) && plan.dependsOn.length <= 16 &&
-          plan.dependsOn.every(alias => typeof alias === 'string'))), 'Invalid deployment plan.');
+      check(
+        plan &&
+          typeof plan.artifactId === 'string' &&
+          (plan.constructorArgs === undefined || Array.isArray(plan.constructorArgs)) &&
+          (plan.dependsOn === undefined ||
+            (Array.isArray(plan.dependsOn) &&
+              plan.dependsOn.length <= 16 &&
+              plan.dependsOn.every((alias) => typeof alias === 'string'))),
+        'Invalid deployment plan.',
+      );
       const artifact = this.artifacts.getArtifact(plan.artifactId);
       const alias = plan.alias
         ? aliasLabel(plan.alias)
@@ -238,16 +244,24 @@ export class Lab {
         file: artifact.fileName,
         deployer: plan.deployer,
         constructorArgs: plan.constructorArgs ?? [],
+        ...(plan.testnet !== undefined ? { testnet: plan.testnet } : {}),
         ...(plan.dependsOn?.length ? { dependsOn: plan.dependsOn } : {}),
       };
     });
   }
-  private plan(data: Command, snapshot?: Environment): Setup {
+  private plan(
+    data: Pick<Command, 'environmentId' | 'artifactId' | 'deployer' | 'constructorArgs' | 'installations'> & {
+      deployments?: DeploymentPlan[];
+    },
+    snapshot?: Environment,
+  ): Setup {
     check(typeof data.environmentId === 'string', 'Select a saved environment.');
     const env = snapshot ?? this.store.config<Environment>('environment', data.environmentId);
     check(env, 'Save an environment first.');
-    check(data.deployments === undefined || (Array.isArray(data.deployments) && data.deployments.length > 0),
-      'Choose a valid deployment plan.');
+    check(
+      data.deployments === undefined || (Array.isArray(data.deployments) && data.deployments.length > 0),
+      'Choose a valid deployment plan.',
+    );
     const rawPlans: DeploymentPlan[] =
       Array.isArray(data.deployments) && data.deployments.length
         ? data.deployments
@@ -544,17 +558,25 @@ export class Lab {
         `Deployment ${plan.alias} blocked: ${artifact.deployment.reason ?? 'verify integrity, protocol and constructor.'}`,
       );
       const deployedContracts = deploymentMap(run);
-      const args = artifact.constructor.inputs.map((input, index) =>
-        resolveArgumentWithRefs(
-          plan.constructorArgs[index]!,
-          input,
-          artifact,
-          run.setup,
-          [],
-          deployedContracts,
-        ),
+      const args = plan.testnet
+        ? []
+        : artifact.constructor.inputs.map((input, index) =>
+            resolveArgumentWithRefs(
+              plan.constructorArgs[index]!,
+              input,
+              artifact,
+              run.setup,
+              [],
+              deployedContracts,
+            ),
+          );
+      log(
+        run,
+        (plan.testnet ? 'Attaching private testnet fork · ' : 'Uploading and deploying ') +
+          plan.alias +
+          ' · ' +
+          (artifact.fileName || run.setup.file),
       );
-      log(run, 'Uploading and deploying ' + plan.alias + ' · ' + (artifact.fileName || run.setup.file));
       this.store.write(run);
       const deployment = await s.worker.deploy(plan, artifact, args);
       deployed.set(plan.alias, deployment);
