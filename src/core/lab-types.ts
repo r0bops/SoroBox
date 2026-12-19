@@ -3,7 +3,7 @@ export type Typed = { type: string; value: unknown };
 export type Reference = { ref: string } | { deploymentRef: string } | { actorRef: string };
 export type Argument = Typed | Reference;
 export type Actor = { name: string; address: string; xlm: string; role?: string };
-export type Environment = { id: string; name: string; actors: Actor[] };
+export type Environment = { signed?: boolean; id: string; name: string; actors: Actor[] };
 export type DeploymentPlan = {
   alias: string;
   artifactId: string;
@@ -23,7 +23,7 @@ export type Setup = {
 };
 export type Call = { fn: string; actor: string; args: Argument[]; deployment?: string };
 export type ExpectedError = {
-  domain?: 'contract' | 'host' | 'any';
+  domain?: 'contract' | 'host' | 'authorization' | 'any';
   code?: number;
   name?: string;
 };
@@ -33,6 +33,7 @@ export type Step = Call & {
   expected?: Argument;
   compare?: 'eq' | 'gte' | 'lte' | 'gt' | 'lt';
   expectFailure?: boolean;
+  omitSignature?: boolean;
   expectError?: ExpectedError;
   registerChild?: { alias: string; artifactId: string };
   expectedCode?: string;

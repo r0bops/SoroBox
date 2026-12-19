@@ -23,6 +23,7 @@ export interface Invocation {
   authEntries: number;
   transactionData: string | null;
   authList?: string[];
+  eventList?: string[];
   costCpuInsns?: string | null;
   costMemBytes?: string | null;
 }
@@ -35,6 +36,8 @@ export interface Receipt {
   returnXdr: string | null;
   returnValue: unknown;
   appliedChanges: number | null;
+  resultXdr?: string;
+  resultMetaXdr?: string;
   resultXdrPresent: boolean;
   resultMetaXdrPresent: boolean;
 }
@@ -103,9 +106,7 @@ export class PrivateSandbox {
   }
 
   async sequence(): Promise<string> {
-    const key = xdr.LedgerKey.account(
-      new xdr.LedgerKeyAccount({ accountId: this.keypair.xdrAccountId() }),
-    );
+    const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: this.keypair.xdrAccountId() }));
     const entries = await this.worker.call<LedgerEntriesResponse>('getLedgerEntries', {
       keys: [key.toXdr('base64')],
     });
@@ -120,17 +121,20 @@ export class PrivateSandbox {
 
   private async transaction(operation: xdr.Operation) {
     const source = new Account(this.source, await this.sequence());
-    return new TransactionBuilder(source, {
+    const transaction = new TransactionBuilder(source, {
       fee: '100',
       networkPassphrase: this.networkPassphrase,
     })
       .addOperation(operation)
       .setTimeout(30)
       .build();
+    if (this.keypair.canSign()) transaction.sign(this.keypair);
+    return transaction;
   }
 
-  async simulate(operation: xdr.Operation): Promise<Invocation> {
+  async simulate(operation: xdr.Operation, omitSignature = false): Promise<Invocation> {
     const txn = await this.transaction(operation);
+    if (omitSignature) txn.signatures.length = 0;
     const simulation = await this.worker.call<SimulateResponse>('simulateTransaction', {
       transaction: txn.toXDR(),
     });
@@ -178,17 +182,19 @@ export class PrivateSandbox {
       returnXdr: decoded.xdr,
       returnValue: decoded.native,
       appliedChanges: receipt.appliedChanges ?? send.appliedChanges ?? null,
+      resultXdr: receipt.resultXdr,
+      resultMetaXdr: receipt.resultMetaXdr,
       resultXdrPresent: Boolean(receipt.resultXdr),
       resultMetaXdrPresent: Boolean(receipt.resultMetaXdr),
     };
   }
 
-  async uploadWasm(wasm: Buffer): Promise<{ receipt: Receipt; wasmHash: Buffer; wasmSha256: string; codeEntryFound: boolean }> {
+  async uploadWasm(
+    wasm: Buffer,
+  ): Promise<{ receipt: Receipt; wasmHash: Buffer; wasmSha256: string; codeEntryFound: boolean }> {
     const wasmHash = createHash('sha256').update(wasm).digest();
     const upload = await this.apply(Operation.uploadContractWasm({ wasm }));
-    const codeKey = xdr.LedgerKey.contractCode(
-      new xdr.LedgerKeyContractCode({ hash: wasmHash }),
-    );
+    const codeKey = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: wasmHash }));
     const codeEntries = await this.worker.call<LedgerEntriesResponse>('getLedgerEntries', {
       keys: [codeKey.toXdr('base64')],
     });
@@ -306,6 +312,7 @@ export class PrivateSandbox {
       native: decoded.native,
       minResourceFee: simulation.minResourceFee ?? null,
       events: simulation.events?.length ?? null,
+      eventList: simulation.events,
       latestLedger: simulation.latestLedger ?? null,
       authEntries: result?.auth?.length ?? 0,
       transactionData: simulation.transactionData ?? null,

@@ -1,5 +1,6 @@
 import { PlaygroundError } from './playground-errors.js';
 import {
+  PLAYGROUND_BACKEND_PROTOCOL,
   PLAYGROUND_MAX_FUNCTIONS,
   PLAYGROUND_MAX_INPUTS,
   PLAYGROUND_MAX_MEMBERS,
@@ -21,7 +22,6 @@ import {
   type TypeNode,
 } from './playground-types.js';
 
-const KNOWN_UNSUPPORTED_PRIMITIVES = new Set(['muxed_address']);
 const BUILTIN_CONTEXT_PROTOCOL_MIN = 23;
 
 export interface NormalizeSpecOptions {
@@ -62,7 +62,7 @@ function invalid(message: string): never {
     'INVALID_ARTIFACT',
     422,
     message,
-    'Upload a compiled Soroban contract with a valid Protocol 25 interface spec.',
+    'Upload a compiled Soroban contract with a valid Soroban interface spec.',
   );
 }
 
@@ -160,9 +160,6 @@ function parseType(raw: unknown, ctx: SpecContext, depth = 0): PlaygroundTypeInf
     if (!type) invalid('Contract spec contains an empty type.');
     if (type === 'void') return infoForNode({ kind: 'void' });
     if (PLAYGROUND_SUPPORTED_TYPES.has(type)) {
-      return infoForNode({ kind: 'primitive', name: type as PrimitiveTypeName });
-    }
-    if (KNOWN_UNSUPPORTED_PRIMITIVES.has(type)) {
       return infoForNode({ kind: 'primitive', name: type as PrimitiveTypeName });
     }
     invalid(`Contract spec contains an unknown type "${type}".`);
@@ -526,8 +523,8 @@ export function normalizeContractSpec(raw: unknown, options: NormalizeSpecOption
     invalid(`Contract interface spec has more than ${PLAYGROUND_MAX_SPEC_ENTRIES} entries.`);
   }
 
-  const requiredProtocol = options.requiredProtocol ?? 25;
-  const allowContext = requiredProtocol >= BUILTIN_CONTEXT_PROTOCOL_MIN && requiredProtocol <= 25;
+  const requiredProtocol = options.requiredProtocol ?? PLAYGROUND_BACKEND_PROTOCOL;
+  const allowContext = requiredProtocol >= BUILTIN_CONTEXT_PROTOCOL_MIN && requiredProtocol <= PLAYGROUND_BACKEND_PROTOCOL;
   const ctx: SpecContext = { typeNodes: 0, udtRefs: new Set<string>(), requiredProtocol };
   const pendingFunctions: PendingFunction[] = [];
   const pendingCallbackFunctions: PendingFunction[] = [];

@@ -1,3 +1,4 @@
+import { PLAYGROUND_BACKEND_PROTOCOL } from './playground-types.js';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   closeSync,
@@ -405,11 +406,11 @@ export class PlaygroundStore {
     return { artifact, bytes };
   }
 
-  staleArtifactIds(): string[] {
+  staleArtifactIds(ceiling = PLAYGROUND_BACKEND_PROTOCOL): string[] {
     const rows = this.db
       .prepare('SELECT * FROM artifacts ORDER BY created_at')
       .all() as unknown as ArtifactRow[];
-    return rows.filter((row) => !currentSpec(row)).map((row) => row.id);
+    return rows.filter((row) => row.backend_ceiling !== ceiling || !currentSpec(row)).map((row) => row.id);
   }
 
   updateArtifactSpec(id: string, inspection: WasmInspection): void {

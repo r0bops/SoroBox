@@ -62,7 +62,7 @@ function invalid(message: string): PlaygroundError {
     'INVALID_ARTIFACT',
     422,
     message,
-    'Upload a valid compiled Soroban WASM contract with Protocol 25 metadata and interface spec.',
+    'Upload a valid compiled Soroban WASM contract with Soroban metadata and interface spec.',
   );
 }
 
@@ -232,7 +232,7 @@ export async function inspectWasmBytes(
         'UNSUPPORTED_PROTOCOL',
         422,
         `Contract requires Soroban Protocol ${metadata.protocol}, but this playground supports Protocol ${backendCeiling}.`,
-        `Rebuild with soroban-sdk 25.3.2 for Protocol ${backendCeiling}, or use a separately qualified newer backend.`,
+        `Rebuild for Protocol ${backendCeiling}, or use a separately qualified newer backend.`,
         { requiredProtocol: metadata.protocol, backendProtocol: backendCeiling },
       );
     }

@@ -62,7 +62,7 @@ test('normalizes Statebox callable functions and typed signatures', () => {
   assert.deepEqual(spec.functions[2]?.outputs, []);
 });
 
-test('keeps constructors separate and blocks deployment for unsupported constructors', () => {
+test('keeps constructors separate and supports muxed address arguments', () => {
   const spec = normalizeContractSpec([
     {
       function_v0: {
@@ -82,11 +82,10 @@ test('keeps constructors separate and blocks deployment for unsupported construc
     },
   ]);
   assert.equal(spec.constructor.present, true);
-  assert.equal(spec.constructor.supported, false);
+  assert.equal(spec.constructor.supported, true);
   assert.equal(spec.constructor.signature, '__constructor(seed: muxed_address)');
-  assert.match(spec.constructor.reason ?? '', /deployment is blocked/);
-  assert.equal(spec.status, 'unsupported_signature');
-  assert.equal(spec.deployment.ready, false);
+  assert.equal(spec.status, 'ready');
+  assert.equal(spec.deployment.ready, true);
   assert.equal(spec.functions.length, 1);
   assert.deepEqual(
     spec.functions.map((fn) => fn.name),

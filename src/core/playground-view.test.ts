@@ -148,7 +148,7 @@ test('ordinary read-only middleware reports playground unavailable and rejects m
   const list = (await listResponse.json()) as PlaygroundListResponse;
   assert.equal(list.enabled, false);
   assert.deepEqual(list.artifacts, []);
-  assert.equal(list.backendCeiling, 25);
+  assert.equal(list.backendCeiling, 30);
   assert.equal(list.maxBytes, PLAYGROUND_MAX_BYTES);
 
   const mutation = await upload(server.origin, fixtureBytes(FIXTURE_PATHS.statebox), {
@@ -240,17 +240,17 @@ test('playground API uploads, lists and reopens verified interfaces with strict 
   assert.equal(isAboveBody.artifact.fileName, 'outside.wasm');
   assert.deepEqual(isAboveBody.artifact.signatures, ['is_above(value: i64, limit: i64) -> bool']);
 
-  const protocol28 = await upload(server.origin, fixtureBytes(FIXTURE_PATHS.protocol28), {
-    fileName: 'protocol28.wasm',
+  const protocol31 = await upload(server.origin, fixtureBytes(FIXTURE_PATHS.protocol31), {
+    fileName: 'protocol31.wasm',
   });
-  assert.equal(protocol28.status, 422);
-  const protocol28Body = (await protocol28.json()) as {
+  assert.equal(protocol31.status, 422);
+  const protocol31Body = (await protocol31.json()) as {
     error: { code: string; message: string; recovery: string; details: { requiredProtocol: number; backendProtocol: number } };
   };
-  assert.equal(protocol28Body.error.code, 'UNSUPPORTED_PROTOCOL');
-  assert.equal(protocol28Body.error.details.requiredProtocol, 28);
-  assert.equal(protocol28Body.error.details.backendProtocol, 25);
-  assert.match(protocol28Body.error.recovery, /soroban-sdk 25\.3\.2/);
+  assert.equal(protocol31Body.error.code, 'UNSUPPORTED_PROTOCOL');
+  assert.equal(protocol31Body.error.details.requiredProtocol, 31);
+  assert.equal(protocol31Body.error.details.backendProtocol, 30);
+  assert.match(protocol31Body.error.recovery, /Rebuild for Protocol 30/);
 
   const malformed = await upload(server.origin, Buffer.from('not wasm'), {
     fileName: 'bad.wasm',

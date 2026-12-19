@@ -122,7 +122,7 @@ export function classifyRuntimeError(
         ...(contractCode !== undefined ? { contractCode } : {}),
         ...(contractError ? { contractError } : {}),
         message,
-        next: 'Check the actor and authorization evidence. Trusted local execution does not enforce signatures.',
+        next: 'Check the selected actor, environment signature mode and requested authorizations.',
       },
       message,
       contractCode,

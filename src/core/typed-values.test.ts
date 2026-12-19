@@ -337,3 +337,14 @@ test('dynamic Val results respect scalar, collection and cumulative limits', () 
   const chunk = scvVec(Array(200).fill(item));
   assert.throws(() => decode(scvVec(Array(20).fill(chunk))), { code: 'RESULT_LIMIT' });
 });
+
+test('muxed addresses round trip and remain distinct from ordinary addresses', () => {
+  const node = { kind:'primitive', name:'muxed_address' } as const;
+  const value = StrKey.encodeMed25519PublicKey(Buffer.alloc(40, 7));
+  const arg = {type:'muxed_address', value};
+  const sc = encodeTypedValue(node, arg, ctx());
+  assert.deepEqual(decodeTypedValue(node, sc, ctx()), arg);
+  assert.throws(()=>encodeTypedValue(node, {...arg, value:value.slice(1)}, ctx()));
+  assert.throws(()=>encodeTypedValue({kind:'primitive',name:'address'}, {type:'address',value}, ctx()));
+  assert.throws(()=>decodeTypedValue(node, xdr.ScVal.scvBool(true), ctx()));
+});

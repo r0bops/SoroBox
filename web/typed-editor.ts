@@ -101,7 +101,7 @@ export function parseDisplay(text: string, types: Map<string, PlaygroundTypeDefi
   if (t === 'void') return { kind: 'void' };
   if (t === 'Context') return { kind: 'builtin', name: 'Context' };
   if (
-    /^(bool|address|symbol|string|u32|i32|u64|i64|u128|i128|u256|i256|bytes|val|error|timepoint|duration)$/.test(
+    /^(bool|address|muxed_address|symbol|string|u32|i32|u64|i64|u128|i128|u256|i256|bytes|val|error|timepoint|duration)$/.test(
       t,
     )
   ) {
@@ -283,7 +283,7 @@ export function valueEditor(node: TypeNode, initial: unknown, ctx: EditorCtx, al
 
   if (
     node.kind === 'primitive' &&
-    node.name === 'address' &&
+    ['address', 'muxed_address'].includes(node.name) &&
     allowRefs &&
     (ctx.actors.length || ctx.contracts.length)
   ) {
@@ -302,7 +302,7 @@ export function valueEditor(node: TypeNode, initial: unknown, ctx: EditorCtx, al
           : 'literal',
     );
     source.setAttribute('aria-label', display + ' reference');
-    const literal = input(typeof initialTyped?.value === 'string' ? initialTyped.value : '', 'G… or C…');
+    const literal = input(typeof initialTyped?.value === 'string' ? initialTyped.value : '', display === 'muxed_address' ? 'G…, C… or M…' : 'G… or C…');
     literal.setAttribute('aria-label', display + ' value');
     const sync = () => {
       literal.disabled = source.value !== 'literal';
@@ -662,8 +662,11 @@ export function valueEditor(node: TypeNode, initial: unknown, ctx: EditorCtx, al
 function parseEditorJson(text: string) {
   if (text.length > 131072) throw new Error('JSON exceeds the action size limit.');
   let parsed: unknown;
-  try { parsed = JSON.parse(text); }
-  catch { throw new Error('Invalid JSON. Correct the value before continuing.'); }
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('Invalid JSON. Correct the value before continuing.');
+  }
   if (!isRecord(parsed)) throw new Error('Enter a typed JSON object.');
   const pending: [unknown, number][] = [[parsed, 0]];
   let count = 0;
@@ -702,7 +705,7 @@ export function argumentEditor(
   const display = displayNode(node);
   const row = box('lab-stack lab-argument');
   const sources: [string, string][] = [['', 'Enter a value']];
-  if (display === 'address') {
+  if (display === 'address' || display === 'muxed_address') {
     for (const actor of ctx.actors) sources.push(['actor:' + actor.name, 'Actor · ' + actor.name]);
     for (const contract of ctx.contracts ?? [])
       sources.push(['contract:' + contract.alias, 'Contract · ' + contract.alias]);
@@ -749,7 +752,12 @@ export function argumentEditor(
   const formWrap = box('lab-stack', editor.el);
   const token = ctx.token;
   const bindAmount = () => {
-    if (!token || display !== 'i128' || inputSpec.name !== 'amount') return;
+    if (
+      !token ||
+      display !== 'i128' ||
+      !/(^|_)(amount|desired|min_amount|max_amount)(_|$)/.test(inputSpec.name)
+    )
+      return;
     const raw = editor.el.querySelector('input');
     if (!raw) return;
     const amount = input('', 'Display amount');
@@ -806,7 +814,8 @@ export function argumentEditor(
     } else {
       try {
         const parsed = parseEditorJson(jsonArea.value);
-        if (parsed.type !== display || !Object.hasOwn(parsed, 'value')) throw new Error('Expected a typed ' + display + ' value.');
+        if (parsed.type !== display || !Object.hasOwn(parsed, 'value'))
+          throw new Error('Expected a typed ' + display + ' value.');
         current = parsed;
         usingRef = false;
         editor = valueEditor(

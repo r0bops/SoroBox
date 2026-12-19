@@ -56,11 +56,12 @@ export class LabWorker {
     const worker = (this.worker = await ForkWorker.start({
       playground: true,
       runRoot: resolve(this.store.dataDir, 'runs'),
+      signed: this.run.setup.environment.signed,
       sessionId: this.run.id,
       id: 'private',
       rootDir: process.cwd(),
       readSocket: this.reads?.path,
-      forkBinary: resolve(env.SOROBOX_FORK_BIN ?? '.cache/soroban-fork/target/debug/soroban-fork'),
+      forkBinary: resolve(env.SOROBOX_PLAYGROUND_FORK_BIN ?? '.cache/fork30/target/debug/soroban-fork'),
       workerImage: env.SOROBOX_WORKER_IMAGE ?? 'postgres:16',
       relayImage: env.SOROBOX_RELAY_IMAGE ?? 'node:24-alpine',
       egressNetwork: env.SOROBOX_EGRESS_NETWORK ?? 'bridge',
@@ -78,13 +79,18 @@ export class LabWorker {
     this.run.protocol = worker.version!.protocolVersion;
     this.run.ledger = worker.latestLedger;
     this.run.backend = worker.version!.version;
-    this.run.authorizationMode = 'trusted-local';
+    const features = await worker.call<{ signed: boolean; version: number }>('soroboxState', {
+      action: 'features',
+    });
+    check(
+      features.version === 1 && features.signed === !!this.run.setup.environment.signed,
+      'Incorrect worker or authorization mode. Run npm run setup.',
+    );
+    this.run.authorizationMode = features.signed ? 'verified-signatures' : 'trusted-local';
     for (const actor of this.run.setup.environment.actors) {
-      const client = new PrivateSandbox(
-        worker,
-        Keypair.fromPublicKey(actor.address),
-        worker.network!.passphrase,
-      );
+      const key = features.signed ? Keypair.random() : Keypair.fromPublicKey(actor.address);
+      actor.address = key.publicKey();
+      const client = new PrivateSandbox(worker, key, worker.network!.passphrase);
       await client.fund(stroops(actor.xlm));
       this.clients.set(actor.name, client);
     }

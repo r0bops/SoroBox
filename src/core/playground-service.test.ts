@@ -82,7 +82,7 @@ test('inspects real Statebox and independent fixtures without executing them', a
 test('rejects incompatible protocol, malformed, missing-spec and oversizedWASM without leftovers', async (t) => {
   const { tempRoot } = tempWorkspace(t);
   await assert.rejects(
-    () => inspectWasmBytes(fixtureBytes(FIXTURE_PATHS.protocol28), { tempRoot }),
+    () => inspectWasmBytes(fixtureBytes(FIXTURE_PATHS.protocol28), { tempRoot, backendCeiling: 25 }),
     (error: unknown) => {
       const failure = expectError(error, 'UNSUPPORTED_PROTOCOL');
       assert.equal(failure.status, 422);
@@ -90,7 +90,7 @@ test('rejects incompatible protocol, malformed, missing-spec and oversizedWASM w
       assert.equal(failure.details?.backendProtocol, 25);
       assert.match(failure.message, /Protocol 28/);
       assert.match(failure.message, /Protocol 25/);
-      assert.match(failure.recovery, /soroban-sdk 25\.3\.2/);
+      assert.match(failure.recovery, /Rebuild for Protocol 25/);
       return true;
     },
   );
@@ -145,7 +145,7 @@ test('persists deduplicated digest-addressed artifacts across service restarts',
     assert.equal(first.artifact.fileName, 'sorobox_statebox.wasm');
     assert.equal(first.artifact.sizeBytes, 2111);
     assert.equal(first.artifact.requiredProtocol, 25);
-    assert.equal(first.artifact.backendCeiling, 25);
+    assert.equal(first.artifact.backendCeiling, 30);
     assert.equal(first.artifact.compatibility, 'compatible');
     assert.equal(first.artifact.status, 'ready');
     assert.equal(first.artifact.statusLabel, 'Ready for deployment');
@@ -225,7 +225,7 @@ test('persists deduplicated digest-addressed artifacts across service restarts',
 
 test('rejections leave no artifact record, stored bytes or temporary files', async (t) => {
   const { dataDir, tempRoot } = tempWorkspace(t);
-  const service = new PlaygroundService({ dataDir, tempRoot });
+  const service = new PlaygroundService({ dataDir, tempRoot, backendCeiling: 25 });
   t.after(() => service.close());
   const statebox = await service.saveArtifact(fixtureBytes(FIXTURE_PATHS.statebox), 'statebox.wasm');
   assert.equal(service.list().artifacts.length, 1);

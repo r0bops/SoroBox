@@ -389,13 +389,18 @@ export class Lab {
       scenario,
       deployments: [],
       uploads: {},
-      authorizationMode: 'trusted-local',
+      authorizationMode: setup.environment.signed ? 'verified-signatures' : 'trusted-local',
       entries: [],
       logs: [],
     };
     const s: Session = { run, worker: new LabWorker(run, this.artifacts), busy: true, cancel: false };
     this.live.set(run.id, s);
-    log(run, 'Starting a fresh Soroban Fork worker · trusted local authorization (signatures not verified)');
+    log(
+      run,
+      setup.environment.signed
+        ? 'Starting a fresh worker with temporary actor signatures and enforced authorization'
+        : 'Starting a fresh Soroban Fork worker · trusted local authorization (signatures not verified)',
+    );
     this.store.write(run);
     try {
       await s.worker.start();
@@ -956,6 +961,7 @@ export class Lab {
         expectedCode: data.step?.expectedCode,
         id: randomUUID(),
         ...(data.step?.deployment ? { deployment: data.step.deployment } : {}),
+        ...(data.step?.omitSignature !== undefined ? { omitSignature: data.step.omitSignature } : {}),
         ...(data.step?.expectFailure !== undefined ? { expectFailure: data.step.expectFailure } : {}),
         ...(data.step?.expectError !== undefined ? { expectError: data.step.expectError } : {}),
       };

@@ -32,7 +32,7 @@ export class PlaygroundService {
   }
 
   private async migrateCachedArtifacts(): Promise<void> {
-    for (const id of this.store.staleArtifactIds()) {
+    for (const id of this.store.staleArtifactIds(this.backendCeiling)) {
       try {
         const bytes = this.store.migrationBytes(id);
         if (!bytes) continue;
@@ -94,7 +94,7 @@ export class PlaygroundService {
         'UNSUPPORTED_PROTOCOL',
         422,
         `Contract requires Soroban Protocol ${inspection.requiredProtocol}, but this playground supports Protocol ${this.backendCeiling}.`,
-        `Rebuild with soroban-sdk 25.3.2 for Protocol ${this.backendCeiling}, or use a separately qualified newer backend.`,
+        `Rebuild for Protocol ${this.backendCeiling}, or use a separately qualified newer backend.`,
         {
           requiredProtocol: inspection.requiredProtocol,
           backendProtocol: this.backendCeiling,

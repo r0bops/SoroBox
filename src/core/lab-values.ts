@@ -77,13 +77,14 @@ export function environment(id: string, data: Environment, old?: Environment): E
     };
   });
   check(new Set(actors.map((a) => a.name)).size === actors.length, 'Actor names must be unique.');
-  return { id, name: label(data.name), actors };
+  check(data.signed === undefined || typeof data.signed === 'boolean', 'Choose a valid authorization mode.');
+  return { id, name: label(data.name), actors, ...(data.signed ? { signed: true } : {}) };
 }
 
 export function typeContext(artifact: PlaygroundArtifact, extra: Partial<ValueContext> = {}): ValueContext {
   return {
     types: typeMapOf(artifact.types),
-    allowContext: artifact.requiredProtocol >= 23 && artifact.requiredProtocol <= 25,
+    allowContext: artifact.requiredProtocol >= 23 && artifact.requiredProtocol <= PLAYGROUND_BACKEND_PROTOCOL,
     ...extra,
   };
 }
@@ -343,8 +344,9 @@ export function placeholderTyped(nodeRaw: TypeNode, ctx: ValueContext, depth = 0
       switch (node.name) {
         case 'bool':
           return { type: 'bool', value: false };
+        case 'muxed_address':
         case 'address':
-          return { type: 'address', value: Keypair.random().publicKey() };
+          return { type: node.name, value: Keypair.random().publicKey() };
         case 'symbol':
           return { type: 'symbol', value: 'value' };
         case 'string':
@@ -626,6 +628,15 @@ export function validateStep(
     step.expectFailure === undefined || (step.expectFailure === true && step.kind === 'simulate'),
     'Expected rejections require a simulation.',
   );
+  check(
+    step.omitSignature === undefined ||
+      (step.omitSignature === true &&
+        setup.environment.signed &&
+        step.kind === 'simulate' &&
+        step.expectFailure &&
+        step.expectError?.domain === 'authorization'),
+    'Omitting a signature requires an expected authorization denial in a signed environment.',
+  );
   if (step.expectError) {
     check(
       step.kind === 'simulate' && step.expectFailure === true,
@@ -634,7 +645,7 @@ export function validateStep(
     check(
       (step.expectError.code === undefined || Number.isInteger(step.expectError.code)) &&
         (step.expectError.domain === undefined ||
-          ['contract', 'host', 'any'].includes(step.expectError.domain)),
+          ['contract', 'host', 'authorization', 'any'].includes(step.expectError.domain)),
       'Malformed expected error assertion.',
     );
   }

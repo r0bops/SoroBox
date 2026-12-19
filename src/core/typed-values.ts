@@ -91,7 +91,7 @@ export function parseTypeDisplay(display: string, ctx: ValueContext, path = '$',
   if (text === 'void') return { kind: 'void' };
   if (text === 'Context' && ctx.allowContext) return { kind: 'builtin', name: 'Context' };
   const primitives = new Set([
-    'bool', 'address', 'symbol', 'string', 'u32', 'i32', 'u64', 'i64', 'u128', 'i128',
+    'bool', 'address', 'muxed_address', 'symbol', 'string', 'u32', 'i32', 'u64', 'i64', 'u128', 'i128',
     'u256', 'i256', 'bytes', 'val', 'error', 'timepoint', 'duration',
   ]);
   if (primitives.has(text)) return { kind: 'primitive', name: text as never };
@@ -205,21 +205,21 @@ function resolveReference(raw: Record<string, unknown>, expected: TypeNode, budg
   }
   if ('deploymentRef' in raw) {
     if (typeof raw.deploymentRef !== 'string' || !raw.deploymentRef) fail('Contract reference is malformed.', 'INVALID_INPUT', path);
-    if (expected.kind !== 'primitive' || expected.name !== 'address') {
+    if (expected.kind !== 'primitive' || !['address', 'muxed_address'].includes(expected.name)) {
       fail(`Contract reference can only be used for address arguments, not ${typeNodeDisplay(expected)}.`, 'INVALID_INPUT', path);
     }
     if (!budget.ctx.resolveDeployment) fail('Contract references are not available here.', 'INVALID_INPUT', path);
     const address = budget.ctx.resolveDeployment(raw.deploymentRef, expected, path);
-    return { type: 'address', value: address };
+    return { type: expected.name, value: address };
   }
   if ('actorRef' in raw) {
     if (typeof raw.actorRef !== 'string' || !raw.actorRef) fail('Actor reference is malformed.', 'INVALID_INPUT', path);
-    if (expected.kind !== 'primitive' || expected.name !== 'address') {
+    if (expected.kind !== 'primitive' || !['address', 'muxed_address'].includes(expected.name)) {
       fail(`Actor reference can only be used for address arguments, not ${typeNodeDisplay(expected)}.`, 'INVALID_INPUT', path);
     }
     if (!budget.ctx.resolveActor) fail('Actor references are not available here.', 'INVALID_INPUT', path);
     const address = budget.ctx.resolveActor(raw.actorRef, expected, path);
-    return { type: 'address', value: address };
+    return { type: expected.name, value: address };
   }
   return raw;
 }
@@ -258,6 +258,10 @@ function encodeNode(nodeRaw: TypeNode, raw: unknown, budget: Budget, depth: numb
       case 'timepoint':
       case 'duration':
         return encodeInteger(node.name, value, path);
+      case 'muxed_address':
+        if (typeof value === 'string' && StrKey.isValidMed25519PublicKey(value))
+          return new Address(value).toScVal();
+        return new Address(validateAddress(value, path)).toScVal();
       case 'address':
         return new Address(validateAddress(value, path)).toScVal();
       case 'symbol': {
@@ -462,7 +466,7 @@ function scalarDecode(node: TypeNode, sc: xdr.ScVal, path: string): unknown {
     const expectedType: Record<string, string> = {
       bool: 'scvBool', u32: 'scvU32', i32: 'scvI32', u64: 'scvU64', i64: 'scvI64',
       u128: 'scvU128', i128: 'scvI128', u256: 'scvU256', i256: 'scvI256',
-      address: 'scvAddress', symbol: 'scvSymbol', string: 'scvString', bytes: 'scvBytes',
+      address: 'scvAddress', muxed_address: 'scvAddress', symbol: 'scvSymbol', string: 'scvString', bytes: 'scvBytes',
       timepoint: 'scvTimepoint', duration: 'scvDuration', error: 'scvError',
     };
 
@@ -494,6 +498,7 @@ function scalarDecode(node: TypeNode, sc: xdr.ScVal, path: string): unknown {
         const value = scValToNative(sc);
         return String(typeof value === 'bigint' ? value : BigInt(value as string | number));
       }
+      case 'muxed_address':
       case 'address':
         return Address.fromScVal(sc).toString();
       case 'symbol':

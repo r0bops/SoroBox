@@ -1,4 +1,4 @@
-export const PLAYGROUND_BACKEND_PROTOCOL = 25;
+export const PLAYGROUND_BACKEND_PROTOCOL = 30;
 export const PLAYGROUND_MAX_BYTES = 1024 * 1024;
 export const PLAYGROUND_MAX_SPEC_ENTRIES = 200;
 export const PLAYGROUND_MAX_FUNCTIONS = 100;
@@ -11,6 +11,7 @@ export const PLAYGROUND_MAX_TYPE_NODES = 2000;
 export const PLAYGROUND_SUPPORTED_TYPES = new Set([
   'bool',
   'address',
+  'muxed_address',
   'symbol',
   'string',
   'u32',

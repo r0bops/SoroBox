@@ -17,6 +17,7 @@ export interface ForkWorkerOptions {
   sessionId: string;
   playground?: boolean;
   runRoot?: string;
+  signed?: boolean;
   id: string;
   rootDir: string;
   forkBinary: string;
@@ -225,6 +226,7 @@ export class ForkWorker {
       `${resolve(this.options.rawHttpScript)}:/opt/raw-http.sh:ro`,
       '-e',
       'RUST_LOG=soroban_fork=info',
+      ...(this.options.signed ? ['-e', 'SOROBOX_SIGNED=1'] : []),
       '--entrypoint',
       '/opt/soroban-fork',
       this.options.workerImage,

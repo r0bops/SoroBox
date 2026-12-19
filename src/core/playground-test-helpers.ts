@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 
 export const FIXTURE_PATHS = {
   statebox: 'artifacts/checkpoint1/sorobox_statebox.wasm',
+  protocol31: 'artifacts/checkpoint1/sorobox_statebox_protocol31.wasm',
   protocol28: 'artifacts/checkpoint1/sorobox_statebox_protocol28.wasm',
   isAbove: 'artifacts/playground/is_above.wasm',
   playgroundEdge: 'artifacts/playground/playground_edge.wasm',

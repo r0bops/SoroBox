@@ -46,7 +46,7 @@ export function removeLegacy(hash: string) {
 }
 
 export function details(item: Artifact, save?: () => void) {
-  const compatible = item.protocol <= 25;
+  const compatible = item.protocol <= 30;
   openPanel(
     item.name,
     'Legacy browser metadata · Interface not verified by the playground',
@@ -61,7 +61,7 @@ export function details(item: Artifact, save?: () => void) {
   panel.append(create('h3', 'Exported function names (legacy metadata)'), create('code', item.functions.join(', ') || 'None'));
   if (!compatible)
     panel.append(
-      create('p', 'The local playground supports Protocol 25. Rebuild for Protocol 25 before saving a verified interface.'),
+      create('p', 'Playground supports execution through Protocol 30. Rebuild for a compatible protocol before running.'),
     );
   option(
     'Reattach WASM',
