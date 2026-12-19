@@ -635,6 +635,7 @@ export class Lab {
           'Resolved inputs changed. Simulate again.',
         );
         entry.simulation = priorPreview.simulation;
+        entry.debug = priorPreview.debug;
       } else {
         try {
           await s.worker.simulate(artifact, entry, args);

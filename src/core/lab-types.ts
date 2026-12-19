@@ -91,7 +91,11 @@ export type ReceiptEvidence = {
   resultXdrPresent?: boolean;
   resultMetaXdrPresent?: boolean;
 };
+export type DebugRecord = { label: string; decoded: string; raw?: string };
+export type StorageChange = { key: string; before: string; after: string };
 export type Entry = {
+  storage?: StorageChange[];
+  debug?: DebugRecord[];
   step: Step;
   pending?: boolean;
   at: string;

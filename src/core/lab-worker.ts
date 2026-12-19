@@ -1,3 +1,4 @@
+import { storageDiff, type WriteSet } from './storage-diff.js';
 import {
   PLAYGROUND_BACKEND_PROTOCOL,
   type PlaygroundArtifact,
@@ -10,6 +11,8 @@ import { ForkWorker } from '../backends/fork/worker.js';
 import { PrivateSandbox } from '../backends/fork/private-sandbox.js';
 import { startHostReads } from '../backends/fork/host-reads.js';
 import { DEFAULT_PUBLIC_RPC, TESTNET_PASSPHRASE } from './public-rpc.js';
+import { RpcError } from './errors.js';
+import { decodeEvidence } from './lab-debug.js';
 import { reconcile } from './lab-recovery.js';
 import { check, inputs, stroops, resultValueNode, typeContext } from './lab-values.js';
 import { decodeTypedValue } from './typed-values.js';
@@ -169,7 +172,23 @@ export class LabWorker {
 
   async simulate(artifact: PlaygroundArtifact, entry: Entry, args: Typed[]) {
     const { client, op, fn, deployment } = this.target(artifact, entry, args);
-    const inv = await client.simulate(op);
+    const inv = await client.simulate(op, entry.step.omitSignature).catch((error: unknown) => {
+      if (
+        error instanceof RpcError &&
+        error.data &&
+        typeof error.data === 'object' &&
+        'events' in error.data &&
+        Array.isArray(error.data.events)
+      )
+        entry.debug = decodeEvidence({ events: error.data.events });
+      throw error;
+    });
+    entry.debug = decodeEvidence({
+      result: inv.xdr,
+      events: inv.eventList,
+      auth: inv.authList,
+      transactionData: inv.transactionData,
+    });
     const result = decodeResult(artifact, fn, inv.xdr);
     entry.simulation = {
       fee: inv.minResourceFee,
@@ -177,7 +196,7 @@ export class LabWorker {
       auth: inv.authEntries,
       diagnostics: null,
       events: inv.events,
-      ...(inv.authList ? { authEntries: inv.authList } : {}),
+
       ...(inv.costCpuInsns || inv.costMemBytes
         ? {
             resources: {
@@ -200,6 +219,10 @@ export class LabWorker {
   async apply(artifact: PlaygroundArtifact, entry: Entry, args: Typed[]) {
     const { client, op, fn, deployment } = this.target(artifact, entry, args);
     const receipt = await client.apply(op);
+    entry.debug = [
+      ...(entry.debug ?? []),
+      ...decodeEvidence({ transactionResult: receipt.resultXdr, meta: receipt.resultMetaXdr }),
+    ];
     entry.receipt = {
       hash: receipt.hash,
       status: receipt.status,
@@ -209,6 +232,12 @@ export class LabWorker {
       resultXdrPresent: receipt.resultXdrPresent,
       resultMetaXdrPresent: receipt.resultMetaXdrPresent,
     };
+    // The receipt is authoritative even if fetching additional evidence fails.
+    try {
+      entry.storage = storageDiff(await this.worker!.call<WriteSet>('soroboxState', { action: 'changes' }));
+    } catch {
+      this.run.logs.push('Storage evidence unavailable for ' + receipt.hash);
+    }
 
     entry.evidence = {
       ...(entry.evidence ?? {}),
