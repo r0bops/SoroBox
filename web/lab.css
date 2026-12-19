@@ -40,7 +40,7 @@
 }
 .lab strong {
   font:
-    600 11px/1.4 'Geist Mono Variable',
+    600 12px/1.4 'Geist Mono Variable',
     monospace;
   letter-spacing: 1px;
   color: var(--highlight);
@@ -315,4 +315,47 @@ dialog a {
 .lab .lab-row-actions button:focus-visible {
   outline: 2px solid var(--highlight);
   outline-offset: 2px;
+}
+
+.lab .step-result {
+  margin-top: 0;
+  padding: 8px 0;
+}
+.lab .step-result summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 2fr auto;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lab .step-result b {
+  color: var(--fg);
+  font: 500 12px 'Geist Mono Variable', monospace;
+}
+.lab .step-result summary:hover b {
+  text-decoration: underline;
+}
+.lab .step-result summary span:last-child {
+  color: var(--positive);
+}
+.lab .step-result summary .caught:last-child {
+  color: var(--highlight);
+}
+@media (max-width: 1120px) {
+  .lab .step-result summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .lab .step-result b {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.lab code.decoded-xdr {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 22rem;
+  overflow: auto;
 }

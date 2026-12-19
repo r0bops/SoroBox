@@ -1,3 +1,4 @@
+import { exportScenario } from './projects';
 import { tokenInfo } from './token-tools';
 import { create, panel } from './ui';
 import type { Scenario, Setup, Step } from '../src/core/lab-types';
@@ -156,7 +157,7 @@ function editStep(
 
   function refsFor() {
     return steps.slice(0, index).flatMap((step, i) => {
-      if (step.expectFailure) return [];
+      if (step.expectFailure || step.kind === 'advance') return [];
       const stepPlans = setup.deployments ?? [];
       const stepAlias = step.deployment ?? stepPlans[0]?.alias ?? 'contract';
       const foundArtifact = artifacts.find((_, j) => (plans[j]?.alias ?? 'contract') === stepAlias);
@@ -278,6 +279,10 @@ function editStep(
         field('Expected error name', name),
         field('Expected error domain', domain),
       );
+      const unsigned = create('input');
+      unsigned.type = 'checkbox';
+      unsigned.checked = !!original?.omitSignature;
+      if (setup.environment.signed) errorFields.append(field('Test a missing signature', unsigned));
       const sync = () => {
         errorFields.hidden = outcome.value !== 'reject';
       };
@@ -289,6 +294,12 @@ function editStep(
       );
       expectation = () => {
         if (outcome.value !== 'reject') return {};
+        if (unsigned.checked)
+          return {
+            expectFailure: true,
+            omitSignature: true,
+            expectError: { domain: 'authorization' as const },
+          };
         const expectError: NonNullable<Step['expectError']> = {};
         if (domain.value) expectError.domain = domain.value as NonNullable<Step['expectError']>['domain'];
         if (code.value.trim()) expectError.code = Number(code.value.trim());
@@ -346,10 +357,11 @@ function editStep(
 }
 
 export function stepSummary(step: Step) {
+  if (step.kind === 'advance') return 'Advance ' + step.ledgers + ' ledgers · +' + step.seconds + ' seconds';
   const expected = step.expected
     ? ' · ' + (step.compare ?? 'eq') + ' ' + display(step.expected)
     : step.expectFailure
-      ? ' · expect rejection' +
+      ? (step.omitSignature ? ' · omit signature · expect rejection' : ' · expect rejection') +
         (step.expectError
           ? ' ' +
             [
@@ -393,10 +405,13 @@ export function reviewScenario(s: Scenario, all: boolean, launch: () => void) {
       (all ? writes + ' private write(s) will run automatically.' : 'Each step waits for your click.'),
     [
       s.name + ' · v' + s.version + ' · ' + s.setup.environment.name,
+      s.setup.environment.signed
+        ? 'Signed actors · fresh addresses per worker'
+        : 'Trusted local authorization',
       ...(s.setup.installations ?? []).map((id) => 'Install code only · ' + id.slice(4)),
       ...plans.map(
         (plan) =>
-          'Deploy ' +
+          (plan.testnet ? 'Fork ' + plan.testnet + ' as ' : 'Deploy ') +
           plan.alias +
           ' as ' +
           plan.deployer +
@@ -422,9 +437,17 @@ export function scenarioEditor(
   initialName = '',
   catalog: PlaygroundArtifact[] = [],
 ) {
-  const env = setup.environment;
+  const current = data.environments.find((e) => e.id === setup.environment.id);
+  // A signed session substitutes ephemeral addresses at launch. Compare the
+  // reviewed template, while still detecting edits to funding and roles.
+  const env = structuredClone(setup.environment);
+  if (!source && current?.signed && env.signed) {
+    for (const actor of env.actors) {
+      const template = current.actors.find((a) => a.name === actor.name);
+      if (template) actor.address = template.address;
+    }
+  }
   const plans = setup.deployments ?? [];
-  const current = data.environments.find((e) => e.id === env.id);
   const changed = JSON.stringify(current) !== JSON.stringify(env);
   const steps: Step[] = structuredClone(source?.steps ?? recorded);
   const name = input(source?.name ?? initialName, 'Example · Initial transfer');
@@ -485,7 +508,59 @@ export function scenarioEditor(
   );
   const replay = btn('Step by step', () => launch(source!, false));
   const all = btn('Run all', () => launch(source!, true));
+  const download = btn('Export scenario JSON', async () => {
+    if (!source) return;
+    try {
+      await exportScenario(source);
+    } catch (e) {
+      warn(error, e);
+    }
+  });
+  function clockStep(index: number) {
+    const previous = steps[index];
+    const form = dialog(
+      'Ledger step',
+      'Advance this worker before the next call. The same relative advance runs on every replay.',
+    );
+    const ledgers = input(String(previous?.ledgers ?? 1));
+    const seconds = input(String(previous?.seconds ?? 5));
+    for (const [el, max] of [
+      [ledgers, 1000000],
+      [seconds, 31536000],
+    ] as const) {
+      el.type = 'number';
+      el.min = '1';
+      el.max = String(max);
+      el.required = true;
+    }
+    form.append(
+      field('Ledgers to close', ledgers),
+      field('Total seconds to advance', seconds),
+      actions(
+        btn('Cancel', () => panel.close()),
+        btn(
+          'Save ledger step',
+          () => {
+            if (!ledgers.reportValidity() || !seconds.reportValidity()) return;
+            steps[index] = {
+              id: previous?.id ?? crypto.randomUUID(),
+              kind: 'advance',
+              actor: setup.deployer,
+              fn: 'advance',
+              args: [],
+              ledgers: ledgers.valueAsNumber,
+              seconds: seconds.valueAsNumber,
+            };
+            panel.close();
+            draw();
+          },
+          'primary',
+        ),
+      ),
+    );
+  }
   function editAt(index: number) {
+    if (steps[index]?.kind === 'advance') return clockStep(index);
     const active = structuredClone(plans);
     for (const step of steps.slice(0, index)) {
       if (step.registerChild) {
@@ -533,6 +608,22 @@ export function scenarioEditor(
       });
       up.disabled = !i;
       up.setAttribute('aria-label', 'Move step ' + (i + 1) + ' up');
+      const down = btn('↓', () => {
+        steps.splice(i + 1, 0, ...steps.splice(i, 1));
+        draw();
+      });
+      down.disabled = i === steps.length - 1;
+      down.setAttribute('aria-label', 'Move step ' + (i + 1) + ' down');
+      const duplicate = btn('Duplicate', () => {
+        const copy = structuredClone(step);
+        copy.id = crypto.randomUUID();
+        steps.splice(i + 1, 0, copy);
+        draw();
+      });
+      duplicate.disabled = steps.length >= 50 || !!step.registerChild;
+      duplicate.title = step.registerChild
+        ? 'Add a new step with a unique child alias.'
+        : 'Duplicate step ' + (i + 1);
       const remove = btn('Remove', () => {
         steps.splice(i, 1);
         draw();
@@ -543,6 +634,8 @@ export function scenarioEditor(
           box('', create('strong', 'STEP ' + (i + 1)), create('code', stepSummary(step))),
           actions(
             up,
+            down,
+            duplicate,
             btn('Edit', () => editAt(i)),
             remove,
           ),
@@ -552,7 +645,7 @@ export function scenarioEditor(
     const dirty =
       !source || JSON.stringify(source.steps) !== JSON.stringify(steps) || source.name !== name.value;
     save.disabled = (!dirty && !adopt.checked) || !steps.length;
-    replay.disabled = all.disabled = dirty || adopt.checked;
+    download.disabled = replay.disabled = all.disabled = dirty || adopt.checked;
   }
   name.oninput = draw;
   draw();
@@ -586,9 +679,10 @@ export function scenarioEditor(
   );
   const buttons = actions(
     btn('+ Add step', () => editAt(steps.length)),
+    btn('+ Advance ledger', () => clockStep(steps.length)),
     save,
   );
-  if (source) buttons.append(replay, all);
+  if (source) buttons.append(replay, all, download);
   root.append(
     box(
       'lab-grid',

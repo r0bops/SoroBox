@@ -7,7 +7,7 @@ test.describe.configure({ mode: 'serial' });
 
 const playground = 'http://127.0.0.1:5192';
 const stateboxPath = resolve('artifacts/checkpoint1/sorobox_statebox.wasm');
-const protocol28Path = resolve('artifacts/checkpoint1/sorobox_statebox_protocol28.wasm');
+const protocol31Path = resolve('artifacts/checkpoint1/sorobox_statebox_protocol31.wasm');
 const isAbovePath = resolve('artifacts/playground/is_above.wasm');
 const edgePath = resolve('artifacts/playground/playground_edge.wasm');
 
@@ -32,11 +32,11 @@ async function saveChosenFile(page: Page) {
 }
 
 async function closeDetail(page: Page) {
-  await page.getByRole('dialog').locator('h2 button').click();
+  await page.getByRole('dialog').locator('.window-bar').getByLabel('Close', { exact: true }).click();
 }
 
 test.beforeAll(() => {
-  for (const path of [stateboxPath, protocol28Path, isAbovePath, edgePath]) {
+  for (const path of [stateboxPath, protocol31Path, isAbovePath, edgePath]) {
     expect(existsSync(path), `run bash ops/setup-fixture.sh; missing ${path}`).toBe(true);
   }
   stateboxHash = hashOf(stateboxPath);
@@ -71,7 +71,7 @@ test('ordinary preview rejects playground mutations and preserves legacy metadat
     },
     { hash: stateboxHash },
   );
-  await page.goto('/#/new/contracts');
+  await page.goto('/sandbox/contracts');
   await expect(page.locator('footer')).toContainText('No active runtime');
   await expect(page.locator('.record')).toContainText('Legacy metadata');
   await page.locator('.record').click();
@@ -82,11 +82,16 @@ test('ordinary preview rejects playground mutations and preserves legacy metadat
   await expect(dialog.getByRole('button', { name: /Reattach WASM/ })).toBeVisible();
 });
 
-test('uploads real fixtures, deduplicates, rejects Protocol 28 and shows verified interfaces', async ({
+test('uploads real fixtures, deduplicates, rejects Protocol 31 and shows verified interfaces', async ({
   page,
   request,
 }) => {
-  await page.goto(`${playground}/#/new/contracts`);
+  await page.goto(playground + '/sandbox/scenarios');
+  await page.getByRole('button', { name: 'New private scenario' }).click();
+  const prompt = page.getByRole('region', { name: 'Private scenario setup' });
+  await expect(prompt).toContainText('Upload a contract');
+  await expect(prompt.getByText('Upload WASM')).toBeVisible();
+  await page.goto(`${playground}/sandbox/contracts`);
   await expect(page.locator('footer')).toContainText('Private playground');
 
   // Choose file + explicit save: Statebox
@@ -152,16 +157,15 @@ test('uploads real fixtures, deduplicates, rejects Protocol 28 and shows verifie
   await expect(dialog).not.toContainText('statebox');
   await closeDetail(page);
 
-  // Protocol 28 is rejected before execution and creates no artifact
-  await chooseUpload(page, protocol28Path);
+  // Protocol 31 is rejected before execution and creates no artifact
+  await chooseUpload(page, protocol31Path);
   await saveChosenFile(page);
   dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Upload rejected · Unsupported protocol', { timeout: 10_000 });
-  await expect(dialog).toContainText('Protocol 28');
+  await expect(dialog).toContainText('Protocol 31');
   await expect(dialog).toContainText('Interface inspection only');
   await expect(dialog).toContainText('get()');
-  await expect(dialog).toContainText('Protocol 25');
-  await expect(dialog).toContainText('soroban-sdk 25.3.2');
+  await expect(dialog).toContainText('Rebuild for Protocol 30');
   await expect(dialog).toContainText('No artifact was saved.');
   await closeDetail(page);
 
@@ -215,7 +219,7 @@ test('legacy browser metadata requires a matching digest to reattach', async ({ 
     },
     { hash: isAboveHash },
   );
-  await page.goto(`${playground}/#/new/contracts`);
+  await page.goto(`${playground}/sandbox/contracts`);
   const legacyRow = page.locator('.record').filter({ hasText: 'Legacy metadata' });
   await expect(legacyRow).toContainText('Reattach WASM');
   await legacyRow.click();
@@ -235,7 +239,7 @@ test('legacy browser metadata requires a matching digest to reattach', async ({ 
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('sorobox.local.v1.metadata') ?? '[]').length),
   ).toBe(1);
-  await dialog.locator('h2 button').click();
+  await dialog.locator('.window-bar').getByLabel('Close', { exact: true }).click();
 
   // Matching file: verify digest, save, then remove the old browser record
   await legacyRow.click();
@@ -256,7 +260,7 @@ test('legacy browser metadata requires a matching digest to reattach', async ({ 
 });
 
 test('a digest can move between origins without copying a browser record', async ({ page }) => {
-  await page.goto('/#/new/contracts');
+  await page.goto('/sandbox/contracts');
   await chooseUpload(page, isAbovePath);
   await page.getByRole('button', { name: /Save metadata only/ }).click();
   await page.locator('.record').filter({ hasText: 'Legacy metadata' }).click();
@@ -274,12 +278,12 @@ test('a digest can move between origins without copying a browser record', async
   await original.setFiles(isAbovePath);
   await saveChosenFile(page);
   await expect(page.getByRole('dialog')).toContainText(isAboveHash);
-  await page.goto('/#/new/contracts');
+  await page.goto('/sandbox/contracts');
   await expect(page.locator('.record').filter({ hasText: 'Legacy metadata' })).toHaveCount(1);
 });
 
 test('reopening a cached row checks the saved bytes again', async ({ page }) => {
-  await page.goto(playground + '/#/new/contracts');
+  await page.goto(playground + '/sandbox/contracts');
   const row = page.locator('.record').filter({ hasText: 'is_above.wasm' });
   await expect(row).toBeVisible();
   await page.route('**/api/playground/artifacts/art_*', (route) =>
@@ -294,7 +298,7 @@ test('the playground builds and reopens a typed private plan without starting Do
   page,
   request,
 }) => {
-  await page.goto(playground + '/#/new/contracts');
+  await page.goto(playground + '/sandbox/contracts');
   await page.locator('.record').filter({ hasText: 'sorobox_statebox.wasm' }).first().click();
   await page.getByRole('button', { name: 'Open in playground' }).click();
   const lab = page.locator('.center');
@@ -342,10 +346,32 @@ test('the playground builds and reopens a typed private plan without starting Do
   expect((await request.post('/api/playground/lab')).status()).toBe(403);
 });
 
+test('private scenario setup explains workers and keeps browser calculations separate', async ({ page }) => {
+  await page.goto(playground + '/sandbox/scenarios');
+  const privateList = page.getByRole('region', { name: 'Private scenarios' });
+  const localList = page.getByRole('region', { name: 'Local tools' });
+  const dialog = page.getByRole('dialog');
+  await expect(privateList).toContainText('Draft assertion');
+  await localList.getByText('New calculation').click();
+  await dialog.getByLabel('Name').fill('Browser only');
+  await dialog.getByText('Save', { exact: true }).click();
+  await dialog.getByText('Save and close').click();
+  await expect(localList).toContainText('Browser only');
+  await expect(privateList).not.toContainText('Browser only');
+  await privateList.getByText('New private scenario').click();
+  const prompt = privateList.getByRole('region', { name: 'Private scenario setup' });
+  await expect(prompt).toContainText('No private worker is running');
+  await prompt.getByText('Draft environment').click();
+  await expect(page).toHaveURL(playground + '/sandbox');
+  await expect(page.getByLabel('Environment',{exact:true}).locator('option:checked')).toHaveText('Draft environment');
+  await expect(page.getByRole('button', { name: 'Start worker' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Build scenario' })).toBeVisible();
+});
+
 test('Stage 3 typed editors, JSON view, preset review, failure explanation, keyboard, direct links, mobile and themes', async ({ page }) => {
   const addPath = resolve('artifacts/testing-rounds/01-Stellar-arithmetic/01a-RUN-rs-soroban-env-example_add_i32.wasm');
   const sumPath = resolve('artifacts/testing-rounds/01-Stellar-arithmetic/01d-BLOCKED-rs-soroban-env-example_sum_i32.wasm');
-  await page.goto(`${playground}/#/new/contracts`);
+  await page.goto(`${playground}/demo/playground/contracts`);
   for (const path of [addPath, sumPath]) {
     await chooseUpload(page, path);
     await saveChosenFile(page);
@@ -353,7 +379,7 @@ test('Stage 3 typed editors, JSON view, preset review, failure explanation, keyb
     await closeDetail(page);
   }
 
-  await page.goto(`${playground}/#/new/playground`);
+  await page.goto(`${playground}/demo/playground`);
   const lab = page.locator('.center');
   await lab.getByRole('button', { name: 'New environment', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Environment name').fill('UI Stage 3');
@@ -419,10 +445,10 @@ test('Stage 3 typed editors, JSON view, preset review, failure explanation, keyb
   await repair.getByRole('button', { name: 'Save step' }).click();
   await page.getByLabel('Scenario name').fill('Stage 3 UI scenario');
   await lab.getByRole('button', { name: 'Save scenario' }).click();
-  await expect(page).toHaveURL(/#\/new\/playground\/edit\//, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/demo\/playground\/edit\//, { timeout: 15_000 });
   await expect(lab.getByText(/assert · Alice · sum/).first()).toBeVisible({ timeout: 15_000 });
   const directUrl = page.url();
-  expect(directUrl).toContain('#/new/playground/edit/');
+  expect(directUrl).toContain('/demo/playground/edit/');
   await page.reload();
   await expect(page.getByLabel('Scenario name')).toHaveValue('Stage 3 UI scenario');
 
@@ -463,6 +489,7 @@ test('declarative presets for token, Soroswap and Blend load editable plans with
     const response = await request.post(`${playground}/api/playground/artifacts`, {
       headers: {
         Origin: playground,
+        'X-SoroBox-Project': 'demo',
         'X-SoroBox-Playground': 'save',
         'Content-Type': 'application/wasm',
       },
@@ -477,7 +504,7 @@ test('declarative presets for token, Soroswap and Blend load editable plans with
     ['upgrade', ['Install code only', 'verify new code', 'get()']],
   ];
   for (const [preset, expected] of cases) {
-    await page.goto(`${playground}/#/new/playground`);
+    await page.goto(`${playground}/demo/playground`);
     const lab = page.locator('.center');
     await lab.getByLabel('Preset', { exact: true }).selectOption(preset);
     await lab.getByRole('button', { name: 'Load preset' }).click();
@@ -504,7 +531,7 @@ test('declarative presets for token, Soroswap and Blend load editable plans with
     }
     if (process.env.SOROBOX_SCREENSHOTS === '1') await page.screenshot({path: 'artifacts/reviews/' + preset + '.png'});
     await lab.getByRole('button', { name: 'Save scenario' }).click();
-    await expect(page).toHaveURL(/#\/new\/playground\/edit\//, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/demo\/playground\/edit\//, { timeout: 15_000 });
     await expect(lab).not.toContainText(/outside the|Expected .* received|Missing dependency/i);
   }
 });

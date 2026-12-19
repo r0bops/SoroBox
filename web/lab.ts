@@ -1,4 +1,5 @@
 import { navigateWorkspace, workspaceRoute } from './routes';
+import { functionList, actorsView, inspector, outputDock, glyph, writeEvidence } from './workbench';
 import { tokenInfo, appliedCalls, tokenPanel } from './token-tools';
 import type {
   DeploymentPlan,
@@ -22,6 +23,7 @@ import {
   box,
   btn,
   details,
+  dialog,
   field,
   actions,
   select,
@@ -35,7 +37,6 @@ import {
   warn,
 } from './lab-controls';
 import { codeCheck, scenarioEditor, reviewScenario, stepSummary } from './lab-editor';
-import { PRESETS, resolvePreset, type PresetDefinition } from './presets';
 
 export function labRecords(section: string) {
   if (section === 'environments')
@@ -100,29 +101,80 @@ const plansOf = (setup: Setup): DeploymentPlan[] =>
 function setupPanel(
   preferred: string,
   perform: Perform,
-  edit: (setup: Setup, preset?: PresetDefinition, presetSteps?: Step[]) => void,
+  edit: (setup: Setup) => void,
   upload: () => void,
+  example: () => Promise<void>,
   preferredEnv?: string,
 ) {
   const available = playgroundState().artifacts.filter((a) => a.deployment.ready && a.storedBytesVerified);
-  const setup = box(
-    'lab-card',
-    create('strong', '01 · PRIVATE SETUP'),
-    create('h2', 'Choose contracts and deploy one worker'),
-    create(
-      'p',
-      'Upload compiled WASM files, plan one or more deployments, then start a single private Docker worker. Public testnet access is read-only.',
-    ),
+  const setup = box('lab-card bench-setup');
+  const browser = box('bench-browser');
+  const sidebar = box('bench-sidebar');
+  const frame = box('bench-grid bench-config', browser, setup, sidebar);
+  const contract = select(
+    available.map((a) => [a.id, a.fileName]),
+    preferred,
   );
+  const bar = box('bench-context');
+  const shell = box('bench-shell', bar, frame);
+  function previewSetup(artifact?: PlaygroundArtifact, environment?: Environment) {
+    browser.replaceChildren(functionList(artifact));
+    sidebar.replaceChildren(actorsView(environment), sessions());
+    const state = box('bench-status', glyph('server'), create('b', 'Setup'));
+    bar.replaceChildren(state);
+    if (artifact) {
+      contract.value = artifact.id;
+      bar.append(
+        environment ? field('Environment', env) : field('Contract interface', contract),
+        create('small', 'Protocol ' + artifact.requiredProtocol),
+        actions(btn('Upload WASM', upload)),
+      );
+    } else bar.append(create('small', 'Private Soroban Fork · No worker selected'));
+  }
   if (!available.length) {
+    previewSetup(undefined, data.environments.find((e) => e.id === preferredEnv) ?? data.environments[0]);
+    const problem = alertBox();
+    const bundled = btn('Load bundled example', async () => {
+      bundled.disabled = true;
+      try {
+        await example();
+      } catch (err) {
+        warn(problem, err);
+      } finally {
+        bundled.disabled = false;
+      }
+    });
     setup.append(
-      create(
-        'p',
-        'Upload a Protocol 25 compatible contract to begin. The interface is checked before you start.',
+      box(
+        'bench-upload',
+        glyph('file-up'),
+        create('strong', 'PRIVATE SETUP'),
+        create('h2', 'Add your first contract'),
+        create(
+          'p',
+          'Drop a compiled Soroban WASM here or select a file to inspect its interface and prepare a private deployment.',
+        ),
+        actions(
+          btn('Upload WASM', upload, 'primary'),
+          btn('Open Files', () => navigateWorkspace('files')),
+        ),
       ),
-      actions(btn('Upload WASM', upload, 'primary')),
+      ...(!demoMode
+        ? [
+            actions(bundled),
+            create(
+              'p',
+              'Adds a local oracle, consumer and test environment to this project. Review the scenario before running.',
+            ),
+            problem,
+          ]
+        : []),
+      box(
+        'bench-hint',
+        'Compatible with Protocol 30. Starting a worker requires Docker and read access to Stellar testnet.',
+      ),
     );
-    return setup;
+    return shell;
   }
   const env = select(
     data.environments.map((e) => [e.id, e.name]),
@@ -156,7 +208,7 @@ function setupPanel(
   }
   function ensurePlans(e: Environment) {
     if (!plans.length) {
-      const chosen = artifactById(preferred) ?? available[0]!;
+      const chosen = artifactById(contract.value) ?? available[0]!;
       plans = [
         {
           alias: 'contract',
@@ -192,13 +244,14 @@ function setupPanel(
     }
   }
   function refreshWith(e: Environment) {
-    setup.replaceWith(setupPanel(preferred, perform, edit, upload, e.id));
+    shell.replaceWith(setupPanel(contract.value, perform, edit, upload, example, e.id));
   }
   function draw() {
     config.replaceChildren();
     planEditors = [];
     const e = currentEnvironment();
     if (!e) {
+      previewSetup(artifactById(contract.value));
       config.append(
         create('p', 'Give your environment a name and choose starting balances.'),
         actions(btn('New environment', () => editEnvironment(undefined, refreshWith), 'primary')),
@@ -206,15 +259,14 @@ function setupPanel(
       return;
     }
     ensurePlans(e);
-    const controls = box('lab-inline', field('Environment', env));
+    previewSetup(artifactById(plans[0].artifactId), e);
     config.append(
-      controls,
       actions(
         btn('Edit actors', () => editEnvironment(e, refreshWith)),
-        btn('Add environment', () => editEnvironment(undefined, refreshWith)),
+        btn('New environment', () => editEnvironment(undefined, refreshWith)),
       ),
     );
-    config.append(create('strong', 'DEPLOYMENT PLAN'));
+
     plans.forEach((plan, index) => {
       const artifact = artifactById(plan.artifactId) ?? available[0]!;
       const aliasInput = input(plan.alias, 'Alias · Add');
@@ -234,6 +286,7 @@ function setupPanel(
         }
         const next = artifactById(artifactSelect.value)!;
         if (next.id !== plan.artifactId) {
+          delete plan.testnet;
           plan.artifactId = next.id;
           plan.file = next.fileName;
           plan.constructorArgs = [];
@@ -295,7 +348,7 @@ function setupPanel(
               artifact.requiredProtocol,
           ),
         ),
-        actions(up, down, remove),
+        ...(plans.length > 1 ? [actions(up, down, remove)] : []),
       );
       const row = box(
         'lab-stack',
@@ -306,9 +359,37 @@ function setupPanel(
           field('Contract', artifactSelect),
           field('Deployer', deployer),
         ),
-        field('Depends on (optional)', depends),
+        ...(plans.length > 1 ? [field('Depends on (optional)', depends)] : []),
       );
-      if (artifact.constructor.present) {
+      const mode = select(
+        [
+          ['fresh', 'Fresh deployment'],
+          ['testnet', 'Testnet fork'],
+        ],
+        plan.testnet !== undefined ? 'testnet' : 'fresh',
+      );
+      row.append(field('Deployment source ' + (index + 1), mode));
+      mode.onchange = () => {
+        if (!captureEditors(index)) return;
+        if (mode.value === 'testnet') {
+          plan.testnet = localStorage.getItem(storageKey('testnet:' + artifact.id)) ?? '';
+          plan.constructorArgs = [];
+        } else delete plan.testnet;
+        draw();
+      };
+      if (plan.testnet !== undefined) {
+        const source = input(plan.testnet, 'C…');
+        source.oninput = () => {
+          plan.testnet = source.value.trim();
+        };
+        row.append(
+          field(
+            'Testnet address ' + (index + 1),
+            source,
+            'Fetch state as needed on a fresh worker. The WASM must match. Writes remain private. Replays can see newer public data.',
+          ),
+        );
+      } else if (artifact.constructor.present) {
         const editor = argumentsFor(
           artifact.constructor.inputs,
           e.actors,
@@ -322,9 +403,10 @@ function setupPanel(
       }
       config.append(row);
     });
-    config.append(
+    const extra = box(
+      'bench-extra',
+      field('Contract to add', artifactToAdd),
       actions(
-        field('Contract to add', artifactToAdd),
         btn('+ Add deployment', () => {
           if (!captureEditors()) return;
           const artifact = artifactById(artifactToAdd.value)!;
@@ -337,10 +419,6 @@ function setupPanel(
           });
           draw();
         }),
-      ),
-    );
-    config.append(
-      actions(
         btn('Install code only', () => {
           if (!captureEditors()) return;
           installations.add(artifactToAdd.value);
@@ -350,7 +428,7 @@ function setupPanel(
       create('p', 'Install WASM for factories or upgrades without creating a contract instance.'),
     );
     for (const id of installations)
-      config.append(
+      extra.append(
         box(
           'lab-row',
           create('code', (artifactById(id)?.fileName ?? '') + ' · ' + id.slice(4)),
@@ -361,62 +439,6 @@ function setupPanel(
           }),
         ),
       );
-    const presetSelect = select([
-      ['', 'Choose a preset…'] as [string, string],
-      ...PRESETS.map((p) => [p.id, p.name] as [string, string]),
-    ]);
-    const presetError = alertBox();
-    const presetInfo = create('p', '');
-    presetSelect.onchange = () => {
-      presetError.textContent = '';
-      const preset = PRESETS.find((item) => item.id === presetSelect.value);
-      presetInfo.textContent = preset
-        ? preset.description + ' Requires ' + preset.requirements.map((r) => r.label).join(', ') + '.'
-        : '';
-    };
-    const loadPreset = btn('Load preset', async () => {
-      presetError.textContent = '';
-      const resolved = presetSelect.value
-        ? resolvePreset(presetSelect.value, playgroundState().artifacts)
-        : null;
-      if (!resolved) return;
-      if (resolved.missing.length) {
-        presetError.textContent =
-          'Missing required artifacts: ' +
-          resolved.missing.map((m) => `${m.label} (${m.digest.slice(0, 8)}…)`).join(', ');
-        return;
-      }
-      try {
-        const { environment: saved } = await send('environment', {
-          environment: { name: resolved.definition.name, actors: resolved.definition.actors },
-        });
-        const setupObj: Setup = {
-          environment: saved!,
-          artifactId: resolved.deployments[0]!.artifactId,
-          file: resolved.deployments[0]!.file,
-          deployer: resolved.deployments[0]!.deployer,
-          constructorArgs: resolved.deployments[0]!.constructorArgs,
-          deployments: resolved.deployments,
-          installations: resolved.definition.installations,
-        };
-        edit(setupObj, resolved.definition, resolved.definition.steps);
-      } catch (err) {
-        warn(presetError, err);
-      }
-    });
-    config.append(
-      box(
-        'lab-note',
-        create('strong', 'PRESETS'),
-        create(
-          'p',
-          'Load an editable plan and scenario for the common stacks. The default workspace stays empty.',
-        ),
-        box('lab-inline', field('Preset', presetSelect), loadPreset),
-        presetInfo,
-        presetError,
-      ),
-    );
     config.append(
       create(
         'p',
@@ -432,8 +454,10 @@ function setupPanel(
         btn('Build scenario', () => withSetup(edit)),
       ),
       setupError,
+      extra,
     );
   }
+  contract.onchange = draw;
   let previousEnvironment = env.value;
   env.onchange = () => {
     if (!captureEditors()) {
@@ -445,8 +469,8 @@ function setupPanel(
     draw();
   };
   draw();
-  setup.append(config);
-  return setup;
+  setup.append(create('strong', 'PRIVATE SETUP'), create('h2', 'Configure worker'), config);
+  return shell;
 }
 
 function sessions() {
@@ -468,7 +492,7 @@ function sessions() {
         'Start a worker to simulate functions on a private Fork. Refreshing this page keeps active sessions available.',
       ),
     );
-  if (data.environments.length || !playgroundState().artifacts.some((a) => a.deployment.ready))
+  if (!playgroundState().artifacts.some((a) => a.deployment.ready && a.storedBytesVerified))
     card.append(
       actions(
         btn('New environment', () => editEnvironment(undefined, (e) => navigate('environment/' + e.id))),
@@ -540,6 +564,16 @@ function evidence(entry: Entry, n: number) {
     if (entry.errorInfo.next) d.append(create('p', 'Next · ' + entry.errorInfo.next));
   }
   if (entry.skipped) return d;
+  if (entry.storage?.length) d.append(writeEvidence(entry));
+  for (const item of entry.debug ?? []) {
+    const pretty = create('code', item.decoded);
+    pretty.className = 'decoded-xdr';
+    const evidence = details(item.label, pretty);
+    if (item.raw) evidence.append(details('Raw XDR', create('code', item.raw)));
+    d.append(evidence);
+  }
+  for (const raw of entry.simulation?.authEntries ?? [])
+    d.append(details('Requested authorization · Raw XDR', create('code', raw)));
   if (entry.result) d.append(create('code', 'Result · ' + entry.result.type + ' ' + display(entry.result)));
   const sim = entry.simulation;
   if (sim)
@@ -593,18 +627,37 @@ function evidence(entry: Entry, n: number) {
   return d;
 }
 
-function results(run: LabRun) {
+function results(run: LabRun, compact = false) {
   const entries = run.entries;
   const last = [...entries].reverse().find((e) => !e.skipped);
-  const card = box(
-    'lab-card',
-    create('strong', 'OBSERVED RESULTS'),
-    create('h2', last ? last.step.fn : 'Awaiting a call'),
-  );
+  const card = compact
+    ? box('bench-results')
+    : box(
+        'lab-card',
+        create('strong', 'OBSERVED RESULTS'),
+        create('h2', last ? last.step.fn : 'Awaiting a call'),
+      );
   if (last) {
     const value = last.pending
       ? 'In progress'
-      : (last.error ?? (last.rejected ? 'Rejected as expected' : display(last.result)));
+      : (last.error ??
+        (last.rejected
+          ? 'Rejected as expected'
+          : last.step.kind === 'advance'
+            ? stepSummary(last.step)
+            : display(last.result)));
+    if (compact)
+      card.append(
+        create(
+          'b',
+          [last.deployment, last.step.fn].filter(Boolean).join('.') +
+            ' · ' +
+            last.step.actor +
+            ' · ' +
+            last.duration +
+            ' ms',
+        ),
+      );
     card.append(
       box(
         'lab-value' + (last.error ? ' bad' : ''),
@@ -614,7 +667,9 @@ function results(run: LabRun) {
     );
     if (last.receipt) card.append(create('p', 'Applied privately · ' + short(last.receipt.hash)));
     else if (last.simulation && last.step.kind !== 'apply')
-      card.append(create('p', 'Simulation · No saved changes'));
+      card.append(
+        create('p', (last.step.kind === 'simulate' ? 'Simulation' : 'Read') + ' · No saved changes'),
+      );
     if (last.step.kind === 'read' || last.step.kind === 'assert') {
       const before = entries
         .slice(0, entries.indexOf(last))
@@ -622,6 +677,8 @@ function results(run: LabRun) {
         .find(
           (e) =>
             !e.error &&
+            (e.step.kind === 'read' || e.step.kind === 'assert') &&
+            e.artifactSha256 === last.artifactSha256 &&
             e.result &&
             e.step.actor === last.step.actor &&
             e.step.fn === last.step.fn &&
@@ -644,7 +701,7 @@ function results(run: LabRun) {
       ),
     );
   const history = entries.map(evidence);
-  if (last) history[entries.indexOf(last)].open = true;
+  if (last && !compact) history[entries.indexOf(last)].open = true;
   card.append(...history.reverse());
   return card;
 }
@@ -654,6 +711,8 @@ function consoleView(
   initialArtifact: PlaygroundArtifact,
   run: LabRun,
   perform: Perform,
+  controls: HTMLElement,
+  runtime: HTMLElement,
   preview?: string,
   draft?: Draft,
 ) {
@@ -671,13 +730,22 @@ function consoleView(
     const plan = plans.find((item) => item.alias === alias);
     return (plan && artifactById(plan.artifactId)) || initialArtifact;
   };
-  const chosenDeployment = draft?.deployment ?? deployments[0]?.alias ?? plans[0]?.alias ?? 'contract';
+  // Remember navigation only. Preview tokens and argument values stay in memory.
+  const key = storageKey('playground.selection');
+  const [savedRun, savedAlias, savedActor, savedFn] = (sessionStorage.getItem(key) ?? '').split('/');
+  const restore = savedRun === run.id && !draft;
+  const alias = draft?.deployment ?? (restore ? savedAlias : '');
+  const chosenDeployment =
+    deployments.find((d) => d.alias === alias)?.alias ??
+    deployments[0]?.alias ??
+    plans[0]?.alias ??
+    'contract';
   const target = select(
     deployments.map((dep) => [dep.alias, dep.alias + ' · ' + short(dep.contract)]),
     chosenDeployment,
   );
   target.setAttribute('aria-label', 'Contract');
-  const actor = actorOptions(actors, draft?.actor ?? run.setup.deployer);
+  const actor = actorOptions(actors, draft?.actor ?? (restore ? savedActor : run.setup.deployer));
   let a = artifactForAlias(chosenDeployment);
   const fn = select([]);
   function buildFns(preferred?: string) {
@@ -688,36 +756,174 @@ function consoleView(
     else if (!a.functions[fn.selectedIndex]?.callable)
       fn.selectedIndex = a.functions.findIndex((f) => f.callable);
   }
-  buildFns(draft?.fn);
-  const form = box('lab-card', create('strong', '03 · FUNCTION CALL'), create('h2', 'Test a function'));
+  buildFns(draft?.fn ?? (restore ? savedFn : undefined));
+  const form = box('lab-card bench-editor');
   const fields = box('lab-stack');
-  if (fn.selectedIndex < 0) {
-    form.append(create('p', 'No functions have supported signatures.'));
-    return form;
+  const browser = box('bench-browser');
+  const sidebar = box('bench-sidebar');
+  const environment = select(
+    data.live
+      .filter((item) => !item.scenario)
+      .map((item) => [item.id, item.setup.environment.name + ' · ' + time(item.started)]),
+    run.id,
+  );
+  environment.add(new Option('Configure another worker…', ''));
+  environment.onchange = () =>
+    navigate(environment.value ? 'run/' + environment.value : 'environment/' + run.setup.environment.id);
+  const status = box(
+    'bench-status running',
+    create('b', run.setup.environment.signed ? 'Running · Signed' : 'Running · Trusted'),
+    create('small', 'Until ' + time(run.expires)),
+  );
+  const context = box(
+    'bench-context',
+    status,
+    field('Environment', environment),
+    field('Contract', target),
+    field('Actor', actor),
+  );
+  if (run.lastAdvance) status.append(create('small', 'Advanced to ledger ' + run.lastAdvance.sequence));
+  const grid = box('bench-grid', browser, form, sidebar);
+  const dock = outputDock(run, () => results(run, true), runtime);
+  const shell = box('bench-shell', context, grid, controls, dock);
+  controls.prepend(
+    btn('Snapshots' + (run.snapshots?.length ? ' · ' + run.snapshots.length : ''), () => {
+      const form = dialog(
+        'Worker snapshots',
+        'Save a branch before trying another change. Restore returns this worker to the selected ledger, storage and call history. Snapshots expire when this worker stops or resets.',
+      );
+      const name = input('Branch ' + ((run.snapshots?.length ?? 0) + 1));
+      name.maxLength = 30;
+      const save = btn(
+        'Save snapshot',
+        () => {
+          panel.close();
+          perform('saveSnapshot', { ...ref(run), name: name.value });
+        },
+        'primary',
+      );
+      save.disabled = (run.snapshots?.length ?? 0) >= 4;
+      form.append(field('Snapshot name', name, 'Up to four snapshots per worker.'), actions(save));
+      for (const point of run.snapshots ?? []) {
+        form.append(
+          box(
+            'lab-card',
+            create('b', point.name),
+            create('p', 'Ledger ' + point.sequence + ' · ' + point.steps + ' steps'),
+            actions(
+              btn('Restore', () =>
+                confirmPrivate(
+                  'Restore ' + point.name + '?',
+                  'Changes after this point will be replaced. Save another snapshot first to keep the current branch.',
+                  [run.name, 'Ledger ' + point.sequence],
+                  'Restore snapshot',
+                  () => perform('restoreSnapshot', { ...ref(run), snapshotId: point.id }),
+                ),
+              ),
+              btn('Delete', () =>
+                confirmPrivate(
+                  'Delete snapshot?',
+                  'The current worker state will stay unchanged.',
+                  [point.name],
+                  'Delete snapshot',
+                  () => perform('deleteSnapshot', { ...ref(run), snapshotId: point.id }),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    }),
+    btn('Advance ledger', () => {
+      const form = dialog(
+        'Advance private ledger',
+        'Move this worker forward only. This clears the current simulation. Save as scenario includes this advance as a replayable step.',
+      );
+      const ledgers = input('1'),
+        seconds = input('5');
+      for (const [control, max] of [
+        [ledgers, 1000000],
+        [seconds, 31536000],
+      ] as const) {
+        control.type = 'number';
+        control.min = '1';
+        control.max = String(max);
+        control.required = true;
+      }
+      form.append(
+        field('Ledgers to close', ledgers),
+        field('Total seconds to advance', seconds),
+        actions(
+          btn('Cancel', () => panel.close()),
+          btn(
+            'Advance worker clock',
+            () => {
+              if (!ledgers.reportValidity() || !seconds.reportValidity()) return;
+              panel.close();
+              perform('advance', {
+                ...ref(run),
+                ledgers: ledgers.valueAsNumber,
+                seconds: seconds.valueAsNumber,
+              });
+            },
+            'primary',
+          ),
+        ),
+      );
+    }),
+    btn('Verify code identity', () => perform('verifyCode', { ...ref(run), alias: target.value })),
+  );
+  const editors = new Map<
+    string,
+    { args: ReturnType<typeof argumentsFor>; check: ReturnType<typeof codeCheck> }
+  >();
+  let listeners: AbortController | undefined;
+  function choose(name: string) {
+    if (name === fn.value) return;
+    preview = undefined;
+    fn.value = name;
+    draw();
   }
   function draw() {
+    listeners?.abort();
+    listeners = new AbortController();
     fields.replaceChildren();
+    sessionStorage.setItem(key, [run.id, target.value, actor.value, fn.value].join('/'));
+    browser.replaceChildren(functionList(a, fn.value, choose));
+    sidebar.replaceChildren(inspector(run, target.value));
     const selected = deployments.find((d) => d.alias === target.value);
     if (!selected || (selected.artifactSha256 && selected.artifactSha256 !== a.sha256)) {
       fields.append(create('p', 'Active code has changed. Upload its verified WASM to enable calls.'));
       return;
     }
     const method = a.functions.find((f) => f.name === fn.value);
-    if (!method) return;
+    if (!method) {
+      fields.append(create('p', 'This contract has no supported function signatures.'));
+      return;
+    }
     const same =
       draft && draft.fn === fn.value && draft.deployment === target.value && draft.actor === actor.value;
     const token = tokenInfo(a, target.value, appliedCalls(run));
-    const args = argumentsFor(
-      method.inputs,
-      actors,
-      same ? draft.args : [],
-      [],
-      a,
-      deployments.map((dep) => ({ alias: dep.alias })),
-      token,
-    );
-    const check = codeCheck(a, fn.value, run.setup, same ? draft : undefined);
-    if (check.el.childElementCount) args.el.append(check.el);
+    // Retain even partially edited vectors and JSON when switching functions.
+    // Cached editors are discarded on the next worker response.
+    const editorKey = JSON.stringify([selected.id, actor.value, method.name]);
+    let editor = editors.get(editorKey);
+    if (!editor) {
+      const args = argumentsFor(
+        method.inputs,
+        actors,
+        same ? draft.args : [],
+        [],
+        a,
+        deployments.map((dep) => ({ alias: dep.alias })),
+        token,
+      );
+      const check = codeCheck(a, fn.value, run.setup, same ? draft : undefined);
+      if (check.el.childElementCount) args.el.append(check.el);
+      editor = { args, check };
+      editors.set(editorKey, editor);
+    }
+    const { args, check } = editor;
     const last = run.entries.at(-1);
     const reviewed =
       preview &&
@@ -735,7 +941,9 @@ function consoleView(
         const { token, entry, deployment } = reviewed;
         confirmPrivate(
           'Apply this call?',
-          'This saves a change on the selected private worker. Trusted local execution does not verify signatures.',
+          run.setup.environment.signed
+            ? 'The selected test actor signs this private write.'
+            : 'This saves a change on the selected private worker. Trusted local execution does not verify signatures.',
           [
             run.setup.environment.name + ' · ' + entry.step.actor,
             'Deployment · ' + deployment.alias + ' · ' + deployment.contract,
@@ -759,6 +967,22 @@ function consoleView(
       preview = undefined;
       apply.disabled = true;
     };
+    const reject = create('input');
+    reject.type = 'checkbox';
+    reject.checked = !!(same && last?.step.expectFailure && last.step.kind === 'simulate');
+    const rejection = field('Expect a contract rejection', reject);
+    rejection.className = 'expect-rejection';
+    const unsigned = create('input');
+    unsigned.type = 'checkbox';
+    unsigned.checked = !!(same && last?.step.omitSignature);
+    const unsignedOption = field('Test a missing signature', unsigned);
+    unsignedOption.className = 'expect-rejection';
+    unsignedOption.hidden = !reject.checked;
+    unsigned.onchange = invalidate;
+    reject.onchange = () => {
+      unsignedOption.hidden = !reject.checked;
+      invalidate();
+    };
     args.el.oninput = invalidate;
     args.el.onchange = invalidate;
     // Nested editors can replace a whole row without firing input or change.
@@ -767,7 +991,7 @@ function consoleView(
       (event) => {
         if (event.target instanceof Element && event.target.closest('button')) invalidate();
       },
-      true,
+      { capture: true, signal: listeners.signal },
     );
     actor.onchange = () => {
       invalidate();
@@ -785,7 +1009,16 @@ function consoleView(
             fn: fn.value,
             deployment: target.value,
             args: args.read(),
-            ...(action === 'simulate' ? check.read() : {}),
+            ...(action === 'simulate'
+              ? reject.checked
+                ? {
+                    expectFailure: true,
+                    ...(unsigned.checked
+                      ? { omitSignature: true, expectError: { domain: 'authorization' } }
+                      : {}),
+                  }
+                : check.read()
+              : {}),
           },
         });
       } catch (e) {
@@ -793,37 +1026,29 @@ function consoleView(
       }
     };
     fields.replaceChildren(
-      create('code', method.signature),
-      create('p', method.doc || 'Inputs follow the compiled contract interface.'),
+      ...(method.signature.length > 48 ? [create('code', method.signature)] : []),
+      ...(method.doc ? [create('p', method.doc)] : []),
+      ...(method.inputs.length ? [] : [create('p', 'No arguments required.')]),
       args.el,
+      rejection,
+      ...(run.setup.environment.signed ? [unsignedOption] : []),
       inputError,
-      box(
-        'lab-note',
-        create('b', 'What to expect'),
-        create(
-          'p',
-          'Simulate previews the return without saving. Apply privately requires a one-use preview bound to this target, actor and resolved inputs. Read twice with the same arguments to compare state across writes.',
-        ),
-      ),
       actions(
         btn('Read', () => invoke('read')),
         btn('Simulate', () => invoke('simulate'), preview ? '' : 'primary'),
         apply,
       ),
+      create(
+        'small',
+        'Read and Simulate leave state unchanged. Simulate first to review and apply a private write.',
+      ),
     );
     if (token)
-      fields.prepend(
-        tokenPanel(
+      sidebar.replaceChildren(
+        inspector(
           run,
-          a,
           target.value,
-          token,
-          (name) => {
-            invalidate();
-            fn.value = name;
-            draw();
-          },
-          (name) => {
+          tokenPanel(run, a, target.value, token, choose, (name) => {
             invalidate();
             perform('read', {
               ...ref(run),
@@ -835,7 +1060,7 @@ function consoleView(
                 args: [{ actorRef: name }],
               },
             });
-          },
+          }),
         ),
       );
   }
@@ -849,9 +1074,11 @@ function consoleView(
     buildFns();
     draw();
   };
-  form.append(field('Actor', actor), field('Deployment', target), field('Function', fn), fields);
+  const methodLabel = field('Function', fn);
+  methodLabel.className = 'bench-method';
+  form.append(methodLabel, fields);
   draw();
-  return form;
+  return shell;
 }
 
 function about(run: LabRun) {
@@ -879,7 +1106,9 @@ function about(run: LabRun) {
     create('code', 'Worker · ' + (run.worker ?? 'Starting')),
     create(
       'code',
-      'Authorization · ' + (run.authorizationMode ?? 'trusted-local') + ' (signatures not verified)',
+      run.setup.environment.signed
+        ? 'Authorization · Verified source signatures and Soroban enforcement'
+        : 'Authorization · trusted-local (signatures not verified)',
     ),
     create(
       'code',
@@ -888,6 +1117,17 @@ function about(run: LabRun) {
         ' · Starting ledger ' +
         (run.ledger ?? 'Unavailable'),
     ),
+    ...(run.lastAdvance
+      ? [
+          create(
+            'code',
+            'Last manual advance · Ledger ' +
+              run.lastAdvance.sequence +
+              ' · Unix time ' +
+              run.lastAdvance.timestamp,
+          ),
+        ]
+      : []),
     create(
       'code',
       'Environment · ' + s.environment.name + ' · ' + s.environment.actors.length + ' funded actors',
@@ -934,8 +1174,15 @@ function about(run: LabRun) {
           ),
           create('code', 'WASM digest · ' + (dep.artifactSha256 ?? 'unavailable')),
           create('code', 'Verified code · ' + (dep.verifiedCodeSha256 ?? 'unavailable')),
-          create('code', 'Upload receipt · ' + dep.upload),
-          create('code', 'Deploy receipt · ' + dep.deploy + ' · Ledger ' + (dep.ledger ?? 'unavailable')),
+          ...(dep.testnet
+            ? [create('code', 'Attached from testnet · ' + dep.testnet)]
+            : [
+                create('code', 'Upload receipt · ' + dep.upload),
+                create(
+                  'code',
+                  'Deploy receipt · ' + dep.deploy + ' · Ledger ' + (dep.ledger ?? 'unavailable'),
+                ),
+              ]),
           ...(dep.history?.length
             ? dep.history.map((h) =>
                 create(
@@ -1122,6 +1369,23 @@ export function playground(upload: () => void, heading: HTMLElement) {
         drawRun(result.run!, result.preview);
       }
     } catch (e) {
+      // Docker network setup can interrupt the HTTP response after the
+      // server has accepted a launch. Reconcile by ID without repeating a POST.
+      if (e instanceof TypeError && ['start', 'reset', 'replay'].includes(action)) {
+        for (let attempt = 0; attempt < 3 && root.isConnected; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
+          try {
+            await syncLab();
+            const session = data.live.find((item) => item.launchId === requestId);
+            if (session && root.isConnected) {
+              navigate('run/' + session.id);
+              return;
+            }
+          } catch {
+            /* Try the next read. */
+          }
+        }
+      }
       warn(error, e);
     } finally {
       clearInterval(poll);
@@ -1161,6 +1425,8 @@ export function playground(upload: () => void, heading: HTMLElement) {
     const deployedAliases = new Set((run.deployments ?? []).map((dep) => dep.alias));
     const pendingPlans = plans.filter((plan) => !deployedAliases.has(plan.alias));
     const live = !run.finished;
+    const interactive = live && !run.scenario && !run.busy && run.state === 'active';
+    let bench: HTMLElement | undefined;
     const logs = details('Test logs · ' + run.logs.length, ...run.logs.map((l) => create('code', l)));
     if (live) {
       controls.append(btn('Stop & clean up', () => perform('stop', ref(run))));
@@ -1178,16 +1444,17 @@ export function playground(upload: () => void, heading: HTMLElement) {
         );
       if (!run.busy && !run.scenario && run.state === 'active')
         controls.append(btn('Add deployment', () => addDeploymentDialog(run, perform)));
-      if (!run.busy && run.state === 'active' && run.deployments?.length)
+      if (run.scenario && !run.busy && run.state === 'active' && run.deployments?.length) {
+        const target = select(run.deployments.map((dep) => [dep.alias, dep.alias]));
+        target.setAttribute('aria-label', 'Deployment to verify');
         controls.append(
-          btn('Verify code identity', () => {
-            const first = run.deployments?.[0];
-            if (first) perform('verifyCode', { ...ref(run), alias: first.alias });
-          }),
+          target,
+          btn('Verify code identity', () => perform('verifyCode', { ...ref(run), alias: target.value })),
         );
+      }
     }
     if (!run.busy && ['ready', 'active'].includes(run.state) && pendingPlans.length) {
-      const deployCard = box('lab-card', create('strong', '02 · DEPLOY'), create('h2', 'Review deployment'));
+      const deployCard = box('lab-card', create('h2', 'Review deployment'));
       for (const id of run.setup.installations ?? [])
         deployCard.append(create('code', 'Install code only · ' + id.slice(4)));
       for (const plan of pendingPlans) {
@@ -1195,7 +1462,9 @@ export function playground(upload: () => void, heading: HTMLElement) {
         deployCard.append(
           create(
             'p',
-            'Upload and deploy only to this private worker; each deployment gets a distinct contract ID, salt and receipt.',
+            plan.testnet
+              ? 'Attach a verified testnet instance to this worker · ' + plan.testnet
+              : 'Upload and deploy only to this private worker. Each deployment gets a distinct contract ID, salt and receipt.',
           ),
           create('code', plan.alias + ' · ' + plan.file + ' · ' + plan.artifactId.slice(4, 12)),
           create(
@@ -1217,6 +1486,28 @@ export function playground(upload: () => void, heading: HTMLElement) {
       const plan = box('lab-card', create('strong', 'SCENARIO · V' + s.version), create('h2', s.name));
       s.steps.forEach((step, i) => {
         const result = run.entries[i];
+        if (run.state === 'passed' && result) {
+          const detail = create('details');
+          detail.className = 'step-result';
+          const row = create('summary');
+          const code = result.expectedErrorMatched?.code;
+          const outcome = result.rejected
+            ? 'Rejected as expected' + (code !== undefined ? ' #' + code : '')
+            : step.kind === 'assert'
+              ? '✓ ' + display(result.result)
+              : '✓ ' +
+                (step.kind === 'advance' ? 'Advanced' : step.kind === 'apply' ? 'Applied' : 'Simulated');
+          const status = create('span', outcome);
+          if (result.rejected) status.className = 'caught';
+          row.append(
+            create('span', step.actor),
+            create('b', (step.deployment ? step.deployment + '.' : '') + step.fn),
+            status,
+          );
+          detail.append(row, create('code', stepSummary(step)));
+          plan.append(detail);
+          return;
+        }
         plan.append(
           create(
             'code',
@@ -1242,9 +1533,11 @@ export function playground(upload: () => void, heading: HTMLElement) {
           plan.append(
             create(
               'p',
-              next.kind === 'apply'
-                ? 'This step simulates and applies a private write.'
-                : 'This step leaves stored state unchanged.',
+              next.kind === 'advance'
+                ? 'This step advances the private ledger and time.'
+                : next.kind === 'apply'
+                  ? 'This step simulates and applies a private write.'
+                  : 'This step leaves stored state unchanged.',
             ),
             actions(
               btn(
@@ -1272,8 +1565,10 @@ export function playground(upload: () => void, heading: HTMLElement) {
         (p) => p.alias === (draft?.deployment ?? run.deployments?.[0]?.alias ?? plans[0]?.alias),
       );
       const artifact = targetPlan ? artifactById(targetPlan.artifactId) : artifactById(run.setup.artifactId);
-      if (artifact?.deployment.ready) left.append(consoleView(artifact, run, perform, preview, draft));
-      else left.append(box('lab-error', 'Reattach the original verified WASM before calling.'));
+      if (artifact?.deployment.ready && interactive) {
+        bench = consoleView(artifact, run, perform, controls, info, preview, draft);
+        if (pendingPlans.length) bench.prepend(left);
+      } else left.append(box('lab-error', 'Reattach the original verified WASM before calling.'));
     }
     if (
       !run.scenario &&
@@ -1286,10 +1581,12 @@ export function playground(upload: () => void, heading: HTMLElement) {
             run.setup,
             undefined,
             run.entries
-              .filter((e) => !e.error && !e.rejected)
+              .filter((e) => !e.error && !e.pending && !e.skipped && (!e.rejected || e.step.expectFailure))
               .map((e) => {
                 if (e.step.kind === 'simulate') {
                   const { registerChild, expectedCode, ...simulation } = e.step;
+                  if (e.rejected && e.expectedErrorMatched?.code !== undefined)
+                    return { ...simulation, expectError: { code: e.expectedErrorMatched.code } };
                   return simulation;
                 }
                 if (e.receipt && e.codeIdentity && e.codeIdentity !== e.artifactSha256)
@@ -1300,16 +1597,59 @@ export function playground(upload: () => void, heading: HTMLElement) {
         ),
       );
     }
-    left.append(box('lab-card', logs));
-    info.append(controls);
-    body.replaceChildren(info, box('lab-grid', left, results(run)));
+    if (bench) {
+      if (run.error) bench.prepend(box('lab-error', run.error));
+      body.replaceChildren(bench);
+    } else if (live && run.state === 'ready' && !run.scenario && pendingPlans.length) {
+      const pane = box(
+        'bench-grid bench-config',
+        box('bench-browser', functionList(artifactById(pendingPlans[0].artifactId))),
+        left,
+        box('bench-sidebar', actorsView(run.setup.environment)),
+      );
+      const context = box(
+        'bench-context',
+        box(
+          'bench-status running',
+          create('b', run.setup.environment.signed ? 'Ready · Signed' : 'Ready · Trusted'),
+        ),
+        create('b', run.setup.environment.name),
+        create('small', 'Auto-stop · ' + time(run.expires)),
+      );
+      body.replaceChildren(
+        box(
+          'bench-shell',
+          context,
+          pane,
+          outputDock(
+            run,
+            () =>
+              box(
+                '',
+                create(
+                  'p',
+                  run.error || 'Worker started. Review the contract and constructor before deploying.',
+                ),
+              ),
+            info,
+          ),
+          controls,
+        ),
+      );
+    } else {
+      left.append(box('lab-card', logs));
+      info.append(controls);
+      body.replaceChildren(info, box('lab-grid', left, results(run)));
+    }
+    const currentBody = body.firstElementChild;
     if (live) {
       const delay =
         run.busy || ['starting', 'deploying', 'stopping'].includes(run.state)
           ? 1500
           : Math.max(1000, Date.parse(run.expires) - Date.now() + 5500);
       setTimeout(() => {
-        if (info.isConnected && !body.inert && !panel.open) void load();
+        if (body.isConnected && currentBody === body.firstElementChild && !body.inert && !panel.open)
+          void load();
       }, delay);
     }
   }
@@ -1339,6 +1679,18 @@ export function playground(upload: () => void, heading: HTMLElement) {
       }
       await syncLab();
       if (data.warning) error.textContent = data.warning;
+      if (!root.isConnected) return;
+      if (!view && !demoMode) {
+        const selected = sessionStorage.getItem(storageKey('playground.selection'))?.split('/')[0];
+        const sessions = data.live.filter(
+          (item) => !item.scenario && ['ready', 'active'].includes(item.state),
+        );
+        const active = sessions.find((item) => item.id === selected) ?? sessions[0];
+        if (active) {
+          navigateWorkspace('playground', 'run/' + active.id, true);
+          return;
+        }
+      }
       if (view === 'run' && id) {
         drawRun(await getReport(id));
         return;
@@ -1401,18 +1753,27 @@ export function playground(upload: () => void, heading: HTMLElement) {
         editor(s.setup, s);
         return;
       }
-      home.hidden = true;
+      home.hidden = !view || (!demoMode && !data.live.length);
+      const presets =
+        demoMode && !view
+          ? (await import('./demo-presets')).demoPresets(upload, (setup, preset) =>
+              editor(setup, undefined, preset.steps, preset.name),
+            )
+          : null;
       body.replaceChildren(
-        box(
-          'lab-grid',
-          setupPanel(
-            view === 'setup' ? id : '',
-            perform,
-            (setup, preset, presetSteps) => editor(setup, undefined, presetSteps ?? undefined, preset?.name),
-            upload,
-            view === 'environment' ? id : undefined,
-          ),
-          sessions(),
+        ...(presets ? [presets] : []),
+        setupPanel(
+          view === 'setup' ? id : '',
+          perform,
+          (setup) => editor(setup),
+          upload,
+          async () => {
+            const { loadExample } = await import('./demo-presets');
+            await loadExample('reflector-oracle', (setup, preset) =>
+              editor(setup, undefined, preset.steps, preset.name),
+            );
+          },
+          view === 'environment' ? id : undefined,
         ),
       );
     } catch (e) {
