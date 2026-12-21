@@ -958,7 +958,7 @@ index 3639211..a6bcc3b 100644
      fetch_count: AtomicU32,
      fetch_mode: FetchMode,
  }
-@@ -88,12 +91,317 @@ const _: fn() = || {
+@@ -88,12 +91,320 @@ const _: fn() = || {
  };
 
  impl RpcSnapshotSource {
@@ -999,16 +999,13 @@ index 3639211..a6bcc3b 100644
 +        if extended_ttl >= max_ttl {
 +            return None;
 +        }
-+        let (persistent, size, before) = {
++        let (persistent, is_code, size, before) = {
 +            let cache = self.cache.lock().ok()?;
 +            cache.iter().find_map(|(key, entry)| {
-+                let LedgerKey::ContractData(d) = key else {
-+                    return None;
-+                };
 +                let (bytes, Some(last)) = entry.as_ref()? else {
 +                    return None;
 +                };
-+                if *last < sequence || *last >= target {
++                if *last >= target {
 +                    return None;
 +                }
 +                let hash = format!("{:x}", Sha256::digest(key.to_xdr(Limits::none()).ok()?));
@@ -1016,17 +1013,23 @@ index 3639211..a6bcc3b 100644
 +                    return None;
 +                }
 +                let parsed = LedgerEntry::from_xdr(bytes, Limits::none()).ok()?;
-+                let LedgerEntryData::ContractData(data) = parsed.data else {
-+                    return None;
++                let (persistent, is_code) = match (key, &parsed.data) {
++                    (LedgerKey::ContractCode(k), LedgerEntryData::ContractCode(c))
++                        if k.hash == c.hash => (true, true),
++                    (LedgerKey::ContractData(k), LedgerEntryData::ContractData(d))
++                        if k.durability == d.durability && k.key == d.key && k.contract == d.contract =>
++                        (d.durability == ContractDataDurability::Persistent, false),
++                    _ => return None,
 +                };
-+                if data.durability != d.durability || data.key != d.key || data.contract != d.contract {
++                if !persistent && *last < sequence {
 +                    return None;
 +                }
-+                Some((
-+                    d.durability == ContractDataDurability::Persistent,
++                let size = soroban_env_host::e2e_invoke::entry_size_for_rent(
++                    &soroban_env_host::budget::Budget::default(),
++                    &parsed,
 +                    u32::try_from(bytes.len()).ok()?,
-+                    *last,
-+                ))
++                ).ok()?;
++                Some((persistent, is_code, size, *last))
 +            })?
 +        };
 +
@@ -1089,10 +1092,10 @@ index 3639211..a6bcc3b 100644
 +        };
 +        let change = LedgerEntryRentChange {
 +            is_persistent: persistent,
-+            is_code_entry: false,
-+            old_size_bytes: size,
++            is_code_entry: is_code,
++            old_size_bytes: if before < sequence { 0 } else { size },
 +            new_size_bytes: size,
-+            old_live_until_ledger: before,
++            old_live_until_ledger: if before < sequence { 0 } else { before },
 +            new_live_until_ledger: target,
 +        };
 +        let fee = compute_rent_fee(&[change], &config, sequence);
@@ -1276,7 +1279,7 @@ index 3639211..a6bcc3b 100644
              fetch_count: AtomicU32::new(0),
              fetch_mode: FetchMode::Strict,
          }
-@@ -191,11 +499,8 @@ impl RpcSnapshotSource {
+@@ -191,11 +502,8 @@ impl RpcSnapshotSource {
      /// of changes; we walk them and update the cached bytes.
      ///
      /// Semantics per change:
@@ -1290,7 +1293,7 @@ index 3639211..a6bcc3b 100644
      /// - `encoded_new_value == None` (read-write) → entry was
      ///   removed; flip the cache to the negative-cache `None` marker
      ///   so subsequent `get`s see absence locally without re-asking
-@@ -211,22 +516,47 @@ impl RpcSnapshotSource {
+@@ -211,22 +519,47 @@ impl RpcSnapshotSource {
          I: IntoIterator<Item = soroban_env_host::e2e_invoke::LedgerEntryChange>,
      {
          let mut cache = self.cache.lock().expect("cache mutex poisoned");
@@ -1345,7 +1348,7 @@ index 3639211..a6bcc3b 100644
              applied = applied.saturating_add(1);
          }
          applied
-@@ -318,10 +648,32 @@ impl SnapshotSource for RpcSnapshotSource {
+@@ -318,10 +651,32 @@ impl SnapshotSource for RpcSnapshotSource {
              .get(key.as_ref())
              .cloned();
 

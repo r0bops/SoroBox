@@ -50,7 +50,7 @@ async function call(fn, value, negative = false) {
 async function override(request) {
   const { overridePreview } = await command('previewOverride', { override: request });
   if (request.kind === 'lifetime' && request.restore && process.env.SOROBOX_ASSERT_RENT === '1')
-    assert.match(overridePreview.detail, /unavailable for restoration/);
+    assert.match(overridePreview.detail, /Restoration rent starts/);
   const result = await command('applyOverride', { token: overridePreview.token });
   assert.ok(result.restorePoint);
   return overridePreview.oldValue;
@@ -118,8 +118,8 @@ try {
         },
       });
       console.log(kind, overridePreview.detail);
-      if (kind === 'code') assert.match(overridePreview.detail, /unavailable for contract code/);
-      else assert.match(overridePreview.detail, /Estimated rent for [1-9]\d* bytes · [1-9]\d* stroops/);
+      if (kind === 'code') assert.match(overridePreview.detail, /WASM memory cost/);
+      assert.match(overridePreview.detail, /Estimated rent for [1-9]\d* bytes · [1-9]\d* stroops/);
     }
     assert.deepEqual(await lifetimes(), before, 'Preview must leave all entry lifetimes unchanged');
   }

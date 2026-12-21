@@ -620,8 +620,6 @@ export class LabWorker {
     before: number,
     code: boolean,
   ) {
-    if (request.restore) return 'Rent estimate unavailable for restoration.';
-    if (code) return 'Rent estimate unavailable for contract code.';
     if (!this.worker || this.run.stateMode !== 'live-lazy-reads' || !this.run.origin?.liveSourceReachable ||
         this.run.scenario || this.offline || this.options.capture || this.options.captureFile ||
         this.options.restoring || this.run.setup.faults?.length)
@@ -636,7 +634,10 @@ export class LabWorker {
         quote.sizeBytes <= 0 || typeof quote.rentStroops !== 'string' || !/^\d{1,19}$/.test(quote.rentStroops))
       return 'Rent estimate unavailable. Check the worker build and testnet configuration reads.';
     return 'Estimated rent for ' + quote.sizeBytes + ' bytes · ' + quote.rentStroops +
-      ' stroops using current testnet rates. Includes the TTL write. Excludes other fees. No charge.';
+      ' stroops using current testnet rates. ' +
+      (code ? 'Includes WASM memory cost. ' : '') +
+      (request.restore ? 'Restoration rent starts at the current ledger. ' : '') +
+      'Includes the TTL write. Excludes other fees. No charge.';
   }
 
   async previewOverride(request: OverrideRequest, interactive = false): Promise<{ oldValue: string; ttl: number | null; detail: string }> {

@@ -43,21 +43,23 @@ test('a rent preview binds the estimate to one entry and the current ledger rang
   assert.match((await worker.previewOverride(request, true)).detail, /unavailable/);
 });
 
-test('replay, capture, offline sessions, code and restoration never request live rent settings', async () => {
-  const { worker, calls, run, entry } = harness();
-  await worker.previewOverride(request);
+test('code and archived data use live estimates only during an interactive preview', async () => {
+  const { worker, calls, run, entry, quoted } = harness();
   entry.kind = 'code';
-  await worker.previewOverride(request, true);
+  assert.match((await worker.previewOverride(request, true)).detail, /WASM memory cost/);
   entry.kind = 'persistent';
   entry.archived = true;
-  entry.liveUntil = 90;
-  await worker.previewOverride({ ...request, restore: true }, true);
-  entry.archived = false;
-  entry.liveUntil = 130;
+  quoted.before = entry.liveUntil = 90;
+  const restore = { ...request, restore: true };
+  assert.match((await worker.previewOverride(restore, true)).detail, /Restoration rent starts/);
+  assert.equal(calls.length, 2);
+  await worker.previewOverride(restore);
   run.stateMode = 'captured-observations';
-  await worker.previewOverride(request, true);
-  assert.deepEqual(calls, []);
-  const capture = harness({ capture: true });
-  await capture.worker.previewOverride(request, true);
-  assert.deepEqual(capture.calls, []);
+  await worker.previewOverride(restore, true);
+  assert.equal(calls.length, 2);
+  for (const options of [{capture:true}, {restoring:true}, {captureFile:'capture.json'}]) {
+    const capture = harness(options);
+    await capture.worker.previewOverride(request, true);
+    assert.deepEqual(capture.calls, []);
+  }
 });
