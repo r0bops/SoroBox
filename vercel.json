@@ -1,8 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build:web",
   "outputDirectory": "dist/web",
   "routes": [
-    { "handle": "filesystem" },
+    { "src": "^/$", "dest": "/index.html" },
     { "src": "^/(demo|sandbox|demo/playground)/?$", "dest": "/index.html" },
     {
       "src": "^/docs(/(installation|quickstart|concepts|worker|scenarios|presets|debugging|projects|reference|troubleshooting|reproducibility|cli-workflow|migration-recovery))?/?$",
@@ -20,6 +22,7 @@
       "src": "^/(sandbox|demo/playground)/environments/(run|recipe)/[A-Za-z0-9_-]+/?$",
       "dest": "/index.html"
     },
-    { "src": "/(.*)", "dest": "/index.html", "status": 404 }
+    { "src": "^/[^.]+$", "dest": "/index.html", "status": 404 },
+    { "handle": "filesystem" }
   ]
 }
