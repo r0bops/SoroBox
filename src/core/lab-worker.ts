@@ -310,7 +310,31 @@ export class LabWorker {
 
     let upload = this.uploaded.get(artifact.sha256);
     if (!upload) {
-      const uploaded = await client.uploadWasm(bytes);
+      check(createHash('sha256').update(bytes).digest('hex') === artifact.sha256,
+        'Local WASM digest changed. Import a verified artifact before deploying.');
+      const uploaded = await client.uploadWasm(bytes).catch(async (error: unknown) => {
+        // A matching archived code key is cached by the first failed upload.
+        // Only a definitive rejection of this local upload can trigger a retry.
+        if (!(error instanceof RpcError) || !/^private apply failed: .*Storage.*MissingValue/i.test(error.message) ||
+            !this.run.capabilities?.ttl.restoration) throw error;
+        const key = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({
+          hash: Buffer.from(artifact.sha256, 'hex'),
+        })).toXdr('base64');
+        const list = await this.lifetimes();
+        const entry = list.entries.find(e => e.kind === 'code' && e.archived && e.key === key && !e.truncated);
+        if (!entry) throw error;
+        const target = Math.min(list.maxLiveUntil, list.sequence + 120959);
+        const change = await this.applyOverride({
+          kind: 'lifetime', entryId: entry.id, restore: true, liveUntilLedgerSeq: target,
+        });
+        const stored = (await this.readLedgerEntries([key])).entries?.find(e => e.key === key);
+        const data = stored && xdr.LedgerEntryData.fromXdr(stored.xdr, 'base64');
+        check(data?.type === 'contractCode' && Buffer.from(data.contractCode.code).equals(bytes),
+          'Restored code did not match the selected WASM. Stop this worker and verify the source.');
+        this.run.logs.push(new Date().toISOString() + ' · Restored matching archived WASM in private state · ' +
+          artifact.sha256 + ' · last live ledger ' + change.before + ' → ' + change.after);
+        return client.uploadWasm(bytes);
+      });
       check(uploaded.wasmHash.toString('hex') === artifact.sha256, 'Uploaded WASM hash mismatch.');
       const receipt = {
         hash: uploaded.receipt.hash,
