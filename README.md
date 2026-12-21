@@ -160,12 +160,13 @@ The repository workflow separates worker-free pull request checks from Docker ru
 npm run check
 npm run build
 bash ops/setup-fixture.sh
+npm run fixtures:compatibility
 npm test
 npx playwright install chromium
 npm run test:web
 ```
 
-The fixture preparation step requires the Rust toolchain and Stellar CLI. Browser tests use disposable data. To verify the live vault workflow after worker setup, run:
+Fixture preparation requires the Rust toolchain, Stellar CLI and a network connection for digest-verified example downloads. On Debian or Ubuntu install `pkg-config` and `libdbus-1-dev` before building Stellar CLI with Cargo. The unit tests run offline after setup. Browser tests use disposable data. To verify the live vault workflow after worker setup, run:
 
 ```sh
 SOROBOX_LIVE_WORKER=1 SOROBOX_RELAY_TRANSPORT=host npx playwright test tests/roadmap-ui.spec.ts --grep "live private suite" --workers=1

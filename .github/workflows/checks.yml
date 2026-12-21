@@ -126,7 +126,6 @@ jobs:
           cache: npm
       - run: npm ci
       - uses: ./.github/actions/setup-worker
-      - run: npm run fixtures:compatibility
       - name: Real worker smoke and presets
         env:
           SOROBOX_LIVE_WORKER: "1"
@@ -201,8 +200,6 @@ jobs:
       - name: Install desktop runtime dependencies
         run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2 squashfs-tools imagemagick binutils zip unzip
       - uses: ./.github/actions/setup-worker
-        if: github.event_name == 'workflow_dispatch' && inputs.approve_release == true
-      - run: npm run fixtures:compatibility
         if: github.event_name == 'workflow_dispatch' && inputs.approve_release == true
       - name: Build Linux and Windows packages
         env:

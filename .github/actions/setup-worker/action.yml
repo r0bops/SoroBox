@@ -11,13 +11,20 @@ runs:
       with:
         toolchain: 1.95.0
         targets: wasm32v1-none
+    - name: Install Stellar CLI native build dependencies
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev
     - name: Install Stellar CLI
       shell: bash
       run: cargo install --locked stellar-cli --version 26.1.0
     - name: Prepare unit test fixtures
       if: inputs.fixtures-only == 'true'
       shell: bash
-      run: bash ops/setup-fixture.sh
+      run: |
+        bash ops/setup-fixture.sh
+        npm run fixtures:compatibility
     - name: Build and verify worker binaries and fixtures
       if: inputs.fixtures-only != 'true'
       shell: bash

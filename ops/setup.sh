@@ -13,6 +13,7 @@ npm run build
 bash ops/setup-fork.sh
 bash ops/setup-playground.sh
 bash ops/setup-fixture.sh
+npm run fixtures:compatibility
 
 command -v docker >/dev/null || { echo "docker is required" >&2; exit 1; }
 docker info >/dev/null || { echo "docker daemon is not reachable" >&2; exit 1; }
