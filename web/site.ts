@@ -4,6 +4,7 @@ import { app } from './ui';
 import './home.css';
 
 const repo = 'https://github.com/r0bops/SoroBox';
+export const releases = repo + '/releases';
 export const docs = '/docs';
 
 export function site(content: string, demo = false) {
@@ -15,7 +16,9 @@ export function site(content: string, demo = false) {
       <nav id="site-nav" aria-label="Main">
         <a href="/#features">Features</a>
         <a href="/demo#workflow">How it works</a>
-        <a href="/demo" ${demo ? 'aria-current="page"' : ''}>Demos</a>
+        ${demo
+          ? '<a href="/demo" aria-current="page">Demos</a>'
+          : `<a href="${releases}">Download</a>`}
         <a href="/#faq">FAQ</a>
         <a href="${docs}">Docs</a>
       </nav>

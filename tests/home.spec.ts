@@ -8,12 +8,10 @@ test('the home page explains the sandbox without loading workspace data', async 
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Test Soroban');
   await expect(page.locator('#demo, #workflow')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'View demos' })).toHaveAttribute('href', '/demo');
+  await expect(page.getByRole('link', { name: /demos/i })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs');
   await page.getByText('Can a test move real funds?').click();
   await expect(page.locator('details[open] p')).toBeVisible();
-  await page.getByRole('navigation').getByRole('link', { name: 'Demos' }).click();
-  await expect(page).toHaveURL('/demo');
   await page.getByRole('link', { name: 'How it works' }).click();
   await page.getByRole('button', { name: /Preview a change/ }).click();
   await expect(page.locator('#example-output')).toContainText('Simulate add(5) → 5');
@@ -35,6 +33,23 @@ test('the home page explains the sandbox without loading workspace data', async 
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
 });
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test('both landing downloads open GitHub Releases at ' + viewport.width, async ({ page }) => {
+    const releases = 'https://github.com/r0bops/SoroBox/releases';
+    await page.setViewportSize(viewport);
+    await page.route(releases, route => route.fulfill({ contentType: 'text/html', body: 'Releases' }));
+    for (const section of ['.hero', '#site-nav']) {
+      await page.goto('/');
+      if (section === '#site-nav' && viewport.width < 900)
+        await page.getByRole('button', { name: 'Menu' }).click();
+      const link = page.locator(section).getByRole('link', { name: 'Download', exact: true });
+      await expect(link).toHaveAttribute('href', releases);
+      await link.click();
+      await expect(page).toHaveURL(releases);
+    }
+  });
+}
 
 test('unknown paths and workspace fragments show a recoverable 404 without rewriting the link', async ({
   page,

@@ -1,11 +1,11 @@
 import icons from './icons.json';
-import { docs, site } from './site';
+import { docs, releases, site } from './site';
 import stack from './sandbox-stack.svg?raw';
 
 const questions = [
   [
     'What do I need to get started?',
-    `Explore the workspace in your browser. To run contracts locally, follow the <a href="${docs}/installation">setup guide</a> to install the Stellar tools and Docker, then run <code>npm run dev:playground</code>.`,
+    `Explore the workspace in your browser or download the desktop beta for Linux or Windows. Private workers need Docker and a Linux environment. On Windows, use the SoroBox (WSL2) shortcut. To run from source, follow the <a href="${docs}/installation">setup guide</a>.`,
   ],
   [
     'Which contracts can I upload?',
@@ -29,7 +29,7 @@ site(`
       <p>Deploy WASM, simulate transactions, and replay test scenarios in a private Stellar sandbox on your machine.</p>
       <div class="hero-links">
         <a class="primary" href="/sandbox">Open sandbox ${icons['arrow-right']}</a>
-        <a href="/demo">${icons.play} View demos</a>
+        <a href="${releases}">${icons.download} Download</a>
       </div>
     </div>
     <div class="stack-art" aria-hidden="true">${stack}</div>
