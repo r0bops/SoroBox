@@ -1,6 +1,6 @@
 # Testing a contract in SoroBox
 
-The [local guides](http://127.0.0.1:5191/docs) cover the interactive workflow. This checklist describes which evidence to keep when reviewing a contract change.
+The [local guides](http://127.0.0.1:5191/docs) cover the interactive workflow. This checklist describes which evidence to keep when reviewing a contract change. See [CLI, manifest and CI workflow](cli-workflow.md) for pinned suites, regression policies, report conversion, trusted builds and offline debug bundles, and [migration and recovery](migration-recovery.md) for compatibility, SQLite migrations and backups.
 
 ## Reproduce a result
 
@@ -18,6 +18,17 @@ node dist/cli/main.js run test.sorobox.json > result.json
 
 Check the exit status before consuming the report. A failed step or incomplete cleanup fails the command. Archive the scenario file, SoroBox revision and result together. Relay diagnostics go to stderr during host reads. Worker setup needs Docker and public testnet read access.
 
+For a pinned suite, initialize or review `sorobox.json` (`sorobox-manifest` v1) with relative paths and SHA-256 pins, then run the suite from the repository root:
+
+```sh
+node dist/cli/main.js init --root . --name reviewed-change
+node dist/cli/main.js test --suite deposits --baseline baseline-report.json --format junit --out result.xml
+node dist/cli/main.js compare --contract deposit --versions v1 --versions v2 --suite deposits
+node dist/cli/main.js report result.json --format junit --out result.xml
+```
+
+The manifest pins contracts, versions, scenarios, suites and fixtures, records `backend.offline` as true by default, and declares regression policy for new failures, changed assertions/outputs/storage/auth and fee/CPU/memory budgets with explicit units. `sorobox test` and version `compare` exit `0` success, `1` assertion/policy failure, `2` invalid config/manifest/args/untrusted input, `3` missing capability/infrastructure/inconclusive/unevaluable evidence and `130` interruption; older commands keep their existing behavior. `sorobox build` requires explicit approval of the reviewed configuration digest before running Cargo and never auto-moves `current` or `baseline` pointers. See [CLI workflow](cli-workflow.md) for the manifest example and policy semantics.
+
 ## Interpret the evidence
 
 | Question | Evidence to review | Limit |
@@ -31,7 +42,9 @@ Check the exit status before consuming the report. A failed step or incomplete c
 
 ## Verification scope
 
-The [GitHub workflow](../.github/workflows/checks.yml) checks types, the production build, selected backend tests and browser navigation without executing contracts from pull requests. To run the broader suite locally, follow the [development checks](../README.md#development-checks). The worker tests use a separate server and disposable projects.
+The [GitHub workflow](../.github/workflows/checks.yml) separates untrusted validation from trusted workers. On pull requests it runs `npm ci`, `npm run check`, `npm run build`, `npm test` (including fixture/collection catalog, manifest/policy/report, suite, debug-bundle, migration and CLI tests), offline CLI smoke (`help`, `init`, `fixture inspect`, `history validate`), desktop backend tests, offline replay smokes and public browser tests with no credentials, Docker workers or public writes. Trusted Docker worker tests, the full compatibility matrix, the read-only Reflector testnet smoke and release signing are gated to `main` pushes or manual dispatch; release signing uses a protected environment and never publishes. Existing action pins are preserved. A hosted GitHub Actions run of this workflow has not yet been verified from this checkout; local checks and YAML validation are not hosted evidence.
+
+To run the broader suite locally, follow the [development checks](../README.md#development-checks). The worker tests use a separate server and disposable projects.
 
 ```sh
 SOROBOX_LIVE_WORKER=1 SOROBOX_RELAY_TRANSPORT=host npx playwright test tests/stage3-live.spec.ts tests/workflow.spec.ts --workers=1
@@ -46,8 +59,76 @@ Run `npm run setup` after updating from the original worker. The Playground buil
 
 - Run `npm run smoke:roadmap` to test temporary source signatures, missing signatures, a wrong signer, before and after storage, checkpoint restore and ledger replay. Use actor references for signed runs. A new session has new public addresses. The worker enforces the authenticated source's invocation tree. It does not model account thresholds, transaction admission rules or smart wallet credentials.
 - Run `npm run smoke:testnet` to fetch Reflector from testnet, check the code digest and read decimals in a private fork. Testnet must be reachable. Uncached keys are fetched at current values, including after checkpoint restore.
-- Run `npm run test:compatibility -- --id 04a,07a,07b,07c,07d,07e` for signed transfers, upgrades, migration and wallet protection checks. This command exits nonzero with the unsupported wallet credentials listed as blocked. The V1 operator needs the manager and migrator roles before migrating balances to V2.
+- Run `npm run test:compatibility -- --id 04a,07a,07b,07c,07d,07e` for signed transfers, upgrades, migration and wallet protection checks. The two wallet checks use the same signed scenarios as the OpenZeppelin integration. Verify the missing and invalid credential rejections, the successful transfer, the nested host callback and the two final balances. The V1 operator needs the manager and migrator roles before migrating balances to V2.
 - Inspect **State changes** after applying a write. The viewer bounds the report to 128 keys and about 128 KiB of decoded values. Larger entries show SHA-256 digests. A checkpoint retains the worker's cached entries and private changes, clock, receipts, deployments and run steps in memory. Large checkpoints can be refused. Keep up to four at once and export scenarios for longer-term use.
 - Use the delete controls on the resource lists to remove saved artifacts, environments, scenarios and reports. Remove dependent records first. Deletion is manual. The project export excludes live workers and checkpoints.
 
 See the [desktop development guide](desktop.md) for the isolated app profile and WSL setup.
+
+
+## Reproducible debugging workflow · 20 December 2026
+
+1. Pin reviewed inputs in `sorobox.json` (`sorobox-manifest` v1) with relative
+   paths and SHA-256 digests for contracts, versions, scenarios, suites and
+   fixtures. Use `sorobox init` to create the manifest without overwriting an
+   existing file. Run `sorobox test --suite <id> [--case <key>]` to execute the
+   pinned suite through clean private states; add `--baseline report.json` to
+   evaluate the manifest regression policy (new failures, changed
+   assertions/outputs/storage/auth and fee/CPU/memory budgets with explicit
+   units). Missing metrics are unevaluable rather than zero.
+2. Run a scenario from the UI with capture enabled or use
+   `sorobox capture <scenario.json> --out fixture.json` to record validated
+   upstream reads, artifacts, setup, scenario, absent keys, TTL metadata and
+   ledger range. Mixed-ledger captures expose the range and are not claimed as a
+   coherent point in time.
+3. Inspect with `sorobox fixture inspect fixture.json`, then replay offline with
+   `sorobox run fixture.json --offline`. Offline replay uses an in-process Unix
+   socket relay with no upstream URL and fails closed with `OFFLINE_MISS` and
+   the affected key for an uncaptured read. Signed fixtures require explicit
+   signer rebinding and are marked separately.
+4. Save a durable checkpoint at a stable step boundary; branch/restore starts a
+   fresh worker, imports and verifies state and clock, and switches only after
+   success. Checkpoints live in per-project `sessions.sqlite` (schema v6 with
+   immutable scenario revisions); they are local-only and excluded from project
+   export, while whole-workspace backups include the SQLite database. Exported
+   fixtures and reports remain immutable evidence.
+5. Apply private edits only through typed preview/apply controls (contract
+   storage, native XLM, SEP-41 token adapter). A durable restore point is saved
+   before applying and provenance is local-only.
+6. Compare reports by selecting a baseline in the run inspector or running
+   `sorobox compare baseline.json branch.json`, or run the same pinned suite
+   against two pinned contract versions with
+   `sorobox compare --contract <name> --versions <a> --versions <b> --suite <id>`
+   (`--alias <alias>` when a scenario has multiple deployments). Convert
+   validated `sorobox-report` files with `sorobox report result.json --format
+   junit|json|text`; conversion retains the input verdict. Fees and resources are
+   labeled simulation estimates; checkpoints, events and storage diffs cite
+   measured evidence.
+7. Share a failing case with `sorobox bundle export/preview/replay`
+   (`sorobox-debug` v1). Bundles redact secrets, URLs and private paths, verify
+   every record/manifest hash, never execute on import, and replay offline with
+   upstream reads denied. Signed bundles require explicit signer rebinding and
+   are labelled derived; evidence-only bundles cannot execute.
+8. Trusted local Rust builds (`sorobox build` or desktop folder grants) require
+   explicit approval of the reviewed configuration digest, isolate targets,
+   report diagnostics and register only changed bytes without moving
+   `current`/`baseline` pointers. Folder grants, build and watch IPC stay inside
+   the canonical granted root and stop on revocation.
+9. Back up a workspace with `sorobox backup create --data <dir> --out <dir>`.
+   Backups validate SQLite integrity, file digests, safe paths and atomic
+   restore; desktop profiles schedule backups every 6h (and at startup if older
+   than 24h), keep 7, and restore only to a new profile by default. Replacing an
+   existing profile requires `backup restore --replace` with SoroBox closed.
+   See [migration and recovery](migration-recovery.md).
+10. Review remaining limits before relying on a run for release decisions:
+   01c Fibonacci exceeds the normal host budget. The patched private worker supports
+   two-of-two and weighted admission, the two pinned wallet examples and TTL restoration.
+   Read the [history guide](connected-history.md) for recent retrieval limits and
+   how to pin a trusted archive for older data. Standalone
+   Quickstart is unqualified; public Trustless Work lifecycle is disabled and
+   requires fresh explicit approval per signing/submission plus dedicated
+   identities/credentials; native Windows 11/WSL2 install/update is untested;
+   production signing/publication is absent; the Linux AppImage is not built
+   (prior `tar.gz` archive exists); hosted CI is unverified; and the newcomer
+   five-minute timing participant gate remains open. See
+   `docs/implementation-status.md` and [migration and recovery](migration-recovery.md).

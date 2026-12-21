@@ -217,3 +217,56 @@ Every fixture has its own evidence directory under the full report. Individual c
 6. **Additional Blend dependency** — Comet LP token pinned separately; oracle/emitter-specific full-protocol workflows beyond the exercised pool reserve/supply/backstop deposit paths remain to be qualified against compatible pinned artifacts.
 
 Next checkpoint task: continue with 07b/07c/07d and verified authorization only after a compatible enforcing runtime is available; otherwise keep them explicitly blocked and re-run the full compatibility report after any runtime change.
+
+
+## Reproducibility and integration update · 20 December 2026
+
+This update preserves the historical Protocol 25 and Protocol 30 reports above.
+Current per-item status and evidence live in
+[implementation status](../implementation-status.md).
+
+- **Pinned worker rebuild:** `ops/fork30/worker.patch` and `SHA256SUMS` were
+  regenerated and `.cache/fork30/target/debug/soroban-fork` rebuilt. Handshake
+  version 2 exposes capabilities; durable checkpoint export/import and private
+  ledger entry deletion are added behind `soroboxState`.
+- **Compatibility recheck (full matrix):** `SOROBOX_RELAY_TRANSPORT=host node
+  ops/fixtures-compatibility.mjs --concurrency 2` recorded **PASS 404 ·
+  EXPECTED_REJECTION 39 · BLOCKED 3 · FAIL 0** (exit 1 as required).
+  Report: `artifacts/compatibility/2026-12-20T12-04-01-074Z-61b5a6/report.md`.
+  Focused run `--id 01c,04a,07a,07b,07c,07d,07e --concurrency 2` recorded
+  **PASS 136 · EXPECTED_REJECTION 9 · BLOCKED 3** (report
+  `artifacts/compatibility/2026-12-20T11-47-25-893Z-59f672/report.md`).
+  `01c` remains `HostError: Error(Budget, ExceededLimit)` under normal limits;
+  `07d` and `07e` remain blocked for wallet credentials. All 27 pinned WASMs
+  were accepted; 275/275 ordinary signatures were supported. An initial full
+  run caught a fresh-replay address regression in `01d`; fresh live runs now
+  keep random salts while offline fixtures reuse recorded salts and verify
+  contract addresses. The rerun passed `01d` and the full matrix with zero
+  unexpected failures.
+- **Presets and browser:** all seven presets passed on live private workers
+  (`SOROBOX_LIVE_WORKER=1 SOROBOX_RELAY_TRANSPORT=host npm run test:presets`,
+  exit 0). Public Playwright docs/home/theme tests: 13 passed at 1440 and 390.
+- **Reproducible fixture gate:** `node ops/fixture-smoke.mjs` captured the real
+  Add+Sum multi-contract scenario, replayed offline in two clean profiles with
+  host and docker relay transports, proved zero upstream attempts
+  (`upstreamAttempts: 0`, 14 matched reads per replay), matched deterministic
+  outputs, and verified precise `OFFLINE_MISS`, corrupt bytes,
+  `UNSUPPORTED_FIXTURE_VERSION` and `LEGACY_SCENARIO_NOT_FIXTURE` errors.
+  Evidence: latest `artifacts/repro/fixture-smoke-*.json` (final run exit 0; both replays passed with `upstreamAttempts: 0`).
+- **State and branching gate:** `ops/state-smoke.mjs` verified live balance 80
+  checkpoint, branch to 95, restart, restore 80 into a fresh worker, a second
+  branch changed to 60, referenced-checkpoint deletion refusal, native and
+  storage overrides with restore points, and a guarded target advance.
+- **TTL status:** the pinned host exposes TTL metadata only. Expiry, extension
+  and archival restoration remain disabled and are recorded as blocked by
+  `ops/ttl-smoke.mjs`; no fidelity is claimed.
+- **Reflector live read-only capture:** `ops/reflector-live-smoke.mjs` verified
+  pinned contract `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`,
+  WASM digest `25fc3060…`, base `Other(USD)`, 14 decimals and
+  `lastprice(Other(BTC))` at simulation ledger 6348715 with source timestamp,
+  original XDR and provenance; saved capture `contracts/reflector-btc-usd.json`
+  remains intact. No transaction was submitted.
+- **Trustless Work:** local 7-decimal payout example 10,000,000 → 250,000
+  platform + 9,750,000 freelancer is retained; public testnet integration stays
+  disabled by default and unverified because credentials, dedicated identities,
+  current API/ABI qualification and separate approval are absent.

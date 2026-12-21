@@ -70,3 +70,48 @@ The full compatibility command returned exit code 1 because it treats blocked ch
 The npm advisory check covers the installed JavaScript dependency tree. Clippy checks the workspace fixture sources. This review does not certify third-party WASM, Rust dependency advisories, Docker image contents, the local OS or production readiness.
 
 Reference material includes the OWASP guidance on [request origins](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) and [uploads](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html), and the [Docker Engine security overview](https://docs.docker.com/engine/security/).
+
+
+## Review update · 20 December 2026
+
+New local surfaces were reviewed with regression tests:
+
+| Area | Boundary and evidence |
+| --- | --- |
+| Offline fixtures | Versioned manifest validates canonical hashes, bounded size/count/nesting, base64/digest/XDR, canonical params, secret seed rejection and network identity. Offline relay has no upstream URL, exposes only four validated read methods over a private Unix socket, fails closed on misses/conflicts and reports zero forwarded/upstream attempts. `src/core/fixture.test.ts`, `ops/fixture-smoke.mjs`. |
+| Capture relay | Existing Docker/host relay allowlist, bounded bodies/responses, redirect refusal and Host/Origin/session checks are unchanged; capture writes only validated successful results to the run audit directory. |
+| Durable checkpoints | Worker export/import validates schema, XDR, 20,000-entry/16 MiB/2,000-receipt bounds before mutation; SQLite content hash detects corruption; quotas and referenced-checkpoint deletion guards apply; fresh-worker restore is atomic with cleanup on failure; signed checkpoints require explicit rebinding. |
+| Overrides | Server-side validation restricts targets to active contracts/actors, validates ScVal/LedgerKey XDR and canonical integer bounds, requires preview token + revision + explicit apply, saves restore point first, verifies post-state, marks provenance local-only and records ordered history. |
+| Historical datasets | Strict schema/hash/continuity/header validation, bounded entries, mixed-height fixture rejection; connected provider disabled with documented requirement. |
+| Collections | Declarative manifests reject unknown operations, network changes, secrets and invalid pins; installation only copies metadata and registers trusted pinned artifacts; repeated installs require explicit choice before replacing edits; removal blocked while referenced. |
+| Authorization and trustless gate | Test keystore keeps ephemeral keys in memory and never serializes secrets; signing plan separates modeled checks from host enforcement; Trustless Work API client pins origin, uses no redirects, bounded responses, backend-only key, fixed testnet RPC, explicit review/approval and disabled-by-default gate. No mainnet path. |
+| Desktop | Preload exposes minimal IPC; main validates sender frame origin/webContents/frame, project ID/path/header allowlists; support report redacts home paths, secret patterns and launch tokens; single-writer profile lock checks PID liveness and releases on shutdown; packaged backend rejects requests without the per-launch token. Folder grant/build/watch IPC validates grant IDs, relative source paths, contract names and reviewed configuration digests; builds execute only trusted workspaces in isolated `userData` targets and stop on revocation/configuration change. |
+| Updates and backups | Ed25519 signed metadata checks trusted publisher keys, production rejection of `test-` trust roots, channel/platform/arch/version/backend/protocol and artifact digest/size; staging is inert until explicit activation with rollback. Backup uses `VACUUM INTO` after integrity check, safe relative paths, digest/size checks and atomic restore. Desktop scheduled backups (6h, startup if >24h old, retention 7) exclude runs/locks/sidecars/browser files; restore validates digests/SQLite integrity before writing, always creates a new sibling profile by default and leaves the active profile untouched; replacement requires explicit CLI `backup restore --replace` with the app closed. |
+| Manifest, build trust and CLI | `sorobox-manifest` v1 rejects absolute/traversal/symlink-escaping paths, local/generated locations, future versions, oversized/nested objects and secret seeds; all artifact/scenario/suite/fixture pins are SHA-256 checked. `sorobox build` requires explicit approval of the reviewed Cargo configuration digest, executes with a fixed argument vector in an isolated target, bounds diagnostics/time/output, cancels process trees, and registers only verified changed bytes without moving pointers. |
+| Suites, versions and reports | Suite files are bounded to 1 MiB and parsed with exact numeric lexemes and explicit typed bindings/expectations; each case uses isolated fresh state. Regression policy uses exact integer/rational arithmetic, fails closed on missing evidence/zero-baseline percentage comparisons, and keeps unknown/future versions rejected. JSON/JUnit/text serializers sanitize labels/XML and preserve verdicts; report conversion never rewrites input. |
+| Debug bundles | `sorobox-debug` v1 is bounded to 32 MiB, 64 records, 16 MiB/record, 16 artifacts and 1 MiB WASM; canonical hashes cover manifest and every record; secrets, URLs, private paths, worker identities and trust grants are redacted. Import never executes, replay denies upstream reads, signed replay requires explicit signer rebinding, and evidence-only bundles cannot execute. Digests detect corruption, not sender identity. |
+| New local routes and UI | `/api/playground/readiness` and `/api/playground/examples` are GET-only with host checks; suites/bundles routes require origin, session and content-type checks, `POST /suites` is limited to 1 MiB and `POST /bundles` to 32 MiB. UI sections Test suites, Inspector, Snapshots and Comparisons reuse bounded project-scoped APIs; onboarding's five paths never start a worker automatically. |
+| Collections | Eight bundled manifests reject unknown operations, network changes, secrets and invalid pins; install copies declarative metadata and registers only trusted local catalog artifacts. Newer Blend/Soroswap/Aquarius/DeFindex/OpenZeppelin/Stellar Asset Contracts packages are synthetic local fixtures (not upstream bytecode) with public testnet flows disabled; Reflector live capture is read-only and Trustless Work remains a local fixture with its public gate disabled. |
+| CI | Least-privilege `contents: read`; untrusted PR jobs run `npm ci`, checks, build, offline tests, CLI smoke and public browser tests only; worker/compatibility/testnet/release jobs are gated to main/push or manual dispatch, and release signing uses a protected environment and never publishes. Sanitized failure artifacts only. Existing action pins are preserved. The hosted workflow run is unverified from this checkout. |
+
+### Remaining security limits
+
+- Pinned Fork source-signature admission does not enforce account thresholds,
+  multi-signer rules, contract credentials or wallet `__check_auth` callbacks.
+  The engine reports unsupported/rejected states rather than claiming
+  enforcement. The 07d/07e host-enforced wallet/multisig positive paths remain blocked.
+- The 01c Fibonacci host budget remains blocked on the normal budget; default
+  limits were not raised to force a pass.
+- TTL expiry, extension and archival restoration are metadata-only on the pinned
+  host. No connected archival provider is qualified; only the local archive
+  adapter is exercised offline. Standalone Quickstart remains unqualified with
+  no approved pinned image digest.
+- Public Trustless Work testnet lifecycle remains disabled and requires fresh
+  explicit approval per signing/submission with dedicated identities and
+  credentials. No public write, commit, push or release publication was made;
+  production signing keys/publication are absent.
+- Native Windows 11/WSL2 install/update is untested, the Linux AppImage is not
+  built (a prior unsigned `linux-x64` tar.gz archive exists), hosted CI has not
+  been run, and the newcomer five-minute timing participant gate remains open.
+- No secrets, tokens, seed phrases or reusable signed payloads are stored in
+  projects, exports, logs, support reports or fixture files.

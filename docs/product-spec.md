@@ -1,10 +1,12 @@
 # SoroBox product specification
 
+For the next twelve milestones, follow the [daily development specification](product-roadmap/spec.md), [implementation plan](product-roadmap/implementation-plan.md) and [DeepSeek prompt](product-roadmap/DEEPSEEK.md). They define the current work order. The original release commitments below remain separate acceptance gates.
+
 SoroBox is a free, open-source testing workspace for Stellar and Soroban. It lets developers import contracts, configure actors and environments, run reusable multi-transaction scenarios, inspect real execution evidence, and rerun with changed inputs.
 
 **Build the entire product in independently verifiable parts.** Keep Stage 1 as the private execution regression suite. Build the [Stage 2 Smart Contract Playground](stage-2-smart-contract-playground.md) for uploaded contracts and reusable scenarios. Use Reflector as the first integration in Stage 3. Add Trustless Work as a separate, signed public-testnet collection through the same runner. Each implementation checkpoint ends with an observed result for the project owner to review and confirm before the next checkpoint begins.
 
-This document defines the full product, release scope, and acceptance checkpoints. The [builder specification](builder-spec.md) supplies concrete P0 interfaces, commands, runtime design and fixture details. The [sandbox roadmap](sandbox-roadmap.md) explains the longer-term Fork decisions. The [P0 plan and validation log](p0-implementation-plan.md) records observed evidence and blockers. The original product brief remains the source for product intent. The Stage 2 brief governs the current implementation order.
+This document defines the full product, release scope, and acceptance checkpoints. The [builder specification](builder-spec.md) supplies concrete P0 interfaces, commands, runtime design and fixture details. The [sandbox roadmap](sandbox-roadmap.md) explains the longer-term Fork decisions. The [P0 plan and validation log](p0-implementation-plan.md) records observed evidence and blockers. The original product brief remains the source for product intent. The Stage 2 brief records the original Playground implementation order.
 
 ## 1. Product goals and scope
 

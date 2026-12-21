@@ -44,3 +44,47 @@ Pin Soroban Fork as a dependency first. SoroBox owns environment orchestration, 
 - Unsupported WASM or backend operations produce clear errors. The inspector labels trusted execution and shows only evidence the selected backend supplied.
 - The worker runs with isolated state, approved outbound read routes, CPU/memory/time and upload limits, and a private RPC endpoint. The app enforces destination and backend independently of the passphrase. Qualification verifies that the browser cannot call privileged Fork methods and that no public route can receive a private write.
 - Setup is reproducible from a clean checkout. The first release is complete when another developer can bring a compatible WASM contract, create a scenario, see why it passed or failed, and rerun it from a clean environment.
+
+
+## Implementation update · 20 December 2026
+
+The stage numbers, URLs and historical validation reports remain meaningful.
+Additional local work is tracked per numbered item in
+[implementation status](implementation-status.md) and
+[product roadmap progress](product-roadmap/progress.md):
+
+- Stage 5 capture/offline replay, durable checkpoints/branches, comparison,
+  typed private overrides and local historical datasets are implemented and
+  evidenced by `ops/fixture-smoke.mjs`, `ops/state-smoke.mjs` and
+  `ops/history-smoke.mjs`.
+- The roadmap slices add: CLI manifest/build/test/compare/report/bundle commands
+  with exit codes `0/1/2/3/130` and policy/budgets; immutable scenario revisions
+  (SQLite schema v6); test suites and case matrices; version/ABI comparison,
+  paired A/B runs and upgrade experiments; Inspector and Comparisons UI;
+  bounded relay faults and portable branches; debug-bundle preview/import and
+  offline replay with redaction; eight bundled collections; desktop scheduled
+  backups, restore preview (new profile by default), folder grants with Rust
+  build/watch IPC and offline-default readiness; and the five onboarding paths.
+- The six newer collections (Blend, Soroswap, Aquarius, DeFindex, OpenZeppelin
+  and Stellar Asset Contracts) are synthetic local fixtures modelling workflows,
+  not upstream bytecode; their local fixture artifacts live under
+  `contracts/wasm/` and public testnet flows are disabled. Reflector live
+  capture is read-only; Trustless Work's local fixture is labelled local.
+- CI adds an offline CLI smoke and keeps trusted Docker worker, compatibility,
+  read-only Reflector testnet and protected release-signing jobs separate.
+  `docs/cli-workflow.md` and `docs/migration-recovery.md` document commands,
+  policy, compatibility, backups and recovery. The hosted CI workflow run has
+  not been verified from this checkout.
+- Remaining gates stay explicit and open: 01c Fibonacci normal host budget
+  blocked; 07d/07e host-enforced wallet/multisig positive paths blocked on the
+  pinned source-signature Fork; TTL expiry/archival/restoration metadata-only on
+  the pinned Fork; connected archival provider not qualified (local archive
+  adapter only); standalone Quickstart image unqualified; public Trustless Work
+  testnet lifecycle disabled and requiring fresh explicit approval per
+  signing/submission plus dedicated identities/credentials; native Windows 11/
+  WSL2 install/update untested; production signing/publication absent; Linux
+  AppImage not built (prior `tar.gz` archive exists); hosted CI unverified; and
+  the newcomer five-minute timing participant gate open.
+- No completed gate was obtained by raising default limits, changing pinned
+  fixtures, or treating trusted-local role checks as cryptographic wallet
+  verification. Nothing was committed, pushed or published.

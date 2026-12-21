@@ -5,7 +5,7 @@ SoroBox is a no-code blockchain sandbox for Stellar that enables developers to c
 
 For the development app, see [Linux and Windows desktop setup](docs/desktop.md).
 
-Use the [developer testing checklist](docs/developer-workflow.md) to review a run. See the [security review and testing limits](docs/security-review.md) before evaluating contract authorization.
+Use the [developer testing checklist](docs/developer-workflow.md) to review a run. See the [CLI, manifest and CI workflow](docs/cli-workflow.md) for pinned suites, regression policies, report conversion and offline debugging bundles, and [migration and recovery](docs/migration-recovery.md) for project/fixture compatibility, SQLite migrations, backups and desktop restore. See the [security review and testing limits](docs/security-review.md) before evaluating contract authorization.
 
 ## Protocol Lab web app
 
@@ -108,7 +108,7 @@ Before deployment, filter **Functions** and expand a method to review its signat
 
 The personal Playground reconnects to an active interactive worker when you return. The current tab remembers which contract, actor and function you selected. **New worker** opens another setup without stopping the first one. Demo sessions have their own workspace.
 
-In an interactive deployment, **Advance ledger** moves the private sequence and clock forward. This invalidates previews and marks older reads stale. **Save as scenario** includes each relative advance. In a draft, use **+ Advance ledger** to add one. Verify archival and TTL behavior separately.
+In an interactive deployment, **Advance ledger** moves the private sequence and clock forward. This invalidates previews and marks older reads stale. **Save as scenario** includes each relative advance. In a draft, use **+ Advance ledger** to add one. Inspect entry lifetimes in Environment controls.
 
 Use **Snapshots** after deploying to save up to four points in a live interactive worker. Save a second branch before restoring the first one. Restore rewinds cached state, receipts, the private clock and the step history. Stopping or resetting the worker discards these points.
 
@@ -167,6 +167,26 @@ On startup the Playground service checks Docker for untracked private workers an
 - The default data directory is `artifacts/playground/` with `playground.sqlite`, `wasm/` and `sessions.sqlite`. Override it with `SOROBOX_PLAYGROUND_DATA`. The demo workspace uses `projects/demo/` within this directory. It shares the four-worker limit and stays outside the project list. Temporary inspection files use the system temporary directory or `SOROBOX_PLAYGROUND_TMP`. Saved inputs and reports remain on disk after the disposable worker ends.
 - Ordinary `npm run dev` and `npm run preview` retain the browser-only workflow and block playground mutations. For WASM inspection alone, build the fixtures with `bash ops/setup-fixture.sh` and run `npm run dev:playground`. No worker starts until requested.
 
+### Start with your own contract
+
+1. Open **Integrations**, install a collection and select **Connect my contract**. For a blank plan, create an environment and choose **Configure startup**. In Playground, **Save setup as environment** copies a manual deployment plan.
+2. Pick a registered WASM or open **Upload local WASM**. Select the alias and deployer. Address arguments can refer to earlier deployments such as **Contract · Oracle**. Add your contract and any initializer calls.
+3. Add test token funding, classic trustlines, BTC/USD shocks or clock advances. Check the deployment and call order. Optional relay failures apply from the first matching read. Save the plan and choose **Draft from startup** to add checks without starting a worker.
+4. For an interactive test, select **Start worker → Deploy contracts**. **Asset balances** reads token or credit balances. **Storage explorer** shows cached data and instance members with types, TTL and raw XDR. Preview an edit and apply it to save a restore point. **Open run → Save as scenario** includes state edits in their original order.
+
+[Browser guide](http://127.0.0.1:5191/docs/concepts#recipes) · [History and archive setup](docs/connected-history.md) · [Worker profiles and wallet tests](ops/fork30/README.md)
+
+### Control private state
+
+Rebuild the Playground worker with `bash ops/setup-playground.sh` after updating the checkout. Start a fresh worker to use its new capabilities.
+
+1. In **Environments**, save a recipe with two actors. Enable **Verify actor signatures** and **Require a second signature** to require the source and a temporary worker cosigner. Playground can omit the second signature in a rejection test. Both keys live only for that run. For a quorum, select **Use weighted signatures** and set a threshold above the source weight. Select cosigners on each call. This is private envelope admission. With ordinary signed actors you can instead add up to four address credentials per call.
+2. Start and deploy. **State overrides → Classic credit trustline** previews the holder, issuer, asset and amount. The worker can create an authorized private line with a maximum limit or edit its balance, credit limit and authorization flag. It bypasses the public reserve, issuer and ChangeTrust transaction flow. A SEP-41 contract uses its own balance adapter.
+3. For an expiration test, upload `contracts/wasm/sorobox_lifetimes.wasm`, apply `put(42)` and open **Environment controls → Entry lifetimes**. Read the last live ledger, advance to it, call `temporary()`, then advance once more. Expect 42 followed by 0. Extend an entry before expiration or restore an archived persistent entry, instance or code. Preview a live data or instance extension for a read-only Protocol 30 rent estimate. Code and restoration cost estimates are unavailable. The worker does not debit rent or automatically restore archived data.
+4. For a reproducible testnet read, open **Environments → Historical state → Open recorded ledger**. Enter a contract address and capture the current height with any needed additional ledger keys. Save the history JSON. You can open it offline and choose a recorded height. The project registers the verified executable and uses a private worker pinned to that sequence and close time. Missing dependencies halt the call. The header digest and WASM identity are checked locally. Entry inclusion relies on the provider. Use **Check latest height → Capture recent ledger** to rewind up to 32 ledgers when the RPC provides sufficient evidence. Older heights need a saved file or operator-configured pinned HTTPS archive. Capture uses read-only Stellar testnet RPC.
+
+Run `SOROBOX_RELAY_TRANSPORT=host node ops/environment-smoke.mjs` on Linux to verify signatures, trustlines and storage boundaries. Run `node ops/history-worker-smoke.mjs` to capture two Reflector heights and execute the archived WASM offline. Pass two saved Reflector history files to skip capture.
+
 ### Run one scenario from JSON
 
 Save a scenario and choose **Export scenario JSON**. This includes the pinned contracts, environment and saved steps. Use **Import project** to edit a separate copy. Review the included WASM and steps before running someone else’s test.
@@ -181,7 +201,8 @@ The check uses the Stellar CLI to validate the plan without Docker. Replay needs
 
 ### Development checks
 
-- `npm run test:presets` checks all seven editable presets. Set `SOROBOX_LIVE_WORKER=1` to execute them on real private workers.
+- `npm test` runs the Node unit tests (including the CLI roadmap/manifest/policy/report, suite, versions/migration, debug-bundle, fixture and eight-collection catalog tests) plus the fixture integrity test. `npm run check` type-checks both TypeScript projects.
+- `npm run test:presets` checks all bundled editable presets. Set `SOROBOX_LIVE_WORKER=1` to execute them on real private workers.
 - `npm run test:compatibility -- --inspect` checks the pinned interfaces. Run `npm run test:compatibility` for the full suite or append `-- --id 01d` for a single execution case. The full command exits nonzero while required checks are blocked. Reports go to `artifacts/compatibility/`.
 
 - `npm run smoke:roadmap` checks both signed and rejected calls, storage changes, divergent snapshots and clock replay. `npm run smoke:testnet` checks a live Reflector import against the pinned capture.
@@ -192,6 +213,32 @@ The check uses the Stellar CLI to validate the plan without Docker. Replay needs
 - `npx playwright install chromium` installs the browser for `npm run test:web`. Set `CHROMIUM_PATH` to use a locally installed browser instead.
 
 The app shell and empty states live in `web/workspace.ts` and `web/workspace.css`. The populated prototype is on the separate `mockup` branch. Its records use a separate browser storage namespace. Third-party font and icon notices are in `web/public/licenses/`.
+
+### CLI, manifest and CI workflow
+
+The CLI supports `sorobox init [--root --name]`, `build --contract ... [--approve <digest> --register]`, `test [--suite <id|path>] [--case <key>] [--baseline report.json] [--format text|json|junit]`, `compare --contract <name> --versions <a> --versions <b> --suite <id>` (and the preserved two-report `compare`), `report <result.json> --format junit|json|text`, and `bundle preview|export|replay`. Commands use exit codes `0` success, `1` assertion/policy failure, `2` invalid config/args/untrusted workspace, `3` missing capability/infrastructure/inconclusive and `130` interruption. `checkpoint1`, `live`, `cleanup`, `backup`, `run`, `capture`, `fixture`, `history` and two-report `compare` remain available.
+
+`sorobox.json` (`sorobox-manifest` v1) pins contracts (crate, versions, artifact path + SHA-256), scenarios, suites and fixtures, defaults `backend.offline` to true and declares policy for new failures, changed assertions/outputs/storage/auth, and fee/CPU/memory budgets with explicit units. `sorobox build` requires explicit approval of the reviewed workspace configuration digest before executing Cargo. See [CLI workflow](docs/cli-workflow.md) for examples, policy rules, JUnit/JSON output and the offline debug-bundle workflow.
+
+The offline PR job in [`.github/workflows/checks.yml`](.github/workflows/checks.yml) runs `npm ci`, `npm run check`, `npm run build`, `npm test`, a credential-free CLI smoke (`help`, `init`, `fixture inspect`, `history validate`) and public browser tests; offline replay smokes run separately. Trusted Docker worker, compatibility, read-only Reflector testnet and release-signing jobs are gated to `main` pushes or manual dispatch, and release signing uses a protected environment without publishing. **The hosted GitHub Actions workflow run has not been verified from this checkout**; only local checks/YAML parsing and local tests exist so far. CI never performs public mutations or release publication, and existing action pins are preserved.
+
+Workspace additions include the ready user-facing **Test suites**, **Inspector**, **Snapshots** and **Comparisons** sections, five onboarding paths (empty project, local WASM, deployed testnet contract, bundled template, project restore), Node APIs `/api/playground/readiness`, `/api/playground/examples`, `/api/playground/suites` (1 MiB request limit) and `/api/playground/bundles` (32 MiB request limit), and SQLite schema v6 with immutable scenario revisions. Migrations keep a pre-vN `VACUUM INTO` backup before upgrading older `sessions.sqlite` stores; project imports and restores stage atomically. See [migration and recovery](docs/migration-recovery.md).
+
+### Capability summary and open gates
+
+| Area | Current status |
+| --- | --- |
+| Local Playground, suites, versions/ABI review, inspector/comparisons, fixtures, history, overrides, debug bundles | Implemented locally with the pinned Protocol 30 Fork; evidence is private/local unless exported. |
+| Collections | Eight bundled: Reflector, Trustless Work, Blend, Soroswap, Aquarius, DeFindex, OpenZeppelin and Stellar Asset Contracts. The six newer packages are synthetic local fixtures modelling workflows, not upstream bytecode; their preset artifacts live under `contracts/wasm/` and public testnet flows are disabled. Reflector live capture remains read-only; Trustless Work's local fixture stays labelled local. |
+| 01c Fibonacci | Blocked on the normal host budget (`ExceededLimit`); limits were not raised. |
+| 07d/07e wallet and multisig positive paths | After `npm run fixtures:compatibility`, choose **Integrations → OpenZeppelin → Manage**. Both signed example transfers and negative cases exercise host `__check_auth`. The P-256 test authenticator is ephemeral. |
+| TTL / archival | The patched worker enforces expiry, extension and private restoration. Local history executes recorded testnet WASM at captured heights. Recent rewind uses read-only testnet RPC. A pinned archive adapter is available for older records, with provider-attested entry inclusion. |
+| Standalone Quickstart | Unqualified; no approved pinned image digest has been evaluated. |
+| Trustless Work public testnet | Lifecycle remains disabled; requires fresh explicit approval per signing/submission plus dedicated identities and credentials. No public write has been made. |
+| Desktop distribution | Linux `tar.gz` archive exists (unsigned dev build); Linux AppImage has not been built. Native Windows 11/WSL2 install, update and uninstall are untested. Production signing/publication is absent. |
+| Docs/CI/onboarding gates | Hosted CI workflow run is unverified. A newcomer five-minute timing participant gate remains open. |
+
+Desktop **Settings** shows a scheduled backup status card and restore preview. Backups run every 6 hours and at startup when the latest is more than 24 hours old, keep 7 copies in `<dataDir>-backups` (or `SOROBOX_DESKTOP_BACKUPS`), validate every digest and SQLite integrity check, and restore to a new `<dataDir>-restored-<timestamp>` profile while leaving the active profile untouched. Replacing an existing profile requires the CLI `backup restore --replace` with SoroBox closed.
 
 ## Sandbox backend · Checkpoint 1
 
@@ -218,3 +265,79 @@ Use `npm run checkpoint1:live -- --plain` for streamed plain-text events (also u
 `npm run checkpoint1` runs setup automatically if the prerequisites are missing. Generated evidence is written to `artifacts/checkpoint1/`. Use **Settings** or `npm run cleanup` to sweep abandoned Stage 1 and Playground workers. The sweep leaves active owners, foreign checkouts and unverifiable resources alone.
 
 The product specification is in [docs/product-spec.md](docs/product-spec.md); the implementation details are in [docs/builder-spec.md](docs/builder-spec.md).
+
+## Reproducible fixtures, checkpoints and Integrations (Stage 5)
+
+The workspace now supports capturing validated upstream reads into a portable
+versioned offline fixture, replaying it with all upstream access denied, saving
+durable SQLite checkpoints and branching into fresh workers, comparing runs,
+and applying typed private state overrides. See the
+[implementation status and evidence matrix](docs/implementation-status.md) and
+[example commands](docs/examples/README.md).
+
+```sh
+node dist/cli/main.js fixture inspect fixtures/examples/add-sum.fixture.json
+node dist/cli/main.js run fixtures/examples/add-sum.fixture.json --offline > baseline-report.json
+node dist/cli/main.js run fixtures/examples/add-sum.fixture.json --offline > branch-report.json
+node dist/cli/main.js compare baseline-report.json branch-report.json
+SOROBOX_RELAY_TRANSPORT=host node ops/state-smoke.mjs
+node ops/fixture-smoke.mjs
+node ops/fixture-smoke.mjs --signed
+```
+
+The Inspector displays host frames when diagnostics are available. Reports preserve past evidence. Restoring a branch requires the checkpoint state and a new worker. Signed branches rebind recognized identities and reject unsafe or ambiguous remaps. The pinned worker enforces private storage lifetimes. Standalone Quickstart remains unqualified, 01c Fibonacci exceeds the host budget, and public Trustless Work writes remain disabled.
+
+### Integrations, Reflector and Trustless Work
+
+Open **Integrations** in the workspace to install pinned, editable collections
+from the eight bundled packages: Reflector, Trustless Work, Blend, Soroswap,
+Aquarius, DeFindex, OpenZeppelin and Stellar Asset Contracts. Installation only
+copies declarative metadata and registers verified local artifacts; upgrades
+show a diff, edits are preserved until explicitly replaced, rollback is
+recorded, and removal is blocked while referenced. Choose **Edit copy** to adjust
+the inputs. **Use installed Reflector preset** and **Use local escrow fixture**
+create editable scenarios in the current project. **Run all** starts a private
+worker after confirmation.
+
+The six newer packages (Blend, Soroswap, Aquarius, DeFindex, OpenZeppelin and
+Stellar Asset Contracts) are **synthetic local fixtures modelling workflows**,
+not upstream bytecode. Their local fixture artifacts live under
+`contracts/wasm/` (`sorobox_lending.wasm`, `sorobox_pool.wasm`,
+`sorobox_vault.wasm`, `sorobox_asset.wasm`, `sorobox_upgradeable.wasm` and
+`sorobox_upgradeable_v2.wasm`) and have private presets; public testnet flows
+are disabled. Upstream binaries are not claimed as verified.
+
+Choose **Capture testnet quote** to record a fresh read-only BTC/USD observation
+or **Use saved capture** to select the bundled quote at ledger 6,147,617. Live
+Reflector capture remains read-only. The scenario keeps the quote and timestamps
+used to calculate the stress inputs. After a run, choose **Durable checkpoints** →
+**Save offline fixture**. Return to **Integrations** to replay it without
+upstream reads.
+
+The escrow example uses seven decimals. Its 10,000,000,000 base units represent
+1,000 USDC. A 250 bps fee pays 975 USDC to the freelancer and 25 USDC to the
+platform. The local fixture remains labelled local; public Trustless Work
+signing/submission remains disabled and requires fresh explicit approval per
+operation plus dedicated identities and credentials.
+
+### Desktop package and backups
+
+```sh
+npm run desktop:package
+node ops/desktop-package-smoke.mjs artifacts/desktop/SoroBox-0.1.0-linux-x64.tar.gz
+node dist/cli/main.js backup create --data artifacts/playground --out artifacts/backups
+node dist/cli/main.js backup restore artifacts/backups/<backup-dir> --target artifacts/restored
+node dist/cli/main.js backup restore artifacts/backups/<backup-dir> --target <profile> --replace
+```
+
+The desktop app has a first-run readiness screen and Settings diagnostics with
+retry, copyable redacted support report and an offline workspace default. Folder
+grants and Rust build/watch IPC require explicit approval of the exact Cargo
+configuration digest before executing local build scripts or procedural macros.
+Packaged Linux builds are unsigned development artifacts with checksums,
+dependency inventory and install/uninstall scripts; the prior `linux-x64`
+`tar.gz` archive exists, while the Linux AppImage has not been built. Native
+Windows 11/WSL2 install/update/uninstall are untested, and production
+signing/publication is absent. See [desktop](docs/desktop.md),
+[migration and recovery](docs/migration-recovery.md) and
+`docs/implementation-status.md` for the separate gates.
