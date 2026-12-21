@@ -71,6 +71,9 @@ try {
       throw Error('Packaged backend accepted a request without the launch token.');
     const page = await request('/sandbox');
     if (page.status !== 200) throw Error('Packaged renderer HTML missing.');
+    const starter = await request('/offline-deposits.sorobox.json');
+    if (starter.status !== 200 || starter.body?.playground?.fixtures?.length !== 5)
+      throw Error('Packaged offline starter missing.');
     const diagnostics = await request('/api/desktop/diagnostics');
     if (diagnostics.status !== 200 || diagnostics.body?.format !== 'sorobox-desktop-diagnostics')
       throw Error('Packaged diagnostics failed.');

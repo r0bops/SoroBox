@@ -1,0 +1,2613 @@
+{
+  "format": "sorobox",
+  "version": 1,
+  "name": "Offline deposit checks",
+  "savedAt": "2026-12-21T02:03:03.057Z",
+  "local": {
+    "entries": [],
+    "metadata": [],
+    "scenarios": [],
+    "previews": []
+  },
+  "playground": {
+    "contracts": [
+      {
+        "fileName": "sorobox_deposit.wasm",
+        "sha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+        "wasm": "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CHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AADdCARuYW1lABUUc29yb2JveF9kZXBvc2l0Lndhc20BnggSAEpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3aGFzX2NvbnRyYWN0X2RhdGExN2gwODI3MDJlY2E3NDJlMzY5RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN2dldF9jb250cmFjdF9kYXRhMTdoNzI2YzdiZjM3MGRjNTRmYUUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdwdXRfY29udHJhY3RfZGF0YTE3aGUwOGQ4ZTZiZDViYjZkNDhFA0ZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfaGk2NDE3aDg1YTY4ZjE4NWFkODFmZTVFBEZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfbG82NDE3aGMyYTNkNmRkMjRjYmI4M2ZFBUpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDIwb2JqX2Zyb21faTEyOF9waWVjZXMxN2hlYjhiNmUzZTllMzY2ODk5RQY5X1pOMTFzb3JvYmFuX3NkazdzdG9yYWdlOEluc3RhbmNlM2dldDE3aDM4YTBkOWVkZWQzZThjNTBFB5ABX1pOMTA0XyRMVCRpMTI4JHUyMCRhcyR1MjAkc29yb2Jhbl9lbnZfY29tbW9uLi5jb252ZXJ0Li5UcnlGcm9tVmFsJExUJEUkQyRzb3JvYmFuX2Vudl9jb21tb24uLnZhbC4uVmFsJEdUJCRHVCQxMnRyeV9mcm9tX3ZhbDE3aDk5YjFkMWE5ZDcwY2VhNDBFCDlfWk4xMXNvcm9iYW5fc2RrN3N0b3JhZ2U4SW5zdGFuY2Uzc2V0MTdoNTBmNGYzNzdjZjBjNDY1MUUJXl9aTjYwXyRMVCRVJHUyMCRhcyR1MjAkc29yb2Jhbl9zZGsuLmVudi4uSW50b1ZhbCRMVCRFJEMkVCRHVCQkR1QkOGludG9fdmFsMTdoMGRjYWViN2I2NjkzMGM4MkUKLl9aTjE1c29yb2JveF9kZXBvc2l0NXZhdWx0MTdoMTIwYzc2N2M2MDk5NzJmZUULMF9aTjE1c29yb2JveF9kZXBvc2l0N2FjY291bnQxN2hlZWVkMzg5NTA4NWQ4NTRlRQwNX19jb25zdHJ1Y3Rvcg0pX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc1cGFuaWMOD2FjY291bnRfYmFsYW5jZQ8HZGVwb3NpdBANdmF1bHRfYmFsYW5jZREtX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc5cGFuaWNfZm10BxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEATQlwcm9kdWNlcnMCCGxhbmd1YWdlAQRSdXN0AAxwcm9jZXNzZWQtYnkBBXJ1c3RjHTEuOTUuMCAoNTk4MDc2MTZlIDIwMjYtMDQtMTQpACIPdGFyZ2V0X2ZlYXR1cmVzASsPbXV0YWJsZS1nbG9iYWxz"
+      }
+    ],
+    "environments": [
+      {
+        "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+        "name": "Deposit matrix",
+        "actors": [
+          {
+            "name": "Alice",
+            "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+            "xlm": "1000",
+            "role": "Account holder"
+          }
+        ]
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+        "version": 1,
+        "name": "Deposit and read",
+        "setup": {
+          "environment": {
+            "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+            "name": "Deposit matrix",
+            "actors": [
+              {
+                "name": "Alice",
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                "xlm": "1000",
+                "role": "Account holder"
+              }
+            ]
+          },
+          "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+          "file": "sorobox_deposit.wasm",
+          "deployer": "Alice",
+          "constructorArgs": [
+            {
+              "type": "i128",
+              "value": "100"
+            }
+          ],
+          "deployments": [
+            {
+              "alias": "vault",
+              "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+              "file": "sorobox_deposit.wasm",
+              "deployer": "Alice",
+              "constructorArgs": [
+                {
+                  "type": "i128",
+                  "value": "100"
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "id": "deposit",
+            "kind": "apply",
+            "actor": "Alice",
+            "deployment": "vault",
+            "fn": "deposit",
+            "args": [
+              {
+                "type": "i128",
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "id": "balance",
+            "kind": "read",
+            "actor": "Alice",
+            "deployment": "vault",
+            "fn": "account_balance",
+            "args": []
+          },
+          {
+            "id": "vault",
+            "kind": "read",
+            "actor": "Alice",
+            "deployment": "vault",
+            "fn": "vault_balance",
+            "args": []
+          }
+        ],
+        "requiredCapabilities": [
+          "state.private-overlay"
+        ]
+      }
+    ],
+    "reports": [],
+    "registry": {
+      "contracts": [],
+      "versions": [],
+      "suites": [
+        {
+          "format": "sorobox-suite",
+          "version": 1,
+          "id": "deposits",
+          "revision": 1,
+          "name": "Deposit boundaries",
+          "description": "Reference matrix: signed i128 deposit against an independently reset account balance of 100. Contract errors: 1 NegativeAmount, 2 ZeroAmount, 3 InsufficientBalance.",
+          "policy": {
+            "isolation": "fresh",
+            "parallelism": 1,
+            "failFast": false
+          },
+          "entries": [
+            {
+              "id": "deposit",
+              "scenario": {
+                "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+                "revision": 1
+              },
+              "bindings": [
+                {
+                  "name": "amount",
+                  "type": "i128",
+                  "stepId": "deposit",
+                  "path": [
+                    "args",
+                    0
+                  ]
+                }
+              ],
+              "cases": [
+                {
+                  "id": "negative-one",
+                  "values": {
+                    "amount": "-1"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "rejected",
+                      "domain": "contract",
+                      "code": 1
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "100"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "zero",
+                  "values": {
+                    "amount": "0"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "rejected",
+                      "domain": "contract",
+                      "code": 2
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "100"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "one",
+                  "values": {
+                    "amount": "1"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "applied"
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "99"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "1"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "hundred",
+                  "values": {
+                    "amount": "100"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "applied"
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "0"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "100"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "over-balance",
+                  "values": {
+                    "amount": "101"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "rejected",
+                      "domain": "contract",
+                      "code": 3
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "100"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "0"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "fixtures": [
+      {
+        "format": "sorobox-fixture",
+        "version": 1,
+        "id": "fix-89a99fd7-92e2-4e88",
+        "name": "Deposit and read · deposit/over-balance",
+        "createdAt": "2026-12-21T02:03:02.707Z",
+        "network": {
+          "name": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+          "rpcUrl": "https://soroban-testnet.stellar.org"
+        },
+        "capture": {
+          "startedAt": "2026-12-21T02:02:57.386Z",
+          "finishedAt": "2026-12-21T02:03:01.349Z",
+          "sourceLedgerRange": {
+            "min": 6358984,
+            "max": 6358984
+          },
+          "mixedLedger": false,
+          "coherentPointInTime": true,
+          "protocol": 30,
+          "backend": "0.9.5",
+          "workerVersion": "0.9.5",
+          "workerRevision": "4c42410df21711fb49d7b936e0017b35b3d933f0",
+          "initialClock": {
+            "sequence": 6358984,
+            "timestamp": "1797818576"
+          }
+        },
+        "stateMode": "captured-observations",
+        "artifacts": [
+          {
+            "fileName": "sorobox_deposit.wasm",
+            "sha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "wasmBase64": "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CHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AADdCARuYW1lABUUc29yb2JveF9kZXBvc2l0Lndhc20BnggSAEpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3aGFzX2NvbnRyYWN0X2RhdGExN2gwODI3MDJlY2E3NDJlMzY5RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN2dldF9jb250cmFjdF9kYXRhMTdoNzI2YzdiZjM3MGRjNTRmYUUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdwdXRfY29udHJhY3RfZGF0YTE3aGUwOGQ4ZTZiZDViYjZkNDhFA0ZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfaGk2NDE3aDg1YTY4ZjE4NWFkODFmZTVFBEZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfbG82NDE3aGMyYTNkNmRkMjRjYmI4M2ZFBUpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDIwb2JqX2Zyb21faTEyOF9waWVjZXMxN2hlYjhiNmUzZTllMzY2ODk5RQY5X1pOMTFzb3JvYmFuX3NkazdzdG9yYWdlOEluc3RhbmNlM2dldDE3aDM4YTBkOWVkZWQzZThjNTBFB5ABX1pOMTA0XyRMVCRpMTI4JHUyMCRhcyR1MjAkc29yb2Jhbl9lbnZfY29tbW9uLi5jb252ZXJ0Li5UcnlGcm9tVmFsJExUJEUkQyRzb3JvYmFuX2Vudl9jb21tb24uLnZhbC4uVmFsJEdUJCRHVCQxMnRyeV9mcm9tX3ZhbDE3aDk5YjFkMWE5ZDcwY2VhNDBFCDlfWk4xMXNvcm9iYW5fc2RrN3N0b3JhZ2U4SW5zdGFuY2Uzc2V0MTdoNTBmNGYzNzdjZjBjNDY1MUUJXl9aTjYwXyRMVCRVJHUyMCRhcyR1MjAkc29yb2Jhbl9zZGsuLmVudi4uSW50b1ZhbCRMVCRFJEMkVCRHVCQkR1QkOGludG9fdmFsMTdoMGRjYWViN2I2NjkzMGM4MkUKLl9aTjE1c29yb2JveF9kZXBvc2l0NXZhdWx0MTdoMTIwYzc2N2M2MDk5NzJmZUULMF9aTjE1c29yb2JveF9kZXBvc2l0N2FjY291bnQxN2hlZWVkMzg5NTA4NWQ4NTRlRQwNX19jb25zdHJ1Y3Rvcg0pX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc1cGFuaWMOD2FjY291bnRfYmFsYW5jZQ8HZGVwb3NpdBANdmF1bHRfYmFsYW5jZREtX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc5cGFuaWNfZm10BxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEATQlwcm9kdWNlcnMCCGxhbmd1YWdlAQRSdXN0AAxwcm9jZXNzZWQtYnkBBXJ1c3RjHTEuOTUuMCAoNTk4MDc2MTZlIDIwMjYtMDQtMTQpACIPdGFyZ2V0X2ZlYXR1cmVzASsPbXV0YWJsZS1nbG9iYWxz",
+            "kind": "original",
+            "protocol": 25
+          }
+        ],
+        "contracts": [
+          {
+            "alias": "vault",
+            "contract": "CDV5TRNAZUMBLR7FGWAQIT7PXQLZHEAOCPYDFFUDCBBSVJ5DDIUNLE2L",
+            "artifactSha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "deployer": "Alice",
+            "salt": "93cb794975b1d56db742c8ee1fd9e4e592f592ca04ac1999c5b90c17487b2834",
+            "kind": "derived"
+          }
+        ],
+        "actors": [
+          {
+            "name": "Alice",
+            "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+            "xlm": "1000",
+            "role": "Account holder",
+            "kind": "synthetic"
+          }
+        ],
+        "setup": {
+          "environment": {
+            "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+            "name": "Deposit matrix",
+            "actors": [
+              {
+                "name": "Alice",
+                "xlm": "1000",
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                "role": "Account holder"
+              }
+            ]
+          },
+          "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+          "file": "sorobox_deposit.wasm",
+          "deployer": "Alice",
+          "constructorArgs": [
+            {
+              "type": "i128",
+              "value": "100"
+            }
+          ],
+          "deployments": [
+            {
+              "alias": "vault",
+              "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+              "file": "sorobox_deposit.wasm",
+              "deployer": "Alice",
+              "constructorArgs": [
+                {
+                  "type": "i128",
+                  "value": "100"
+                }
+              ]
+            }
+          ]
+        },
+        "scenario": {
+          "name": "Deposit and read · deposit/over-balance",
+          "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+          "version": 1,
+          "steps": [
+            {
+              "id": "deposit",
+              "kind": "simulate",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "deposit",
+              "args": [
+                {
+                  "type": "i128",
+                  "value": "101"
+                }
+              ],
+              "expectFailure": true,
+              "expectError": {
+                "domain": "contract",
+                "code": 3
+              }
+            },
+            {
+              "id": "balance",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "account_balance",
+              "args": []
+            },
+            {
+              "id": "vault",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "vault_balance",
+              "args": []
+            }
+          ],
+          "setup": {
+            "environment": {
+              "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+              "name": "Deposit matrix",
+              "actors": [
+                {
+                  "name": "Alice",
+                  "xlm": "1000",
+                  "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                  "role": "Account holder"
+                }
+              ]
+            },
+            "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "file": "sorobox_deposit.wasm",
+            "deployer": "Alice",
+            "constructorArgs": [
+              {
+                "type": "i128",
+                "value": "100"
+              }
+            ],
+            "deployments": [
+              {
+                "alias": "vault",
+                "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+                "file": "sorobox_deposit.wasm",
+                "deployer": "Alice",
+                "constructorArgs": [
+                  {
+                    "type": "i128",
+                    "value": "100"
+                  }
+                ]
+              }
+            ]
+          },
+          "requiredCapabilities": [
+            "state.private-overlay"
+          ],
+          "metadata": {
+            "suiteId": "deposits",
+            "suiteRevision": 1,
+            "suiteJobId": "job-47c46732-d968-42ca-b499-03bf31b9823f"
+          }
+        },
+        "observations": [
+          {
+            "kind": "rpc",
+            "id": "rpc-getLatestLedger-1",
+            "method": "getLatestLedger",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "id": "4c1eaae0240fd95a74d9c74f8ec198451f4b97d53ccbf9fa201ce1c7fa73f3c6",
+              "protocolVersion": 30,
+              "sequence": 6358984,
+              "closeTime": "1797818576",
+              "headerXdr": "AAAAHhy+1kE3EeC39Oj91wniV9ANkaRBXfh8zT76XNDzyXU5uN+Dk2F6qfczULiDTlUmN8AH4AJcbJ3yQ1YWzhFYfPkAAAAAayiI0AAAAAAAAAADAAABopZWb2IAAAAA1XJp2WJQ90ltB5vi6DUSNu//6NOcLga/q7FCHxf8ZxwAAABAvoeRyyiaCMOFsH0mNHGbO4XD2QxOMV56QaszZOm7ZKrSZSBKjkmsXa7ERSPalBBONAkfnvPtJDS4IpV7gPDqDyz6vB1rymqMwVCu8meCdjsi5rJNG+brWUYV3OdSOE3yKXaUBCQ7RgMbvDpN/119LSvUPSfTZRiw2CYMQZl3Ek0AYQfIDeC2s6dkAAAAADG1hXz4HQAAAAAAAAAAABU3nQAAAGQATEtAAAAAyA1Y/Qy8JTFXkmaEwsyrovAbZh4qofqrSaz7cTz6SQiyKCImIGxmmH1OXl7fn4vKQlYLuMLwghk1JoV3zhzfbsvV16RWfairioApXfG8cq5E1GM1joGxnWYPq6rOxdy65NagLr30gwHyZqrZeJzjR4hxJnYj1fqpC48clitFun9VAAAAAA=="
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:57.386Z",
+              "ledger": 6358984,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getLedgers-2",
+            "method": "getLedgers",
+            "params": {
+              "startLedger": 6358984,
+              "pagination": {
+                "limit": 1
+              }
+            },
+            "paramsHash": "e3c34567e11be27c7f7d8faa86f9b4a2846318db53a6f2ed9fa7408c2eec22de",
+            "result": {
+              "ledgers": [
+                {
+                  "hash": "4c1eaae0240fd95a74d9c74f8ec198451f4b97d53ccbf9fa201ce1c7fa73f3c6",
+                  "sequence": 6358984,
+                  "ledgerCloseTime": "1797818576",
+                  "headerXdr": "TB6q4CQP2Vp02cdPjsGYRR9Ll9U8y/n6IBzhx/pz88YAAAAeHL7WQTcR4Lf06P3XCeJX0A2RpEFd+HzNPvpc0PPJdTm434OTYXqp9zNQuINOVSY3wAfgAlxsnfJDVhbOEVh8+QAAAABrKIjQAAAAAAAAAAMAAAGillZvYgAAAADVcmnZYlD3SW0Hm+LoNRI27//o05wuBr+rsUIfF/xnHAAAAEC+h5HLKJoIw4WwfSY0cZs7hcPZDE4xXnpBqzNk6btkqtJlIEqOSaxdrsRFI9qUEE40CR+e8+0kNLgilXuA8OoPLPq8HWvKaozBUK7yZ4J2OyLmsk0b5utZRhXc51I4TfIpdpQEJDtGAxu8Ok3/XX0tK9Q9J9NlGLDYJgxBmXcSTQBhB8gN4Lazp2QAAAAAMbWFfPgdAAAAAAAAAAAAFTedAAAAZABMS0AAAADIDVj9DLwlMVeSZoTCzKui8BtmHiqh+qtJrPtxPPpJCLIoIiYgbGaYfU5eXt+fi8pCVgu4wvCCGTUmhXfOHN9uy9XXpFZ9qKuKgCld8bxyrkTUYzWOgbGdZg+rqs7F3Lrk1qAuvfSDAfJmqtl4nONHiHEmdiPV+qkLjxyWK0W6f1UAAAAAAAAAAA=="
+                }
+              ],
+              "latestLedger": 6358984,
+              "latestLedgerCloseTime": 1797818576,
+              "oldestLedger": 6238025,
+              "oldestLedgerCloseTime": 1797213777,
+              "cursor": "6358984"
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:57.645Z",
+              "ledger": 6358984,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getNetwork-3",
+            "method": "getNetwork",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "friendbotUrl": "https://friendbot.stellar.org/",
+              "passphrase": "Test SDF Network ; September 2015",
+              "protocolVersion": 30
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:57.818Z",
+              "ledger": 6358984,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "entry",
+            "id": "entry-4",
+            "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+            "entry": {
+              "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+              "xdr": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQAAABjioS6YAAafZAAAAAIAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABVdvEAAAAAau60jg==",
+              "lastModifiedLedgerSeq": 6261378
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:58.728Z",
+              "ledger": 6358984,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 0103ced66581"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-5",
+            "key": "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:59.174Z",
+              "ledger": 6358984,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 20ea845a53ab"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-6",
+            "key": "AAAABgAAAAHr2cWgzRgVx+U1gQRP77wXk5AOE/AyloMQQyqnoxoo1QAAABQAAAAB",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:59.759Z",
+              "ledger": 6358984,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries c339b10d5edb"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-7",
+            "key": "AAAACAAAAAE=",
+            "entry": {
+              "key": "AAAACAAAAAE=",
+              "xdr": "AAAACAAAAAEAAAAAIpIZAAAAAAAX14QAAAAAAAAAAAMCgAAA",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:03:00.517Z",
+              "ledger": 6358984,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries f17dc7463584"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-8",
+            "key": "AAAACAAAAAI=",
+            "entry": {
+              "key": "AAAACAAAAAI=",
+              "xdr": "AAAACAAAAAIAAAfQAAYagAAAB9AABIgoAAAAyAADDUAAAADIAAIEAAAAAAAAAAMNAAAAAAAABOIAAAAAAAAA3wAAAAGhO4YA////////vZgAAAAAAAAnEAAAE4g=",
+              "lastModifiedLedgerSeq": 5385212
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:03:00.682Z",
+              "ledger": 6358984,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 05d8bdf813f3"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-9",
+            "key": "AAAACAAAAA8=",
+            "entry": {
+              "key": "AAAACAAAAA8=",
+              "xdr": "AAAACAAAAA8AAAGQAAAAAAAAAbU=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:03:00.848Z",
+              "ledger": 6358984,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries e2782ca80c49"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-10",
+            "key": "AAAACAAAAAM=",
+            "entry": {
+              "key": "AAAACAAAAAM=",
+              "xdr": "AAAACAAAAAMAAAAAAAAH7Q==",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:03:01.025Z",
+              "ledger": 6358984,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 444cbbbe3b78"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-11",
+            "key": "AAAACAAAAAQ=",
+            "entry": {
+              "key": "AAAACAAAAAQ=",
+              "xdr": "AAAACAAAAAQAAEAAAAAAAAAACcQ=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:03:01.188Z",
+              "ledger": 6358984,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 06c2dd2f2680"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-12",
+            "key": "AAAACAAAAAU=",
+            "entry": {
+              "key": "AAAACAAAAAU=",
+              "xdr": "AAAACAAAAAUADS8AAAIEAAAAAAAAAADL",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:03:01.349Z",
+              "ledger": 6358984,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries a498c649f2d1"
+          }
+        ],
+        "absentKeys": [
+          "AAAABgAAAAHr2cWgzRgVx+U1gQRP77wXk5AOE/AyloMQQyqnoxoo1QAAABQAAAAB",
+          "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj"
+        ],
+        "ttlMetadata": [],
+        "overrides": [],
+        "failedRequests": [],
+        "requiredCapabilities": [
+          "state.private-overlay"
+        ],
+        "provenance": {
+          "values": {
+            "observations": "original",
+            "network.identity": "original",
+            "artifacts.bytes": "original",
+            "scenario.inputs": "original",
+            "clock.initial": "derived",
+            "actors.test-identities": "synthetic",
+            "overrides": "synthetic"
+          },
+          "notes": [
+            "Observations are recorded upstream responses captured during the scenario run.",
+            "Initial private clock is derived from the worker ledger metadata at capture.",
+            "Test actor identities are ephemeral and must be rebound for signed replay."
+          ]
+        },
+        "contentHash": "a73917f90af373c867b87f42d823557256a476ee7b25093ee26260773e143d78"
+      },
+      {
+        "format": "sorobox-fixture",
+        "version": 1,
+        "id": "fix-3f16485b-1c83-4828",
+        "name": "Deposit and read · deposit/hundred",
+        "createdAt": "2026-12-21T02:02:55.133Z",
+        "network": {
+          "name": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+          "rpcUrl": "https://soroban-testnet.stellar.org"
+        },
+        "capture": {
+          "startedAt": "2026-12-21T02:02:49.200Z",
+          "finishedAt": "2026-12-21T02:02:53.308Z",
+          "sourceLedgerRange": {
+            "min": 6358982,
+            "max": 6358983
+          },
+          "mixedLedger": true,
+          "coherentPointInTime": false,
+          "protocol": 30,
+          "backend": "0.9.5",
+          "workerVersion": "0.9.5",
+          "workerRevision": "4c42410df21711fb49d7b936e0017b35b3d933f0",
+          "initialClock": {
+            "sequence": 6358982,
+            "timestamp": "1797818566"
+          }
+        },
+        "stateMode": "captured-observations",
+        "artifacts": [
+          {
+            "fileName": "sorobox_deposit.wasm",
+            "sha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "wasmBase64": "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CHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AADdCARuYW1lABUUc29yb2JveF9kZXBvc2l0Lndhc20BnggSAEpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3aGFzX2NvbnRyYWN0X2RhdGExN2gwODI3MDJlY2E3NDJlMzY5RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN2dldF9jb250cmFjdF9kYXRhMTdoNzI2YzdiZjM3MGRjNTRmYUUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdwdXRfY29udHJhY3RfZGF0YTE3aGUwOGQ4ZTZiZDViYjZkNDhFA0ZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfaGk2NDE3aDg1YTY4ZjE4NWFkODFmZTVFBEZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfbG82NDE3aGMyYTNkNmRkMjRjYmI4M2ZFBUpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDIwb2JqX2Zyb21faTEyOF9waWVjZXMxN2hlYjhiNmUzZTllMzY2ODk5RQY5X1pOMTFzb3JvYmFuX3NkazdzdG9yYWdlOEluc3RhbmNlM2dldDE3aDM4YTBkOWVkZWQzZThjNTBFB5ABX1pOMTA0XyRMVCRpMTI4JHUyMCRhcyR1MjAkc29yb2Jhbl9lbnZfY29tbW9uLi5jb252ZXJ0Li5UcnlGcm9tVmFsJExUJEUkQyRzb3JvYmFuX2Vudl9jb21tb24uLnZhbC4uVmFsJEdUJCRHVCQxMnRyeV9mcm9tX3ZhbDE3aDk5YjFkMWE5ZDcwY2VhNDBFCDlfWk4xMXNvcm9iYW5fc2RrN3N0b3JhZ2U4SW5zdGFuY2Uzc2V0MTdoNTBmNGYzNzdjZjBjNDY1MUUJXl9aTjYwXyRMVCRVJHUyMCRhcyR1MjAkc29yb2Jhbl9zZGsuLmVudi4uSW50b1ZhbCRMVCRFJEMkVCRHVCQkR1QkOGludG9fdmFsMTdoMGRjYWViN2I2NjkzMGM4MkUKLl9aTjE1c29yb2JveF9kZXBvc2l0NXZhdWx0MTdoMTIwYzc2N2M2MDk5NzJmZUULMF9aTjE1c29yb2JveF9kZXBvc2l0N2FjY291bnQxN2hlZWVkMzg5NTA4NWQ4NTRlRQwNX19jb25zdHJ1Y3Rvcg0pX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc1cGFuaWMOD2FjY291bnRfYmFsYW5jZQ8HZGVwb3NpdBANdmF1bHRfYmFsYW5jZREtX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc5cGFuaWNfZm10BxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEATQlwcm9kdWNlcnMCCGxhbmd1YWdlAQRSdXN0AAxwcm9jZXNzZWQtYnkBBXJ1c3RjHTEuOTUuMCAoNTk4MDc2MTZlIDIwMjYtMDQtMTQpACIPdGFyZ2V0X2ZlYXR1cmVzASsPbXV0YWJsZS1nbG9iYWxz",
+            "kind": "original",
+            "protocol": 25
+          }
+        ],
+        "contracts": [
+          {
+            "alias": "vault",
+            "contract": "CAR3IW4X4NI4RTLMF5ADWJB7T3RAWQXXCML5LPVHGUZ3SOQMQBXPAVAQ",
+            "artifactSha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "deployer": "Alice",
+            "salt": "10c13d764a9a9f04725f9f2e43bf95d66ea6569bbb9378bba584142cc3d99cda",
+            "kind": "derived"
+          }
+        ],
+        "actors": [
+          {
+            "name": "Alice",
+            "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+            "xlm": "1000",
+            "role": "Account holder",
+            "kind": "synthetic"
+          }
+        ],
+        "setup": {
+          "environment": {
+            "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+            "name": "Deposit matrix",
+            "actors": [
+              {
+                "name": "Alice",
+                "xlm": "1000",
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                "role": "Account holder"
+              }
+            ]
+          },
+          "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+          "file": "sorobox_deposit.wasm",
+          "deployer": "Alice",
+          "constructorArgs": [
+            {
+              "type": "i128",
+              "value": "100"
+            }
+          ],
+          "deployments": [
+            {
+              "alias": "vault",
+              "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+              "file": "sorobox_deposit.wasm",
+              "deployer": "Alice",
+              "constructorArgs": [
+                {
+                  "type": "i128",
+                  "value": "100"
+                }
+              ]
+            }
+          ]
+        },
+        "scenario": {
+          "name": "Deposit and read · deposit/hundred",
+          "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+          "version": 1,
+          "steps": [
+            {
+              "id": "deposit",
+              "kind": "apply",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "deposit",
+              "args": [
+                {
+                  "type": "i128",
+                  "value": "100"
+                }
+              ]
+            },
+            {
+              "id": "balance",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "account_balance",
+              "args": []
+            },
+            {
+              "id": "vault",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "vault_balance",
+              "args": []
+            }
+          ],
+          "setup": {
+            "environment": {
+              "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+              "name": "Deposit matrix",
+              "actors": [
+                {
+                  "name": "Alice",
+                  "xlm": "1000",
+                  "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                  "role": "Account holder"
+                }
+              ]
+            },
+            "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "file": "sorobox_deposit.wasm",
+            "deployer": "Alice",
+            "constructorArgs": [
+              {
+                "type": "i128",
+                "value": "100"
+              }
+            ],
+            "deployments": [
+              {
+                "alias": "vault",
+                "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+                "file": "sorobox_deposit.wasm",
+                "deployer": "Alice",
+                "constructorArgs": [
+                  {
+                    "type": "i128",
+                    "value": "100"
+                  }
+                ]
+              }
+            ]
+          },
+          "requiredCapabilities": [
+            "state.private-overlay"
+          ],
+          "metadata": {
+            "suiteId": "deposits",
+            "suiteRevision": 1,
+            "suiteJobId": "job-47c46732-d968-42ca-b499-03bf31b9823f"
+          }
+        },
+        "observations": [
+          {
+            "kind": "rpc",
+            "id": "rpc-getLatestLedger-1",
+            "method": "getLatestLedger",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "id": "fe5a8daf78e76ef6c97e09929fea437e799875afa349de5d673bae89861348ef",
+              "protocolVersion": 30,
+              "sequence": 6358982,
+              "closeTime": "1797818566",
+              "headerXdr": "AAAAHhxtWNN/qEEeQkCL2O/TZZ8LmckZ3GHWaRQer9Ju4L7qG3jHYjQ0pXy8mIRqFtWzujQg/8IjsC4/zsAy+1rOL0UAAAAAayiIxgAAAAAAAAADAAABopZWSFIAAAAA1XJp2WJQ90ltB5vi6DUSNu//6NOcLga/q7FCHxf8ZxwAAABAx9fO7N9FOAsQZq8paRfI+qIVZ9lXsbAqK6p8OiT4QfqpQTBs/4AkVU5qhq2M5zPfvJRnglxWbjOGwnVQYfwUBtUjGvN/N7vXMTTRs+MHYiBagglpXBmykGyqJNAtpUNofcWpyDdRA5RcfAz33WinXnQSRXlbSuM8KRDCknu8O5EAYQfGDeC2s6dkAAAAADG1hVT6NwAAAAAAAAAAABU3nQAAAGQATEtAAAAAyA1Y/Qy8JTFXkmaEwsyrovAbZh4qofqrSaz7cTz6SQiyKCImIGxmmH1OXl7fn4vKQlYLuMLwghk1JoV3zhzfbsvV16RWfairioApXfG8cq5E1GM1joGxnWYPq6rOxdy65NagLr30gwHyZqrZeJzjR4hxJnYj1fqpC48clitFun9VAAAAAA=="
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:49.200Z",
+              "ledger": 6358982,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getLedgers-2",
+            "method": "getLedgers",
+            "params": {
+              "startLedger": 6358982,
+              "pagination": {
+                "limit": 1
+              }
+            },
+            "paramsHash": "5af5bba713a1fada6537b2090685840d0af912a11a1b3e85d5ea498cd6b5ca94",
+            "result": {
+              "ledgers": [
+                {
+                  "hash": "fe5a8daf78e76ef6c97e09929fea437e799875afa349de5d673bae89861348ef",
+                  "sequence": 6358982,
+                  "ledgerCloseTime": "1797818566",
+                  "headerXdr": "/lqNr3jnbvbJfgmSn+pDfnmYda+jSd5dZzuuiYYTSO8AAAAeHG1Y03+oQR5CQIvY79NlnwuZyRncYdZpFB6v0m7gvuobeMdiNDSlfLyYhGoW1bO6NCD/wiOwLj/OwDL7Ws4vRQAAAABrKIjGAAAAAAAAAAMAAAGillZIUgAAAADVcmnZYlD3SW0Hm+LoNRI27//o05wuBr+rsUIfF/xnHAAAAEDH187s30U4CxBmrylpF8j6ohVn2VexsCorqnw6JPhB+qlBMGz/gCRVTmqGrYznM9+8lGeCXFZuM4bCdVBh/BQG1SMa8383u9cxNNGz4wdiIFqCCWlcGbKQbKok0C2lQ2h9xanIN1EDlFx8DPfdaKdedBJFeVtK4zwpEMKSe7w7kQBhB8YN4Lazp2QAAAAAMbWFVPo3AAAAAAAAAAAAFTedAAAAZABMS0AAAADIDVj9DLwlMVeSZoTCzKui8BtmHiqh+qtJrPtxPPpJCLIoIiYgbGaYfU5eXt+fi8pCVgu4wvCCGTUmhXfOHN9uy9XXpFZ9qKuKgCld8bxyrkTUYzWOgbGdZg+rqs7F3Lrk1qAuvfSDAfJmqtl4nONHiHEmdiPV+qkLjxyWK0W6f1UAAAAAAAAAAA=="
+                }
+              ],
+              "latestLedger": 6358982,
+              "latestLedgerCloseTime": 1797818566,
+              "oldestLedger": 6238023,
+              "oldestLedgerCloseTime": 1797213767,
+              "cursor": "6358982"
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:49.413Z",
+              "ledger": 6358982,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getNetwork-3",
+            "method": "getNetwork",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "friendbotUrl": "https://friendbot.stellar.org/",
+              "passphrase": "Test SDF Network ; September 2015",
+              "protocolVersion": 30
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:49.605Z",
+              "ledger": 6358983,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "entry",
+            "id": "entry-4",
+            "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+            "entry": {
+              "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+              "xdr": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQAAABjioS6YAAafZAAAAAIAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABVdvEAAAAAau60jg==",
+              "lastModifiedLedgerSeq": 6261378
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:50.702Z",
+              "ledger": 6358982,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 0103ced66581"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-5",
+            "key": "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:51.155Z",
+              "ledger": 6358982,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 20ea845a53ab"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-6",
+            "key": "AAAABgAAAAEjtFuX41HIzWwvQDskP57iC0L3ExfVvqc1M7k6DIBu8AAAABQAAAAB",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:51.703Z",
+              "ledger": 6358982,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 7e67bd98f779"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-7",
+            "key": "AAAACAAAAAE=",
+            "entry": {
+              "key": "AAAACAAAAAE=",
+              "xdr": "AAAACAAAAAEAAAAAIpIZAAAAAAAX14QAAAAAAAAAAAMCgAAA",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:52.483Z",
+              "ledger": 6358983,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries f17dc7463584"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-8",
+            "key": "AAAACAAAAAI=",
+            "entry": {
+              "key": "AAAACAAAAAI=",
+              "xdr": "AAAACAAAAAIAAAfQAAYagAAAB9AABIgoAAAAyAADDUAAAADIAAIEAAAAAAAAAAMNAAAAAAAABOIAAAAAAAAA3wAAAAGhO4YA////////vZgAAAAAAAAnEAAAE4g=",
+              "lastModifiedLedgerSeq": 5385212
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:52.646Z",
+              "ledger": 6358983,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 05d8bdf813f3"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-9",
+            "key": "AAAACAAAAA8=",
+            "entry": {
+              "key": "AAAACAAAAA8=",
+              "xdr": "AAAACAAAAA8AAAGQAAAAAAAAAbU=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:52.809Z",
+              "ledger": 6358983,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries e2782ca80c49"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-10",
+            "key": "AAAACAAAAAM=",
+            "entry": {
+              "key": "AAAACAAAAAM=",
+              "xdr": "AAAACAAAAAMAAAAAAAAH7Q==",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:52.978Z",
+              "ledger": 6358983,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 444cbbbe3b78"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-11",
+            "key": "AAAACAAAAAQ=",
+            "entry": {
+              "key": "AAAACAAAAAQ=",
+              "xdr": "AAAACAAAAAQAAEAAAAAAAAAACcQ=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:53.147Z",
+              "ledger": 6358983,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 06c2dd2f2680"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-12",
+            "key": "AAAACAAAAAU=",
+            "entry": {
+              "key": "AAAACAAAAAU=",
+              "xdr": "AAAACAAAAAUADS8AAAIEAAAAAAAAAADL",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:53.308Z",
+              "ledger": 6358983,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries a498c649f2d1"
+          }
+        ],
+        "absentKeys": [
+          "AAAABgAAAAEjtFuX41HIzWwvQDskP57iC0L3ExfVvqc1M7k6DIBu8AAAABQAAAAB",
+          "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj"
+        ],
+        "ttlMetadata": [],
+        "overrides": [],
+        "failedRequests": [],
+        "requiredCapabilities": [
+          "state.private-overlay"
+        ],
+        "provenance": {
+          "values": {
+            "observations": "original",
+            "network.identity": "original",
+            "artifacts.bytes": "original",
+            "scenario.inputs": "original",
+            "clock.initial": "derived",
+            "actors.test-identities": "synthetic",
+            "overrides": "synthetic"
+          },
+          "notes": [
+            "Observations are recorded upstream responses captured during the scenario run.",
+            "Initial private clock is derived from the worker ledger metadata at capture.",
+            "Test actor identities are ephemeral and must be rebound for signed replay."
+          ]
+        },
+        "contentHash": "4dd67b47688c7af5c1b509fbe23014d24f6259d273f383041e3be698ffe8f9bd"
+      },
+      {
+        "format": "sorobox-fixture",
+        "version": 1,
+        "id": "fix-9263ffb1-7ad6-4b7a",
+        "name": "Deposit and read · deposit/one",
+        "createdAt": "2026-12-21T02:02:47.458Z",
+        "network": {
+          "name": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+          "rpcUrl": "https://soroban-testnet.stellar.org"
+        },
+        "capture": {
+          "startedAt": "2026-12-21T02:02:40.649Z",
+          "finishedAt": "2026-12-21T02:02:45.052Z",
+          "sourceLedgerRange": {
+            "min": 6358980,
+            "max": 6358981
+          },
+          "mixedLedger": true,
+          "coherentPointInTime": false,
+          "protocol": 30,
+          "backend": "0.9.5",
+          "workerVersion": "0.9.5",
+          "workerRevision": "4c42410df21711fb49d7b936e0017b35b3d933f0",
+          "initialClock": {
+            "sequence": 6358980,
+            "timestamp": "1797818556"
+          }
+        },
+        "stateMode": "captured-observations",
+        "artifacts": [
+          {
+            "fileName": "sorobox_deposit.wasm",
+            "sha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "wasmBase64": "AGFzbQEAAAABKQhgAn5+AX5gA35+fgF+YAF+AX5gAn9+AGADfn5+AGABfwBgAABgAAF+AiUGAWwBMAAAAWwBMQAAAWwBXwABAWkBOAACAWkBNwACAWkBNgAAAw0MAwMEAAUFAgYHAgcGBQMBABAGIQR/AUGAgMAAC38AQYCAwAALfwBBgIDAAAt/AEGAgMAACwdlCAZtZW1vcnkCAA1fX2NvbnN0cnVjdG9yAAwPYWNjb3VudF9iYWxhbmNlAA4HZGVwb3NpdAAPDXZhdWx0X2JhbGFuY2UAEAFfAwEKX19kYXRhX2VuZAMCC19faGVhcF9iYXNlAwMK1AgMgwECAX8BfiOAgICAAEEgayICJICAgIAAQgAhAwJAAkAgAUICEICAgIAAQgFSDQAgAiABQgIQgYCAgAAQh4CAgAAgAikDAEIBUQ0BIAIpAxAhASAAIAIpAxg3AxggACABNwMQQgEhAwsgAEIANwMIIAAgAzcDACACQSBqJICAgIAADwsAC30CAX8BfgJAAkACQAJAIAGnQf8BcSICQcUARg0AIAJBC0cNAiAAIAFCP4c3AxggACABQgiHNwMQDAELIAEQg4CAgAAhAyABEISAgIAAIQEgACADNwMYIAAgATcDEAtCACEBDAELIABCg5CAgIABNwMIQgEhAQsgACABNwMACxcAIAAgASACEImAgIAAQgIQgoCAgAAaC0UAAkAgAEKAgICAgICAwAB8Qv//////////AFYNACAAIACFIAEgAEI/h4WEQgBSDQAgAEIIhkILhA8LIAEgABCFgICAAAtdAwF/AX4BfyOAgICAAEEgayIBJICAgIAAIAFCjvKx3bkHEIaAgIAAIAEpAxAhAiAAIAEpAxhCACABKAIAQQFxIgMbNwMIIAAgAkIAIAMbNwMAIAFBIGokgICAgAALXwMBfwF+AX8jgICAgABBIGsiASSAgICAACABQo7ys52NxZoBEIaAgIAAIAEpAxAhAiAAIAEpAxhCACABKAIAQQFxIgMbNwMIIAAgAkIAIAMbNwMAIAFBIGokgICAgAALhgECAX8BfiOAgICAAEEgayIBJICAgIAAIAEgABCHgICAAAJAAkAgASkDAEIBUQ0AIAEpAxAiAkIAUiABKQMYIgBCAFUgAFAbRQ0BQo7ys52NxZoBIAIgABCIgICAAEKO8rHduQdCAEIAEIiAgIAAIAFBIGokgICAgABCAg8LAAsQjYCAgAAACwkAEJGAgIAAAAs+AgF/AX4jgICAgABBEGsiACSAgICAACAAEIuAgIAAIAApAwAgACkDCBCJgICAACEBIABBEGokgICAgAAgAQueAgQBfwJ+AX8BfiOAgICAAEEgayIBJICAgIAAIAEgABCHgICAAAJAAkAgASkDAEIBUQ0AAkACQCABKQMYIgBCAFkNAEKDgICAECEADAELAkAgASkDECICIACEUEUNAEKDgICAICEADAELIAEQi4CAgAACQCABKQMAIgMgAlQiBCABKQMIIgUgAFMgBSAAURtFDQBCg4CAgDAhAAwBC0KO8rOdjcWaASADIAJ9IAUgAH0gBK19EIiAgIAAIAEQioCAgAAgASkDCCIFIACFQn+FIAUgBSAAfCABKQMAIgAgAnwiAiAAVK18IgCFg0IAUw0CQo7ysd25ByACIAAQiICAgABCAiEACyABQSBqJICAgIAAIAAPCwALEI2AgIAAAAs+AgF/AX4jgICAgABBEGsiACSAgICAACAAEIqAgIAAIAApAwAgACkDCBCJgICAACEBIABBEGokgICAgAAgAQsDAAALCwkBAEGAgMAACwAA1wIOY29udHJhY3RzcGVjdjAAAAAEAAAAAAAAAAAAAAAMRGVwb3NpdEVycm9yAAAAAwAAAAAAAAAOTmVnYXRpdmVBbW91bnQAAAAAAAEAAAAAAAAAClplcm9BbW91bnQAAAAAAAIAAAAAAAAAE0luc3VmZmljaWVudEJhbGFuY2UAAAAAAwAAAAAAAAAAAAAAB2RlcG9zaXQAAAAAAQAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAACAAAH0AAAAAxEZXBvc2l0RXJyb3IAAAAAAAAAAAAAAA1fX2NvbnN0cnVjdG9yAAAAAAAAAQAAAAAAAAAHaW5pdGlhbAAAAAALAAAAAAAAAAAAAAAAAAAADXZhdWx0X2JhbGFuY2UAAAAAAAAAAAAAAQAAAAsAAAAAAAAAAAAAAA9hY2NvdW50X2JhbGFuY2UAAAAAAAAAAAEAAAALAB4RY29udHJhY3RlbnZtZXRhdjAAAAAAAAAAGQAAAAAAbw5jb250cmFjdG1ldGF2MAAAAAAAAAAFcnN2ZXIAAAAAAAAGMS45NS4wAAAAAAAAAAAACHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AADdCARuYW1lABUUc29yb2JveF9kZXBvc2l0Lndhc20BnggSAEpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3aGFzX2NvbnRyYWN0X2RhdGExN2gwODI3MDJlY2E3NDJlMzY5RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN2dldF9jb250cmFjdF9kYXRhMTdoNzI2YzdiZjM3MGRjNTRmYUUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdwdXRfY29udHJhY3RfZGF0YTE3aGUwOGQ4ZTZiZDViYjZkNDhFA0ZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfaGk2NDE3aDg1YTY4ZjE4NWFkODFmZTVFBEZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfbG82NDE3aGMyYTNkNmRkMjRjYmI4M2ZFBUpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDIwb2JqX2Zyb21faTEyOF9waWVjZXMxN2hlYjhiNmUzZTllMzY2ODk5RQY5X1pOMTFzb3JvYmFuX3NkazdzdG9yYWdlOEluc3RhbmNlM2dldDE3aDM4YTBkOWVkZWQzZThjNTBFB5ABX1pOMTA0XyRMVCRpMTI4JHUyMCRhcyR1MjAkc29yb2Jhbl9lbnZfY29tbW9uLi5jb252ZXJ0Li5UcnlGcm9tVmFsJExUJEUkQyRzb3JvYmFuX2Vudl9jb21tb24uLnZhbC4uVmFsJEdUJCRHVCQxMnRyeV9mcm9tX3ZhbDE3aDk5YjFkMWE5ZDcwY2VhNDBFCDlfWk4xMXNvcm9iYW5fc2RrN3N0b3JhZ2U4SW5zdGFuY2Uzc2V0MTdoNTBmNGYzNzdjZjBjNDY1MUUJXl9aTjYwXyRMVCRVJHUyMCRhcyR1MjAkc29yb2Jhbl9zZGsuLmVudi4uSW50b1ZhbCRMVCRFJEMkVCRHVCQkR1QkOGludG9fdmFsMTdoMGRjYWViN2I2NjkzMGM4MkUKLl9aTjE1c29yb2JveF9kZXBvc2l0NXZhdWx0MTdoMTIwYzc2N2M2MDk5NzJmZUULMF9aTjE1c29yb2JveF9kZXBvc2l0N2FjY291bnQxN2hlZWVkMzg5NTA4NWQ4NTRlRQwNX19jb25zdHJ1Y3Rvcg0pX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc1cGFuaWMOD2FjY291bnRfYmFsYW5jZQ8HZGVwb3NpdBANdmF1bHRfYmFsYW5jZREtX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc5cGFuaWNfZm10BxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEATQlwcm9kdWNlcnMCCGxhbmd1YWdlAQRSdXN0AAxwcm9jZXNzZWQtYnkBBXJ1c3RjHTEuOTUuMCAoNTk4MDc2MTZlIDIwMjYtMDQtMTQpACIPdGFyZ2V0X2ZlYXR1cmVzASsPbXV0YWJsZS1nbG9iYWxz",
+            "kind": "original",
+            "protocol": 25
+          }
+        ],
+        "contracts": [
+          {
+            "alias": "vault",
+            "contract": "CA3G7O33UK75FUCFTP765BNSCWZBPCLY3H6SQNM2YYI76437HSM5L4SP",
+            "artifactSha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "deployer": "Alice",
+            "salt": "7eaeaf9d8c5a0834f7776d64f23ab2766b3d320d63d4f044e9ffd9a43a1bb49b",
+            "kind": "derived"
+          }
+        ],
+        "actors": [
+          {
+            "name": "Alice",
+            "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+            "xlm": "1000",
+            "role": "Account holder",
+            "kind": "synthetic"
+          }
+        ],
+        "setup": {
+          "environment": {
+            "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+            "name": "Deposit matrix",
+            "actors": [
+              {
+                "name": "Alice",
+                "xlm": "1000",
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                "role": "Account holder"
+              }
+            ]
+          },
+          "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+          "file": "sorobox_deposit.wasm",
+          "deployer": "Alice",
+          "constructorArgs": [
+            {
+              "type": "i128",
+              "value": "100"
+            }
+          ],
+          "deployments": [
+            {
+              "alias": "vault",
+              "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+              "file": "sorobox_deposit.wasm",
+              "deployer": "Alice",
+              "constructorArgs": [
+                {
+                  "type": "i128",
+                  "value": "100"
+                }
+              ]
+            }
+          ]
+        },
+        "scenario": {
+          "name": "Deposit and read · deposit/one",
+          "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+          "version": 1,
+          "steps": [
+            {
+              "id": "deposit",
+              "kind": "apply",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "deposit",
+              "args": [
+                {
+                  "type": "i128",
+                  "value": "1"
+                }
+              ]
+            },
+            {
+              "id": "balance",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "account_balance",
+              "args": []
+            },
+            {
+              "id": "vault",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "vault_balance",
+              "args": []
+            }
+          ],
+          "setup": {
+            "environment": {
+              "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+              "name": "Deposit matrix",
+              "actors": [
+                {
+                  "name": "Alice",
+                  "xlm": "1000",
+                  "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                  "role": "Account holder"
+                }
+              ]
+            },
+            "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "file": "sorobox_deposit.wasm",
+            "deployer": "Alice",
+            "constructorArgs": [
+              {
+                "type": "i128",
+                "value": "100"
+              }
+            ],
+            "deployments": [
+              {
+                "alias": "vault",
+                "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+                "file": "sorobox_deposit.wasm",
+                "deployer": "Alice",
+                "constructorArgs": [
+                  {
+                    "type": "i128",
+                    "value": "100"
+                  }
+                ]
+              }
+            ]
+          },
+          "requiredCapabilities": [
+            "state.private-overlay"
+          ],
+          "metadata": {
+            "suiteId": "deposits",
+            "suiteRevision": 1,
+            "suiteJobId": "job-47c46732-d968-42ca-b499-03bf31b9823f"
+          }
+        },
+        "observations": [
+          {
+            "kind": "rpc",
+            "id": "rpc-getLatestLedger-1",
+            "method": "getLatestLedger",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "id": "e859332587c4811281fe135be36aaa7d0ad16a60e25838c9505209668610357f",
+              "protocolVersion": 30,
+              "sequence": 6358980,
+              "closeTime": "1797818556",
+              "headerXdr": "AAAAHnUemeW0mf3R0OI+NBRPsQsVv/ornlOLKS7v7KDEgboCcx4S21gJEj1c+HpcQaJDBlJZIs4Sj5SegV8u6jGppLoAAAAAayiIvAAAAAAAAAADAAABopZWIUEAAAAA1XJp2WJQ90ltB5vi6DUSNu//6NOcLga/q7FCHxf8ZxwAAABADGZm918eMAPgsqEYV00hBhipc/mQjL3gaMHzwF9dASCKus5btpCTZnVzBthCxXZiaNnqyOLuGdzU49XTCJhTCxxn9JTgScodBVUe+ctP+nmjDlU6qeAjZBoutNpyL/BxvgJj0KdCQ48HmMONvSCMSC5OtCN60xo/8qoKrPxGdsoAYQfEDeC2s6dkAAAAADG1hO1diQAAAAAAAAAAABU3nQAAAGQATEtAAAAAyA1Y/Qy8JTFXkmaEwsyrovAbZh4qofqrSaz7cTz6SQiyKCImIGxmmH1OXl7fn4vKQlYLuMLwghk1JoV3zhzfbsvV16RWfairioApXfG8cq5E1GM1joGxnWYPq6rOxdy65NagLr30gwHyZqrZeJzjR4hxJnYj1fqpC48clitFun9VAAAAAA=="
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:40.649Z",
+              "ledger": 6358980,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getLedgers-2",
+            "method": "getLedgers",
+            "params": {
+              "startLedger": 6358980,
+              "pagination": {
+                "limit": 1
+              }
+            },
+            "paramsHash": "4f5c4b349031bf560c6d56699b4d0c61eeb133fcbba3320f0170b2f87f6625a5",
+            "result": {
+              "ledgers": [
+                {
+                  "hash": "e859332587c4811281fe135be36aaa7d0ad16a60e25838c9505209668610357f",
+                  "sequence": 6358980,
+                  "ledgerCloseTime": "1797818556",
+                  "headerXdr": "6FkzJYfEgRKB/hNb42qqfQrRamDiWDjJUFIJZoYQNX8AAAAedR6Z5bSZ/dHQ4j40FE+xCxW/+iueU4spLu/soMSBugJzHhLbWAkSPVz4elxBokMGUlkizhKPlJ6BXy7qMamkugAAAABrKIi8AAAAAAAAAAMAAAGillYhQQAAAADVcmnZYlD3SW0Hm+LoNRI27//o05wuBr+rsUIfF/xnHAAAAEAMZmb3Xx4wA+CyoRhXTSEGGKlz+ZCMveBowfPAX10BIIq6zlu2kJNmdXMG2ELFdmJo2erI4u4Z3NTj1dMImFMLHGf0lOBJyh0FVR75y0/6eaMOVTqp4CNkGi602nIv8HG+AmPQp0JDjweYw429IIxILk60I3rTGj/yqgqs/EZ2ygBhB8QN4Lazp2QAAAAAMbWE7V2JAAAAAAAAAAAAFTedAAAAZABMS0AAAADIDVj9DLwlMVeSZoTCzKui8BtmHiqh+qtJrPtxPPpJCLIoIiYgbGaYfU5eXt+fi8pCVgu4wvCCGTUmhXfOHN9uy9XXpFZ9qKuKgCld8bxyrkTUYzWOgbGdZg+rqs7F3Lrk1qAuvfSDAfJmqtl4nONHiHEmdiPV+qkLjxyWK0W6f1UAAAAAAAAAAA=="
+                }
+              ],
+              "latestLedger": 6358980,
+              "latestLedgerCloseTime": 1797818556,
+              "oldestLedger": 6238021,
+              "oldestLedgerCloseTime": 1797213757,
+              "cursor": "6358980"
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:41.139Z",
+              "ledger": 6358980,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getNetwork-3",
+            "method": "getNetwork",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "friendbotUrl": "https://friendbot.stellar.org/",
+              "passphrase": "Test SDF Network ; September 2015",
+              "protocolVersion": 30
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:41.324Z",
+              "ledger": 6358981,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "entry",
+            "id": "entry-4",
+            "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+            "entry": {
+              "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+              "xdr": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQAAABjioS6YAAafZAAAAAIAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABVdvEAAAAAau60jg==",
+              "lastModifiedLedgerSeq": 6261378
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:42.238Z",
+              "ledger": 6358981,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 0103ced66581"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-5",
+            "key": "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:42.704Z",
+              "ledger": 6358981,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 20ea845a53ab"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-6",
+            "key": "AAAABgAAAAE2b7t7or/S0EWb/+6FshWyF4l42f0oNZrGEf9zfzyZ1QAAABQAAAAB",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:43.268Z",
+              "ledger": 6358981,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 4cc6a14db765"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-7",
+            "key": "AAAACAAAAAE=",
+            "entry": {
+              "key": "AAAACAAAAAE=",
+              "xdr": "AAAACAAAAAEAAAAAIpIZAAAAAAAX14QAAAAAAAAAAAMCgAAA",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:44.175Z",
+              "ledger": 6358981,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries f17dc7463584"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-8",
+            "key": "AAAACAAAAAI=",
+            "entry": {
+              "key": "AAAACAAAAAI=",
+              "xdr": "AAAACAAAAAIAAAfQAAYagAAAB9AABIgoAAAAyAADDUAAAADIAAIEAAAAAAAAAAMNAAAAAAAABOIAAAAAAAAA3wAAAAGhO4YA////////vZgAAAAAAAAnEAAAE4g=",
+              "lastModifiedLedgerSeq": 5385212
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:44.341Z",
+              "ledger": 6358981,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 05d8bdf813f3"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-9",
+            "key": "AAAACAAAAA8=",
+            "entry": {
+              "key": "AAAACAAAAA8=",
+              "xdr": "AAAACAAAAA8AAAGQAAAAAAAAAbU=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:44.504Z",
+              "ledger": 6358981,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries e2782ca80c49"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-10",
+            "key": "AAAACAAAAAM=",
+            "entry": {
+              "key": "AAAACAAAAAM=",
+              "xdr": "AAAACAAAAAMAAAAAAAAH7Q==",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:44.698Z",
+              "ledger": 6358981,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 444cbbbe3b78"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-11",
+            "key": "AAAACAAAAAQ=",
+            "entry": {
+              "key": "AAAACAAAAAQ=",
+              "xdr": "AAAACAAAAAQAAEAAAAAAAAAACcQ=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:44.870Z",
+              "ledger": 6358981,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 06c2dd2f2680"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-12",
+            "key": "AAAACAAAAAU=",
+            "entry": {
+              "key": "AAAACAAAAAU=",
+              "xdr": "AAAACAAAAAUADS8AAAIEAAAAAAAAAADL",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:45.052Z",
+              "ledger": 6358981,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries a498c649f2d1"
+          }
+        ],
+        "absentKeys": [
+          "AAAABgAAAAE2b7t7or/S0EWb/+6FshWyF4l42f0oNZrGEf9zfzyZ1QAAABQAAAAB",
+          "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj"
+        ],
+        "ttlMetadata": [],
+        "overrides": [],
+        "failedRequests": [],
+        "requiredCapabilities": [
+          "state.private-overlay"
+        ],
+        "provenance": {
+          "values": {
+            "observations": "original",
+            "network.identity": "original",
+            "artifacts.bytes": "original",
+            "scenario.inputs": "original",
+            "clock.initial": "derived",
+            "actors.test-identities": "synthetic",
+            "overrides": "synthetic"
+          },
+          "notes": [
+            "Observations are recorded upstream responses captured during the scenario run.",
+            "Initial private clock is derived from the worker ledger metadata at capture.",
+            "Test actor identities are ephemeral and must be rebound for signed replay."
+          ]
+        },
+        "contentHash": "1a3feca087edd72334379fbeaa7b13771ef61a5cbca803130223525e78ac13e0"
+      },
+      {
+        "format": "sorobox-fixture",
+        "version": 1,
+        "id": "fix-b5318bae-4a22-4dd4",
+        "name": "Deposit and read · deposit/zero",
+        "createdAt": "2026-12-21T02:02:38.802Z",
+        "network": {
+          "name": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+          "rpcUrl": "https://soroban-testnet.stellar.org"
+        },
+        "capture": {
+          "startedAt": "2026-12-21T02:02:33.379Z",
+          "finishedAt": "2026-12-21T02:02:37.484Z",
+          "sourceLedgerRange": {
+            "min": 6358979,
+            "max": 6358980
+          },
+          "mixedLedger": true,
+          "coherentPointInTime": false,
+          "protocol": 30,
+          "backend": "0.9.5",
+          "workerVersion": "0.9.5",
+          "workerRevision": "4c42410df21711fb49d7b936e0017b35b3d933f0",
+          "initialClock": {
+            "sequence": 6358979,
+            "timestamp": "1797818551"
+          }
+        },
+        "stateMode": "captured-observations",
+        "artifacts": [
+          {
+            "fileName": "sorobox_deposit.wasm",
+            "sha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "wasmBase64": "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CHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AADdCARuYW1lABUUc29yb2JveF9kZXBvc2l0Lndhc20BnggSAEpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3aGFzX2NvbnRyYWN0X2RhdGExN2gwODI3MDJlY2E3NDJlMzY5RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN2dldF9jb250cmFjdF9kYXRhMTdoNzI2YzdiZjM3MGRjNTRmYUUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdwdXRfY29udHJhY3RfZGF0YTE3aGUwOGQ4ZTZiZDViYjZkNDhFA0ZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfaGk2NDE3aDg1YTY4ZjE4NWFkODFmZTVFBEZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfbG82NDE3aGMyYTNkNmRkMjRjYmI4M2ZFBUpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDIwb2JqX2Zyb21faTEyOF9waWVjZXMxN2hlYjhiNmUzZTllMzY2ODk5RQY5X1pOMTFzb3JvYmFuX3NkazdzdG9yYWdlOEluc3RhbmNlM2dldDE3aDM4YTBkOWVkZWQzZThjNTBFB5ABX1pOMTA0XyRMVCRpMTI4JHUyMCRhcyR1MjAkc29yb2Jhbl9lbnZfY29tbW9uLi5jb252ZXJ0Li5UcnlGcm9tVmFsJExUJEUkQyRzb3JvYmFuX2Vudl9jb21tb24uLnZhbC4uVmFsJEdUJCRHVCQxMnRyeV9mcm9tX3ZhbDE3aDk5YjFkMWE5ZDcwY2VhNDBFCDlfWk4xMXNvcm9iYW5fc2RrN3N0b3JhZ2U4SW5zdGFuY2Uzc2V0MTdoNTBmNGYzNzdjZjBjNDY1MUUJXl9aTjYwXyRMVCRVJHUyMCRhcyR1MjAkc29yb2Jhbl9zZGsuLmVudi4uSW50b1ZhbCRMVCRFJEMkVCRHVCQkR1QkOGludG9fdmFsMTdoMGRjYWViN2I2NjkzMGM4MkUKLl9aTjE1c29yb2JveF9kZXBvc2l0NXZhdWx0MTdoMTIwYzc2N2M2MDk5NzJmZUULMF9aTjE1c29yb2JveF9kZXBvc2l0N2FjY291bnQxN2hlZWVkMzg5NTA4NWQ4NTRlRQwNX19jb25zdHJ1Y3Rvcg0pX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc1cGFuaWMOD2FjY291bnRfYmFsYW5jZQ8HZGVwb3NpdBANdmF1bHRfYmFsYW5jZREtX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc5cGFuaWNfZm10BxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEATQlwcm9kdWNlcnMCCGxhbmd1YWdlAQRSdXN0AAxwcm9jZXNzZWQtYnkBBXJ1c3RjHTEuOTUuMCAoNTk4MDc2MTZlIDIwMjYtMDQtMTQpACIPdGFyZ2V0X2ZlYXR1cmVzASsPbXV0YWJsZS1nbG9iYWxz",
+            "kind": "original",
+            "protocol": 25
+          }
+        ],
+        "contracts": [
+          {
+            "alias": "vault",
+            "contract": "CBBI5FYS7JN4QJFL6E6DRGWTNAAOBPB7U6ZRSGU7OGTBK4TL3IOER2NP",
+            "artifactSha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "deployer": "Alice",
+            "salt": "3b7c97ab43fcbc6982bd4f4f373c2fb9b1a1ee1adc990f9fe494c8ce12f0c5dd",
+            "kind": "derived"
+          }
+        ],
+        "actors": [
+          {
+            "name": "Alice",
+            "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+            "xlm": "1000",
+            "role": "Account holder",
+            "kind": "synthetic"
+          }
+        ],
+        "setup": {
+          "environment": {
+            "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+            "name": "Deposit matrix",
+            "actors": [
+              {
+                "name": "Alice",
+                "xlm": "1000",
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                "role": "Account holder"
+              }
+            ]
+          },
+          "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+          "file": "sorobox_deposit.wasm",
+          "deployer": "Alice",
+          "constructorArgs": [
+            {
+              "type": "i128",
+              "value": "100"
+            }
+          ],
+          "deployments": [
+            {
+              "alias": "vault",
+              "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+              "file": "sorobox_deposit.wasm",
+              "deployer": "Alice",
+              "constructorArgs": [
+                {
+                  "type": "i128",
+                  "value": "100"
+                }
+              ]
+            }
+          ]
+        },
+        "scenario": {
+          "name": "Deposit and read · deposit/zero",
+          "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+          "version": 1,
+          "steps": [
+            {
+              "id": "deposit",
+              "kind": "simulate",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "deposit",
+              "args": [
+                {
+                  "type": "i128",
+                  "value": "0"
+                }
+              ],
+              "expectFailure": true,
+              "expectError": {
+                "domain": "contract",
+                "code": 2
+              }
+            },
+            {
+              "id": "balance",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "account_balance",
+              "args": []
+            },
+            {
+              "id": "vault",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "vault_balance",
+              "args": []
+            }
+          ],
+          "setup": {
+            "environment": {
+              "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+              "name": "Deposit matrix",
+              "actors": [
+                {
+                  "name": "Alice",
+                  "xlm": "1000",
+                  "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                  "role": "Account holder"
+                }
+              ]
+            },
+            "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "file": "sorobox_deposit.wasm",
+            "deployer": "Alice",
+            "constructorArgs": [
+              {
+                "type": "i128",
+                "value": "100"
+              }
+            ],
+            "deployments": [
+              {
+                "alias": "vault",
+                "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+                "file": "sorobox_deposit.wasm",
+                "deployer": "Alice",
+                "constructorArgs": [
+                  {
+                    "type": "i128",
+                    "value": "100"
+                  }
+                ]
+              }
+            ]
+          },
+          "requiredCapabilities": [
+            "state.private-overlay"
+          ],
+          "metadata": {
+            "suiteId": "deposits",
+            "suiteRevision": 1,
+            "suiteJobId": "job-47c46732-d968-42ca-b499-03bf31b9823f"
+          }
+        },
+        "observations": [
+          {
+            "kind": "rpc",
+            "id": "rpc-getLatestLedger-1",
+            "method": "getLatestLedger",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "id": "751e99e5b499fdd1d0e23e34144fb10b15bffa2b9e538b292eefeca0c481ba02",
+              "protocolVersion": 30,
+              "sequence": 6358979,
+              "closeTime": "1797818551",
+              "headerXdr": "AAAAHsvy9/I5j4RbEKMtWBc2swj33MHoiL0OCT0Jqr8o08OR1BcwHs6TDpBzO8cY3WPgfZYHTRM0uZMxFL8W0yjgevwAAAAAayiItwAAAAAAAAADAAABopZWDbkAAAAAtV0Qsrt9KE7VwDpHpeG1kMkPV4NVRxzEUHu+ggTSPIsAAABAaLa/T4kOMVMzms6pB2HnskfJyU13zCoNk8zCuowGmwajpRcrpcGbuitGsXoVkEWvD2gSptp9eKnhlUsRO+KTDWlWxOkEl0JjTRUsKgIoO/HBOfQfAGcNpAEcswIxuOcc5yIznZrxSod6WZsJ0yCvoBvFLEcw6y3xqAT3r9GDdmYAYQfDDeC2s6dkAAAAADG1hLn8MwAAAAAAAAAAABU3nQAAAGQATEtAAAAAyA1Y/Qy8JTFXkmaEwsyrovAbZh4qofqrSaz7cTz6SQiyKCImIGxmmH1OXl7fn4vKQlYLuMLwghk1JoV3zhzfbsvV16RWfairioApXfG8cq5E1GM1joGxnWYPq6rOxdy65NagLr30gwHyZqrZeJzjR4hxJnYj1fqpC48clitFun9VAAAAAA=="
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:33.379Z",
+              "ledger": 6358979,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getLedgers-2",
+            "method": "getLedgers",
+            "params": {
+              "startLedger": 6358979,
+              "pagination": {
+                "limit": 1
+              }
+            },
+            "paramsHash": "f005cfcc86626842cb0398c26ddbbe3ed9e12900a5e177716577c1512a6f0d0c",
+            "result": {
+              "ledgers": [
+                {
+                  "hash": "751e99e5b499fdd1d0e23e34144fb10b15bffa2b9e538b292eefeca0c481ba02",
+                  "sequence": 6358979,
+                  "ledgerCloseTime": "1797818551",
+                  "headerXdr": "dR6Z5bSZ/dHQ4j40FE+xCxW/+iueU4spLu/soMSBugIAAAAey/L38jmPhFsQoy1YFzazCPfcweiIvQ4JPQmqvyjTw5HUFzAezpMOkHM7xxjdY+B9lgdNEzS5kzEUvxbTKOB6/AAAAABrKIi3AAAAAAAAAAMAAAGillYNuQAAAAC1XRCyu30oTtXAOkel4bWQyQ9Xg1VHHMRQe76CBNI8iwAAAEBotr9PiQ4xUzOazqkHYeeyR8nJTXfMKg2TzMK6jAabBqOlFyulwZu6K0axehWQRa8PaBKm2n14qeGVSxE74pMNaVbE6QSXQmNNFSwqAig78cE59B8AZw2kARyzAjG45xznIjOdmvFKh3pZmwnTIK+gG8UsRzDrLfGoBPev0YN2ZgBhB8MN4Lazp2QAAAAAMbWEufwzAAAAAAAAAAAAFTedAAAAZABMS0AAAADIDVj9DLwlMVeSZoTCzKui8BtmHiqh+qtJrPtxPPpJCLIoIiYgbGaYfU5eXt+fi8pCVgu4wvCCGTUmhXfOHN9uy9XXpFZ9qKuKgCld8bxyrkTUYzWOgbGdZg+rqs7F3Lrk1qAuvfSDAfJmqtl4nONHiHEmdiPV+qkLjxyWK0W6f1UAAAAAAAAAAA=="
+                }
+              ],
+              "latestLedger": 6358979,
+              "latestLedgerCloseTime": 1797818551,
+              "oldestLedger": 6238020,
+              "oldestLedgerCloseTime": 1797213752,
+              "cursor": "6358979"
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:33.577Z",
+              "ledger": 6358979,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getNetwork-3",
+            "method": "getNetwork",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "friendbotUrl": "https://friendbot.stellar.org/",
+              "passphrase": "Test SDF Network ; September 2015",
+              "protocolVersion": 30
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:33.741Z",
+              "ledger": 6358980,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "entry",
+            "id": "entry-4",
+            "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+            "entry": {
+              "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+              "xdr": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQAAABjioS6YAAafZAAAAAIAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABVdvEAAAAAau60jg==",
+              "lastModifiedLedgerSeq": 6261378
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:34.735Z",
+              "ledger": 6358979,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 0103ced66581"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-5",
+            "key": "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:35.218Z",
+              "ledger": 6358979,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 20ea845a53ab"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-6",
+            "key": "AAAABgAAAAFCjpcS+lvIJKvxPDia02gA4Lw/p7MZGp9xphVya9ocSAAAABQAAAAB",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:35.787Z",
+              "ledger": 6358979,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 88bfa5cd3f50"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-7",
+            "key": "AAAACAAAAAE=",
+            "entry": {
+              "key": "AAAACAAAAAE=",
+              "xdr": "AAAACAAAAAEAAAAAIpIZAAAAAAAX14QAAAAAAAAAAAMCgAAA",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:36.629Z",
+              "ledger": 6358979,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries f17dc7463584"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-8",
+            "key": "AAAACAAAAAI=",
+            "entry": {
+              "key": "AAAACAAAAAI=",
+              "xdr": "AAAACAAAAAIAAAfQAAYagAAAB9AABIgoAAAAyAADDUAAAADIAAIEAAAAAAAAAAMNAAAAAAAABOIAAAAAAAAA3wAAAAGhO4YA////////vZgAAAAAAAAnEAAAE4g=",
+              "lastModifiedLedgerSeq": 5385212
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:36.800Z",
+              "ledger": 6358979,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 05d8bdf813f3"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-9",
+            "key": "AAAACAAAAA8=",
+            "entry": {
+              "key": "AAAACAAAAA8=",
+              "xdr": "AAAACAAAAA8AAAGQAAAAAAAAAbU=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:36.966Z",
+              "ledger": 6358979,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries e2782ca80c49"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-10",
+            "key": "AAAACAAAAAM=",
+            "entry": {
+              "key": "AAAACAAAAAM=",
+              "xdr": "AAAACAAAAAMAAAAAAAAH7Q==",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:37.130Z",
+              "ledger": 6358980,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 444cbbbe3b78"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-11",
+            "key": "AAAACAAAAAQ=",
+            "entry": {
+              "key": "AAAACAAAAAQ=",
+              "xdr": "AAAACAAAAAQAAEAAAAAAAAAACcQ=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:37.298Z",
+              "ledger": 6358980,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 06c2dd2f2680"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-12",
+            "key": "AAAACAAAAAU=",
+            "entry": {
+              "key": "AAAACAAAAAU=",
+              "xdr": "AAAACAAAAAUADS8AAAIEAAAAAAAAAADL",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:37.484Z",
+              "ledger": 6358980,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries a498c649f2d1"
+          }
+        ],
+        "absentKeys": [
+          "AAAABgAAAAFCjpcS+lvIJKvxPDia02gA4Lw/p7MZGp9xphVya9ocSAAAABQAAAAB",
+          "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj"
+        ],
+        "ttlMetadata": [],
+        "overrides": [],
+        "failedRequests": [],
+        "requiredCapabilities": [
+          "state.private-overlay"
+        ],
+        "provenance": {
+          "values": {
+            "observations": "original",
+            "network.identity": "original",
+            "artifacts.bytes": "original",
+            "scenario.inputs": "original",
+            "clock.initial": "derived",
+            "actors.test-identities": "synthetic",
+            "overrides": "synthetic"
+          },
+          "notes": [
+            "Observations are recorded upstream responses captured during the scenario run.",
+            "Initial private clock is derived from the worker ledger metadata at capture.",
+            "Test actor identities are ephemeral and must be rebound for signed replay."
+          ]
+        },
+        "contentHash": "bf885fb834502cfef6ebb1c1bca83305fd45e99c64dbb8f56cece740b811a5e7"
+      },
+      {
+        "format": "sorobox-fixture",
+        "version": 1,
+        "id": "fix-a3c60157-57b5-462f",
+        "name": "Deposit and read · deposit/negative-one",
+        "createdAt": "2026-12-21T02:02:31.321Z",
+        "network": {
+          "name": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+          "rpcUrl": "https://soroban-testnet.stellar.org"
+        },
+        "capture": {
+          "startedAt": "2026-12-21T02:02:25.502Z",
+          "finishedAt": "2026-12-21T02:02:29.801Z",
+          "sourceLedgerRange": {
+            "min": 6358977,
+            "max": 6358978
+          },
+          "mixedLedger": true,
+          "coherentPointInTime": false,
+          "protocol": 30,
+          "backend": "0.9.5",
+          "workerVersion": "0.9.5",
+          "workerRevision": "4c42410df21711fb49d7b936e0017b35b3d933f0",
+          "initialClock": {
+            "sequence": 6358977,
+            "timestamp": "1797818541"
+          }
+        },
+        "stateMode": "captured-observations",
+        "artifacts": [
+          {
+            "fileName": "sorobox_deposit.wasm",
+            "sha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "wasmBase64": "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CHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AADdCARuYW1lABUUc29yb2JveF9kZXBvc2l0Lndhc20BnggSAEpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3aGFzX2NvbnRyYWN0X2RhdGExN2gwODI3MDJlY2E3NDJlMzY5RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN2dldF9jb250cmFjdF9kYXRhMTdoNzI2YzdiZjM3MGRjNTRmYUUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdwdXRfY29udHJhY3RfZGF0YTE3aGUwOGQ4ZTZiZDViYjZkNDhFA0ZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfaGk2NDE3aDg1YTY4ZjE4NWFkODFmZTVFBEZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfbG82NDE3aGMyYTNkNmRkMjRjYmI4M2ZFBUpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDIwb2JqX2Zyb21faTEyOF9waWVjZXMxN2hlYjhiNmUzZTllMzY2ODk5RQY5X1pOMTFzb3JvYmFuX3NkazdzdG9yYWdlOEluc3RhbmNlM2dldDE3aDM4YTBkOWVkZWQzZThjNTBFB5ABX1pOMTA0XyRMVCRpMTI4JHUyMCRhcyR1MjAkc29yb2Jhbl9lbnZfY29tbW9uLi5jb252ZXJ0Li5UcnlGcm9tVmFsJExUJEUkQyRzb3JvYmFuX2Vudl9jb21tb24uLnZhbC4uVmFsJEdUJCRHVCQxMnRyeV9mcm9tX3ZhbDE3aDk5YjFkMWE5ZDcwY2VhNDBFCDlfWk4xMXNvcm9iYW5fc2RrN3N0b3JhZ2U4SW5zdGFuY2Uzc2V0MTdoNTBmNGYzNzdjZjBjNDY1MUUJXl9aTjYwXyRMVCRVJHUyMCRhcyR1MjAkc29yb2Jhbl9zZGsuLmVudi4uSW50b1ZhbCRMVCRFJEMkVCRHVCQkR1QkOGludG9fdmFsMTdoMGRjYWViN2I2NjkzMGM4MkUKLl9aTjE1c29yb2JveF9kZXBvc2l0NXZhdWx0MTdoMTIwYzc2N2M2MDk5NzJmZUULMF9aTjE1c29yb2JveF9kZXBvc2l0N2FjY291bnQxN2hlZWVkMzg5NTA4NWQ4NTRlRQwNX19jb25zdHJ1Y3Rvcg0pX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc1cGFuaWMOD2FjY291bnRfYmFsYW5jZQ8HZGVwb3NpdBANdmF1bHRfYmFsYW5jZREtX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc5cGFuaWNfZm10BxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEATQlwcm9kdWNlcnMCCGxhbmd1YWdlAQRSdXN0AAxwcm9jZXNzZWQtYnkBBXJ1c3RjHTEuOTUuMCAoNTk4MDc2MTZlIDIwMjYtMDQtMTQpACIPdGFyZ2V0X2ZlYXR1cmVzASsPbXV0YWJsZS1nbG9iYWxz",
+            "kind": "original",
+            "protocol": 25
+          }
+        ],
+        "contracts": [
+          {
+            "alias": "vault",
+            "contract": "CDM3MVMNDNAF3IJKIALZXD4K5INGCH466ED6GU7472U5R2GLGOK2RDFO",
+            "artifactSha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "deployer": "Alice",
+            "salt": "669fe49d77123b9e5ca2c4a1fce5f492a0e335eee4ba56f21f6dc489bfef7187",
+            "kind": "derived"
+          }
+        ],
+        "actors": [
+          {
+            "name": "Alice",
+            "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+            "xlm": "1000",
+            "role": "Account holder",
+            "kind": "synthetic"
+          }
+        ],
+        "setup": {
+          "environment": {
+            "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+            "name": "Deposit matrix",
+            "actors": [
+              {
+                "name": "Alice",
+                "xlm": "1000",
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                "role": "Account holder"
+              }
+            ]
+          },
+          "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+          "file": "sorobox_deposit.wasm",
+          "deployer": "Alice",
+          "constructorArgs": [
+            {
+              "type": "i128",
+              "value": "100"
+            }
+          ],
+          "deployments": [
+            {
+              "alias": "vault",
+              "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+              "file": "sorobox_deposit.wasm",
+              "deployer": "Alice",
+              "constructorArgs": [
+                {
+                  "type": "i128",
+                  "value": "100"
+                }
+              ]
+            }
+          ]
+        },
+        "scenario": {
+          "name": "Deposit and read · deposit/negative-one",
+          "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+          "version": 1,
+          "steps": [
+            {
+              "id": "deposit",
+              "kind": "simulate",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "deposit",
+              "args": [
+                {
+                  "type": "i128",
+                  "value": "-1"
+                }
+              ],
+              "expectFailure": true,
+              "expectError": {
+                "domain": "contract",
+                "code": 1
+              }
+            },
+            {
+              "id": "balance",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "account_balance",
+              "args": []
+            },
+            {
+              "id": "vault",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "vault",
+              "fn": "vault_balance",
+              "args": []
+            }
+          ],
+          "setup": {
+            "environment": {
+              "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+              "name": "Deposit matrix",
+              "actors": [
+                {
+                  "name": "Alice",
+                  "xlm": "1000",
+                  "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                  "role": "Account holder"
+                }
+              ]
+            },
+            "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+            "file": "sorobox_deposit.wasm",
+            "deployer": "Alice",
+            "constructorArgs": [
+              {
+                "type": "i128",
+                "value": "100"
+              }
+            ],
+            "deployments": [
+              {
+                "alias": "vault",
+                "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+                "file": "sorobox_deposit.wasm",
+                "deployer": "Alice",
+                "constructorArgs": [
+                  {
+                    "type": "i128",
+                    "value": "100"
+                  }
+                ]
+              }
+            ]
+          },
+          "requiredCapabilities": [
+            "state.private-overlay"
+          ],
+          "metadata": {
+            "suiteId": "deposits",
+            "suiteRevision": 1,
+            "suiteJobId": "job-47c46732-d968-42ca-b499-03bf31b9823f"
+          }
+        },
+        "observations": [
+          {
+            "kind": "rpc",
+            "id": "rpc-getLatestLedger-1",
+            "method": "getLatestLedger",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "id": "604f1abd7cc3484415696319d44c55755a3d44893318b845d01455230a585f45",
+              "protocolVersion": 30,
+              "sequence": 6358977,
+              "closeTime": "1797818541",
+              "headerXdr": "AAAAHhDqYbqG8KisNLAwQSDBi66kV4H+g4dJUW7dZS18DfWAQQbA4EwmTgfc/55w6q5cxAZ637D1NsLGfhpcwFgQbC8AAAAAayiIrQAAAAAAAAADAAABopZV5qgAAAAAqCTNGLyddQZNKZpbW6ykO8OqLzJpOBU9jC+btctt8DMAAABA5xAdbaCIN6MdFedkUtVAMcY9awCA2CTH4CFZrM+DugsBzYqTeGrk55YoUXlHQ7phjVQ9kYvS26ynA439Uf5ZC2Yr1xRxGPYjf12JmY0iFBGYAjAuFR/v9l581fjyoxjxkqjhaX3+fBJhu4ESk8eeqTWxUSLMV44I0EnTrlkt6c0AYQfBDeC2s6dkAAAAADG1hE2s9QAAAAAAAAAAABU3nQAAAGQATEtAAAAAyA1Y/Qy8JTFXkmaEwsyrovAbZh4qofqrSaz7cTz6SQiyKCImIGxmmH1OXl7fn4vKQlYLuMLwghk1JoV3zhzfbsvV16RWfairioApXfG8cq5E1GM1joGxnWYPq6rOxdy65NagLr30gwHyZqrZeJzjR4hxJnYj1fqpC48clitFun9VAAAAAA=="
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:25.502Z",
+              "ledger": 6358977,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getLedgers-2",
+            "method": "getLedgers",
+            "params": {
+              "startLedger": 6358977,
+              "pagination": {
+                "limit": 1
+              }
+            },
+            "paramsHash": "fb941a02b932a19e93b570822663c83a7d62220af1db1f42aab031d9c71caf3d",
+            "result": {
+              "ledgers": [
+                {
+                  "hash": "604f1abd7cc3484415696319d44c55755a3d44893318b845d01455230a585f45",
+                  "sequence": 6358977,
+                  "ledgerCloseTime": "1797818541",
+                  "headerXdr": "YE8avXzDSEQVaWMZ1ExVdVo9RIkzGLhF0BRVIwpYX0UAAAAeEOphuobwqKw0sDBBIMGLrqRXgf6Dh0lRbt1lLXwN9YBBBsDgTCZOB9z/nnDqrlzEBnrfsPU2wsZ+GlzAWBBsLwAAAABrKIitAAAAAAAAAAMAAAGillXmqAAAAACoJM0YvJ11Bk0pmltbrKQ7w6ovMmk4FT2ML5u1y23wMwAAAEDnEB1toIg3ox0V52RS1UAxxj1rAIDYJMfgIVmsz4O6CwHNipN4auTnlihReUdDumGNVD2Ri9LbrKcDjf1R/lkLZivXFHEY9iN/XYmZjSIUEZgCMC4VH+/2XnzV+PKjGPGSqOFpff58EmG7gRKTx56pNbFRIsxXjgjQSdOuWS3pzQBhB8EN4Lazp2QAAAAAMbWETaz1AAAAAAAAAAAAFTedAAAAZABMS0AAAADIDVj9DLwlMVeSZoTCzKui8BtmHiqh+qtJrPtxPPpJCLIoIiYgbGaYfU5eXt+fi8pCVgu4wvCCGTUmhXfOHN9uy9XXpFZ9qKuKgCld8bxyrkTUYzWOgbGdZg+rqs7F3Lrk1qAuvfSDAfJmqtl4nONHiHEmdiPV+qkLjxyWK0W6f1UAAAAAAAAAAA=="
+                }
+              ],
+              "latestLedger": 6358977,
+              "latestLedgerCloseTime": 1797818541,
+              "oldestLedger": 6238018,
+              "oldestLedgerCloseTime": 1797213742,
+              "cursor": "6358977"
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:25.750Z",
+              "ledger": 6358977,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "rpc",
+            "id": "rpc-getNetwork-3",
+            "method": "getNetwork",
+            "params": {},
+            "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+            "result": {
+              "friendbotUrl": "https://friendbot.stellar.org/",
+              "passphrase": "Test SDF Network ; September 2015",
+              "protocolVersion": 30
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:25.923Z",
+              "ledger": 6358978,
+              "protocol": 30
+            }
+          },
+          {
+            "kind": "entry",
+            "id": "entry-4",
+            "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+            "entry": {
+              "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+              "xdr": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQAAABjioS6YAAafZAAAAAIAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABVdvEAAAAAau60jg==",
+              "lastModifiedLedgerSeq": 6261378
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:26.940Z",
+              "ledger": 6358978,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 0103ced66581"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-5",
+            "key": "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:27.409Z",
+              "ledger": 6358978,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 20ea845a53ab"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-6",
+            "key": "AAAABgAAAAHZtlWNG0BdoSpAF5uPiuoaYR+e8QfjU/z+qdjoyzOVqAAAABQAAAAB",
+            "entry": null,
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:27.951Z",
+              "ledger": 6358978,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries a48db5148667"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-7",
+            "key": "AAAACAAAAAE=",
+            "entry": {
+              "key": "AAAACAAAAAE=",
+              "xdr": "AAAACAAAAAEAAAAAIpIZAAAAAAAX14QAAAAAAAAAAAMCgAAA",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:28.831Z",
+              "ledger": 6358978,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries f17dc7463584"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-8",
+            "key": "AAAACAAAAAI=",
+            "entry": {
+              "key": "AAAACAAAAAI=",
+              "xdr": "AAAACAAAAAIAAAfQAAYagAAAB9AABIgoAAAAyAADDUAAAADIAAIEAAAAAAAAAAMNAAAAAAAABOIAAAAAAAAA3wAAAAGhO4YA////////vZgAAAAAAAAnEAAAE4g=",
+              "lastModifiedLedgerSeq": 5385212
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:29.001Z",
+              "ledger": 6358978,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 05d8bdf813f3"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-9",
+            "key": "AAAACAAAAA8=",
+            "entry": {
+              "key": "AAAACAAAAA8=",
+              "xdr": "AAAACAAAAA8AAAGQAAAAAAAAAbU=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:29.247Z",
+              "ledger": 6358978,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries e2782ca80c49"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-10",
+            "key": "AAAACAAAAAM=",
+            "entry": {
+              "key": "AAAACAAAAAM=",
+              "xdr": "AAAACAAAAAMAAAAAAAAH7Q==",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:29.462Z",
+              "ledger": 6358978,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 444cbbbe3b78"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-11",
+            "key": "AAAACAAAAAQ=",
+            "entry": {
+              "key": "AAAACAAAAAQ=",
+              "xdr": "AAAACAAAAAQAAEAAAAAAAAAACcQ=",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:29.637Z",
+              "ledger": 6358978,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries 06c2dd2f2680"
+          },
+          {
+            "kind": "entry",
+            "id": "entry-12",
+            "key": "AAAACAAAAAU=",
+            "entry": {
+              "key": "AAAACAAAAAU=",
+              "xdr": "AAAACAAAAAUADS8AAAIEAAAAAAAAAADL",
+              "lastModifiedLedgerSeq": 5194532
+            },
+            "provenance": {
+              "kind": "original",
+              "source": "read-relay",
+              "network": "Stellar testnet",
+              "passphrase": "Test SDF Network ; September 2015",
+              "observedAt": "2026-12-21T02:02:29.801Z",
+              "ledger": 6358978,
+              "protocol": 30
+            },
+            "requiredBy": "getLedgerEntries a498c649f2d1"
+          }
+        ],
+        "absentKeys": [
+          "AAAABgAAAAHZtlWNG0BdoSpAF5uPiuoaYR+e8QfjU/z+qdjoyzOVqAAAABQAAAAB",
+          "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj"
+        ],
+        "ttlMetadata": [],
+        "overrides": [],
+        "failedRequests": [],
+        "requiredCapabilities": [
+          "state.private-overlay"
+        ],
+        "provenance": {
+          "values": {
+            "observations": "original",
+            "network.identity": "original",
+            "artifacts.bytes": "original",
+            "scenario.inputs": "original",
+            "clock.initial": "derived",
+            "actors.test-identities": "synthetic",
+            "overrides": "synthetic"
+          },
+          "notes": [
+            "Observations are recorded upstream responses captured during the scenario run.",
+            "Initial private clock is derived from the worker ledger metadata at capture.",
+            "Test actor identities are ephemeral and must be rebound for signed replay."
+          ]
+        },
+        "contentHash": "295b99fa162ed2c8a780f22a48b792c3c66a4f67b03b2e7f8006a99b18e2c660"
+      }
+    ]
+  }
+}

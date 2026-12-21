@@ -101,7 +101,13 @@ async function serverAvailable() {
   return (await response.json()).enabled === true;
 }
 
-async function restore(file: ProjectFile) {
+export async function openOfflineStarter() {
+  const response = await fetch('/offline-deposits.sorobox.json');
+  if (!response.ok) throw Error('Offline example unavailable. Check the local installation.');
+  await restore(parseProject(await response.text()), true);
+}
+
+async function restore(file: ProjectFile, offlineStarter = false) {
   const body = JSON.stringify(file);
   parseProject(body);
   const attachments = await unpackFiles(file.files ?? []);
@@ -147,7 +153,7 @@ async function restore(file: ProjectFile) {
       : 'The project could not be saved in this browser. ';
     throw Error(detail + message(error));
   }
-  openProject(id);
+  openProject(id, offlineStarter ? 'suites' : 'overview', offlineStarter);
 }
 
 export function newProject() {

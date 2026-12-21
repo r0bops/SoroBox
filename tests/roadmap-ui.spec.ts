@@ -869,3 +869,19 @@ test('developer WASM, token, credit and oracle share a reusable startup plan', a
   expect(scenario.setup.initialSteps).toBeUndefined();
   expect(errors).toEqual([]);
 });
+
+test('the offline example opens in its own project with recorded inputs selected', async ({page}) => {
+  test.setTimeout(150000);
+  await page.goto(origin + '/sandbox');
+  const original = await currentProject(page);
+  await nav(page, 'Test suites');
+  await page.getByRole('button', {name:'Open offline example'}).click();
+  await expect(page.getByLabel('Suite data source')).toHaveValue('offline', {timeout:20000});
+  expect(await currentProject(page)).not.toBe(original);
+  await expect(page.getByText(/Five recorded deposit cases/)).toBeVisible();
+  if (process.env.SOROBOX_LIVE_WORKER === '1') {
+    await page.getByRole('button', { name: 'Run all', exact: true }).first().click();
+    await expect(page.getByText(/Suite job passed/).first()).toBeVisible({timeout:120000});
+    await expect(page.locator('.suite-job').first()).toContainText('passed 5');
+  }
+});

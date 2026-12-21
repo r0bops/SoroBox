@@ -2,6 +2,8 @@ import { send, data, box, btn, alertBox, warn, field, input, select } from './la
 import { reviewSuiteBuild } from '../src/core/release-review';
 import { parseMachineReport } from '../src/core/reports';
 import { evaluateRegressionPolicy } from '../src/core/policy';
+import { openOfflineStarter } from './projects';
+import { currentSandbox, isDemoWorkspace } from './routes';
 import { projectFetch } from './storage';
 import { create, openPanel, panel, notify } from './ui';
 import {
@@ -83,6 +85,8 @@ export function suitesView(reviewBuild?: string) {
   const source = create('select');
   source.setAttribute('aria-label', 'Suite data source');
   source.append(new Option('Live testnet reads', 'live'), new Option('Capture testnet reads', 'capture'), new Option('Offline replay', 'offline'));
+  const offlineStarter = currentSandbox().offlineStarter;
+  if (offlineStarter) source.value = 'offline';
   let selectedSuiteId = '';
   const selectedCases = new Set<string>();
   let activeJobId = '';
@@ -619,6 +623,21 @@ export function suitesView(reviewBuild?: string) {
     );
     if (suites.length) toolbar.prepend(field('Suite data source', source, 'Capture saves each case for offline replay. Offline runs never query testnet.'));
     content.append(toolbar);
+    if (offlineStarter) {
+      content.append(create('p', 'Five recorded deposit cases cover valid amounts, zero, negative input and insufficient funds. Choose Run all with Offline replay to use only bundled reads.'));
+    } else if (!isDemoWorkspace()) {
+      const starter = btn('Open offline example', async () => {
+        starter.disabled = true;
+        try {
+          await openOfflineStarter();
+        } catch (e) {
+          warn(error, e);
+          starter.disabled = false;
+        }
+      });
+      content.append(box('lab-card', create('strong', 'Try five deposit checks'),
+        create('p', 'Open a separate project with a contract, a suite and its recorded inputs. Running it needs the private worker and Docker. No testnet connection is required.'), starter));
+    }
     if (reviewBuild) content.append(create('p', 'Choose Test a build on the suite you want to run with ' + reviewBuild.slice(0, 12) + '…'));
     if (!suites.length) {
       content.append(

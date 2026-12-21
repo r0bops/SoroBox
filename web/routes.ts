@@ -53,13 +53,13 @@ function demoPath(section: Section, detail = '') {
 
 // The personal workspace uses one URL. History entries belong to their own
 // tab and survive reloads without leaking a project into a fresh tab.
-type SandboxState = { path: string; project: string; reattach?: string };
+type SandboxState = { path: string; project: string; offlineStarter?: boolean; reattach?: string };
 export function currentSandbox(): SandboxState {
   return history.state?.sandbox ?? { path: 'overview', project: '' };
 }
 
-export function openProject(id: string, path = 'overview') {
-  history.pushState({ sandbox: { path, project: id } }, '', sandbox);
+export function openProject(id: string, path = 'overview', offlineStarter = false) {
+  history.pushState({ sandbox: { path, project: id, offlineStarter } }, '', sandbox);
   // Reload to rebind storage and API clients before opening the next project.
   location.reload();
 }
@@ -118,7 +118,7 @@ export function navigateWorkspace(section: Section, detail = '', replace = false
   } else {
     const current = currentSandbox();
     const path = section + (detail ? '/' + detail : '');
-    const state = { sandbox: { path, project: current.project } };
+    const state = { sandbox: { path, project: current.project, offlineStarter: current.offlineStarter } };
     if (replace) history.replaceState({ ...history.state, ...state }, '', sandbox);
     else if (path !== current.path) history.pushState(state, '', sandbox);
   }
