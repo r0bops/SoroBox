@@ -113,10 +113,12 @@ try {
   );
   const steps = run.entries.map((e) => e.step);
   const initial = run.setup.environment.actors[0].address;
+  assert.equal(run.capabilities.snapshots.uncachedReadsCanReachLiveSource, true);
   const { checkpoint } = await command('saveCheckpoint', { name: 'Signed checkpoint' });
   await command('stop');
   run = undefined;
   await command('branchCheckpoint', { checkpointId: checkpoint.id, rebind: true, name: 'Rebound branch' });
+  assert.equal(run.capabilities.snapshots.uncachedReadsCanReachLiveSource, true);
   const { balances } = await command('readBalances');
   assert.notEqual(initial, run.setup.environment.actors[0].address);
   assert.equal(balances[0].stroops, '123456789');
@@ -144,7 +146,22 @@ try {
   assert.equal(run.state, 'passed', JSON.stringify(run.entries.at(-1)));
   assert.deepEqual(run.entries.at(-1).result, expected);
   assert.equal(run.transport.upstreamAttempts, 0);
-  console.log('Offline replay matched, including TTL, with zero upstream attempts.');
+  assert.equal(run.capabilities.snapshots.uncachedReadsCanReachLiveSource, false);
+  await command('replayFixture', { fixture, rebind: true, all: false });
+  await command('next');
+  const frozen = (await command('saveCheckpoint', {name: 'Frozen after first write'})).checkpoint;
+  assert.equal(frozen.uncachedReadsReachable, false);
+  await command('stop');
+  run = undefined;
+  await command('branchCheckpoint', { checkpointId: frozen.id, rebind: true, name: 'Frozen resume' });
+  assert.equal(run.entries.length, 1);
+  assert.equal(run.origin.fixtureHash, fixture.contentHash);
+  assert.equal(run.capabilities.snapshots.uncachedReadsCanReachLiveSource, false);
+  await command('all');
+  assert.equal(run.state, 'passed');
+  assert.deepEqual(run.entries.at(-1).result, expected);
+  assert.equal(run.transport.upstreamAttempts, 0);
+  console.log('Signed offline checkpoint resumed after first write with zero upstream attempts.');
 } finally {
   await lab.close();
   svc.close();

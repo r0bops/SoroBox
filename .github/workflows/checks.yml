@@ -136,6 +136,9 @@ jobs:
           node ops/fixture-smoke.mjs
           node ops/fixture-smoke.mjs --signed --save-capture "$RUNNER_TEMP/rebound.fixture.json"
           node ops/state-smoke.mjs
+          node ops/replay-state-smoke.mjs
+          node ops/offline-starter.mjs
+          npm run test:compatibility -- --id 01b,02b,03a
       - run: npx playwright install --with-deps chromium
       - name: Full browser suite with private workers
         env:

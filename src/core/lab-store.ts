@@ -21,6 +21,7 @@ export interface CheckpointLimits {
 }
 
 export interface CheckpointBody {
+  frozenSource?: import('./checkpoint-source.js').FrozenSource;
   version: 2;
   worker: unknown;
   run: {
@@ -48,6 +49,7 @@ export interface CheckpointBody {
     sequence: number;
     timestamp: string;
     steps: number;
+    sourceHash?: string;
     uncachedReadsReachable?: boolean;
   };
 }

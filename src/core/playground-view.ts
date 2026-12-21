@@ -404,6 +404,7 @@ export function playgroundMiddleware(
             requestId,
             id: fixture.id,
             fixture,
+            all: (data as Record<string, unknown>).all !== false,
             rebind: (data as Record<string, unknown>).rebind === true,
           });
           return sendJson(res, 200, result);

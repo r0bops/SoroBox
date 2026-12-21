@@ -74,7 +74,27 @@ try {
       lab.command({ action: 'reset', id: run.id, requestId: randomUUID(), revision: observed.revision }),
       /original dataset/,
     );
+    const { checkpoint } = await lab.command({
+      action: 'saveCheckpoint', requestId: randomUUID(), id: run.id, revision: observed.revision,
+      name: 'Recorded height ' + header.sequence,
+    });
+    assert.equal(checkpoint.uncachedReadsReachable, false);
     await lab.command({ action: 'stop', requestId: randomUUID(), id: run.id });
+    const { run: resumed } = await lab.command({
+      action:'restoreCheckpoint', requestId:randomUUID(), checkpointId:checkpoint.id, name:'Recorded branch',
+    });
+    assert.equal(resumed.origin.historyHash, dataset.contentHash);
+    assert.equal(resumed.capabilities.snapshots.uncachedReadsCanReachLiveSource, false);
+    const next = await lab.command({
+      action:'read', requestId:randomUUID(), id:resumed.id, revision:resumed.revision,
+      deployment:resumed.deployments[0].id,
+      step:{deployment:'archived', fn:'decimals', actor:'Reader', args:[]},
+    });
+    assert.equal(next.run.entries.at(-1).result?.value,'14');
+    assert.equal(next.run.transport.upstreamAttempts,0);
+    assert.equal(next.run.transport.misses,0);
+    await lab.command({ action:'stop', requestId:randomUUID(), id:resumed.id });
+    console.log('Frozen history restore verified at', header.sequence);
   }
 } finally {
   await projects.close();

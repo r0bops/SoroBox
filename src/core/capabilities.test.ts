@@ -69,3 +69,14 @@ test('credential and signer coverage must match the live worker handshake', () =
   assert.equal(checkRequirements(weighted, requirements).supported, false);
   assert.equal(checkRequirements(weighted, ['auth.thresholds', 'auth.multipleSigners']).supported, true);
 });
+
+test('the active read transport determines reachability even on dual-mode workers', () => {
+  for (const signed of [true, false]) {
+    const handshake = expectedWorkerFeatures(signed);
+    for (const transport of ['live-relay', 'offline-fixture'] as const) {
+      const caps = capabilityMatrix(handshake, { ...context, transport });
+      assert.equal(caps.snapshots.uncachedReadsCanReachLiveSource, transport === 'live-relay');
+      assert.equal(caps.stateModes['captured-observations'], true);
+    }
+  }
+});

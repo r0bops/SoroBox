@@ -53,9 +53,6 @@ export function snapshotsView() {
 
   async function runCheckpointAction(action: 'branchCheckpoint' | 'restoreCheckpoint', meta: CheckpointMeta) {
     try {
-      if (!meta.uncachedReadsReachable) {
-        throw Error('This frozen checkpoint cannot be restored with live reads. Replay from its captured fixture instead; frozen restoration is unavailable for this source.');
-      }
       const confirmed = await confirmSigned(meta, action === 'branchCheckpoint' ? 'branch' : 'restore');
       if (!confirmed) return;
       const result = await send(action, {
@@ -181,7 +178,7 @@ export function snapshotsView() {
       card.append(head);
       card.append(
         create('p', `Parent run ${meta.runId}${meta.parentCheckpointId ? ` · parent checkpoint ${meta.parentCheckpointId}` : ''} · fork clock ${meta.sequence} @ ${meta.timestamp} · ${meta.steps} recorded step(s)`),
-        create('p', `Protocol ${meta.protocol} · network ${meta.networkPassphrase === 'Test SDF Network ; September 2015' ? 'Stellar testnet' : meta.networkPassphrase} · signer requirement: ${meta.signed ? 'signed checkpoint — explicit signer rebinding required on restore' : 'unsigned trusted-local'} · source reachability: ${meta.uncachedReadsReachable ? 'live reads reachable' : 'frozen source only — restore is reported unavailable; replay from fixture'}`),
+        create('p', `Protocol ${meta.protocol} · network ${meta.networkPassphrase === 'Test SDF Network ; September 2015' ? 'Stellar testnet' : meta.networkPassphrase} · signer requirement: ${meta.signed ? 'signed checkpoint — explicit signer rebinding required on restore' : 'unsigned trusted-local'} · source reachability: ${meta.uncachedReadsReachable ? 'live reads reachable' : 'frozen source included · no upstream reads'}`),
         create('code', `id ${meta.id} · content ${meta.contentHash.slice(0, 16)}…`),
       );
       const actions = box('actions lab-actions');

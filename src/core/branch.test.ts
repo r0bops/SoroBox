@@ -123,3 +123,20 @@ test('signed branches require explicit rebinding and unsupported profiles fail c
     /digest mismatch/,
   );
 });
+
+test('frozen transport requires the exact sealed source and cannot switch to live reads', async () => {
+  const { checkpointTransport } = await import('./checkpoint-source.js');
+  const { readFile } = await import('node:fs/promises');
+  const fixture = JSON.parse(await readFile('web/public/offline-deposits.sorobox.json', 'utf8')).playground.fixtures[0];
+  const body = checkpointBody();
+  body.meta.uncachedReadsReachable = false;
+  assert.throws(() => checkpointTransport(body), /no captured source/);
+  body.frozenSource = { kind:'fixture',fixture };
+  body.meta.sourceHash = fixture.contentHash;
+  assert.equal(checkpointTransport(body).offlineFixture?.contentHash, fixture.contentHash);
+  body.meta.uncachedReadsReachable = true;
+  assert.throws(() => checkpointTransport(body), /live relay/);
+  body.meta.uncachedReadsReachable = false;
+  body.meta.sourceHash = '0'.repeat(64);
+  assert.throws(() => checkpointTransport(body), /disagree/);
+});

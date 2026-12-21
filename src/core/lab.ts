@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { releaseRecommendation } from './release-review.js';
+import { checkpointTransport, freezeSource } from './checkpoint-source.js';
 import { SuiteCheckpoint } from './suite-checkpoint.js';
 import { StrKey } from '@stellar/stellar-sdk';
 import { projectIdPattern, type PlaygroundProject } from './project-file.js';
@@ -664,14 +665,16 @@ export class Lab {
     name: string,
     parentCheckpointId?: string,
   ) {
-    check(s.run.stateMode !== 'captured-observations',
-      'Offline runs use their immutable fixture for replay. A live checkpoint would lose the frozen source.');
+    const frozenSource = freezeSource(s.worker.options);
+    check(!!frozenSource === (s.run.origin?.liveSourceReachable === false),
+      'The active read source is inconsistent. Reopen the original recording.');
     check(!s.run.entries.some((entry) => entry.pending), 'Finish the active step before saving a checkpoint.');
     const exported = await s.worker.exportCheckpoint();
     const run = s.run;
     const body: CheckpointBody = {
       version: 2,
       worker: exported.checkpoint,
+      ...(frozenSource ? { frozenSource } : {}),
       run: {
         setup: structuredClone(run.setup),
         ...(run.scenario ? { scenario: structuredClone(run.scenario) } : {}),
@@ -697,7 +700,9 @@ export class Lab {
         sequence: exported.sequence,
         timestamp: exported.timestamp,
         steps: run.entries.length,
-        uncachedReadsReachable: run.stateMode !== 'captured-observations',
+        uncachedReadsReachable: !frozenSource,
+        ...(frozenSource ? { sourceHash: frozenSource.kind === 'fixture'
+          ? frozenSource.fixture.contentHash : frozenSource.dataset.contentHash } : {}),
       },
     };
     const id = 'cp-' + randomUUID();
@@ -786,7 +791,6 @@ export class Lab {
           ? 'Signed checkpoint restored with deliberate signer rebinding into new backend-managed test identities.'
           : 'Unsigned checkpoint restored into a fresh worker from complete persisted state.',
       },
-      ...(meta.uncachedReadsReachable ? {} : {}),
     };
     if (body.run.deployment) run.deployment = run.deployments?.[0] ?? body.run.deployment;
     return run;
@@ -797,15 +801,15 @@ export class Lab {
     rebind: boolean,
   ) {
     const checkpoint = record;
-    check(checkpoint.meta.uncachedReadsReachable,
-      'Frozen checkpoints require a captured source. Open the original offline fixture to replay privately.');
+    const transport = checkpointTransport(checkpoint.body);
+    if (transport.offlineFixture) this.validateReplayFixture(transport.offlineFixture, rebind);
     check(
       this.workerCount() < WORKER_LIMIT,
       'Stop a session before starting another. Four private workers are allowed across projects.',
     );
     const s: Session = {
       run,
-      worker: new LabWorker(run, this.artifacts, { restoring: true }),
+      worker: new LabWorker(run, this.artifacts, { restoring: true, ...transport }),
       busy: true,
       cancel: false,
       restoring: true,
@@ -838,6 +842,9 @@ export class Lab {
       }
       run.clock = { sequence: checkpoint.meta.sequence, timestamp: checkpoint.meta.timestamp };
       run.ledger = checkpoint.meta.sequence;
+      run.transport = s.worker.transportStats();
+      check((run.transport.mode === 'live-relay') === checkpoint.meta.uncachedReadsReachable,
+        'Restored read transport differs from the checkpoint.');
       run.state = 'active';
       run.revision = (run.revision ?? 0) + 1;
       s.busy = false;
@@ -3789,7 +3796,7 @@ export class Lab {
       const scenario: Scenario = { ...structuredClone(fixture.scenario), setup };
       validateDeploymentPlan(setup, (id) => this.artifacts.getArtifact(id));
       this.validateSteps(scenario.steps, setup);
-      return this.start(data.requestId, setup, true, scenario, true, {
+      return this.start(data.requestId, setup, true, scenario, data.all !== false, {
         offlineFixture: fixture,
         rebind: data.rebind === true,
       });

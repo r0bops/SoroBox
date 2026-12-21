@@ -216,6 +216,7 @@ export function prepareHeight(raw: unknown, sequence: number, contract: string) 
     });
   }
   return {
+    dataset,
     index,
     origin,
     contract,

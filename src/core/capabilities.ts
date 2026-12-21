@@ -137,6 +137,8 @@ export interface CapabilityMatrix {
 }
 
 export interface HandshakeContext {
+  /** Actual read transport, independent of which transports this binary supports. */
+  transport?: 'offline-fixture' | 'live-relay';
   protocol: number;
   networkPassphrase: string;
   networkId: string;
@@ -300,7 +302,7 @@ export function capabilityMatrix(
       maxCheckpoints: 4,
       branches: bool(snapshots.branches),
       compatibility: 'same-backend-protocol-and-network',
-      uncachedReadsCanReachLiveSource: !modes.includes('offline-fixture'),
+      uncachedReadsCanReachLiveSource: context.transport !== 'offline-fixture',
     },
     overrides: {
       storage: bool(overrides.storage),
@@ -487,6 +489,7 @@ export function staticCapabilityMatrix(signed: boolean): CapabilityMatrix {
 // independently validates every requirement against its actual handshake.
 export function replayCapabilityMatrix(env: { signed?: boolean; cosigned?: boolean; signerPolicy?: unknown }): CapabilityMatrix {
   const matrix = staticCapabilityMatrix(env.signed === true);
+  matrix.snapshots.uncachedReadsCanReachLiveSource = false;
   Object.assign(matrix.ttl, { fidelity: 'enforced', expiryEnforcement: true, extension: true, restoration: true });
   matrix.overrides.creditTrustline = true;
   matrix.tracing.nestedCalls = true;

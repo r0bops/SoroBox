@@ -235,6 +235,7 @@ export class LabWorker {
       'Incorrect worker or authorization mode. Run npm run setup.',
     );
     const matrix = capabilityMatrix(features, {
+      transport: this.offline ? 'offline-fixture' : 'live-relay',
       protocol: worker.version!.protocolVersion,
       networkPassphrase: worker.network!.passphrase,
       networkId: worker.network!.networkId,

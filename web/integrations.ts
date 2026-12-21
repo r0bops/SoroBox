@@ -143,7 +143,7 @@ function chooseReplacement(collectionId: string, diff: unknown, refresh: () => v
   panel.append(box('actions', keep, replace));
 }
 
-async function replayOfflineFixture(fixture: unknown, rebind = false) {
+async function replayOfflineFixture(fixture: unknown, rebind = false, all = true) {
   const parsed = fixture as { name?: string; setup?: { environment?: { signed?: boolean } } };
   if (parsed.setup?.environment?.signed && !rebind) {
     openPanel(
@@ -154,7 +154,7 @@ async function replayOfflineFixture(fixture: unknown, rebind = false) {
       approve.disabled = true;
       cancel.disabled = true;
       try {
-        await replayOfflineFixture(fixture, true);
+        await replayOfflineFixture(fixture, true, all);
       } catch (error) {
         openPanel('Signed replay failed');
         const message = alertBox();
@@ -170,11 +170,12 @@ async function replayOfflineFixture(fixture: unknown, rebind = false) {
     action: 'replayFixture',
     requestId: crypto.randomUUID(),
     fixture,
+    all,
     rebind,
   });
   if (result.run) {
     panel.close();
-    notify('Offline fixture replay finished.');
+    notify(all ? 'Offline fixture replay finished.' : 'Offline worker ready. Step through the captured scenario.');
     navigateWorkspace('playground', 'run/' + result.run.id);
   }
 }
@@ -736,6 +737,10 @@ export function integrationsView(heading: HTMLElement) {
       for (const f of fixtures) {
         const replay = task('Replay offline', error, () => replayStoredFixture(f.id));
         replay.prepend(glyph('play'));
+        const step = task('Step through', error, async () => {
+          const result = await send('getFixture', { fixtureId: f.id });
+          await replayOfflineFixture(result.fixture, false, false);
+        });
         const download = task('Download', error, async () => {
           const result = await send('getFixture', { fixtureId: f.id });
           downloadJson(f.name, result.fixture);
@@ -748,7 +753,7 @@ export function integrationsView(heading: HTMLElement) {
               create('h2', f.name),
               create('p', f.observations + ' observations · ' + f.hash.slice(0, 12) + '…'),
             ),
-            box('collection-tools', download, replay),
+            box('collection-tools', download, step, replay),
           ),
         );
       }

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { checkpointTransport } from './checkpoint-source.js';
 import { canonicalHash, canonicalJson } from './fixture.js';
 import { PlaygroundError } from './playground-errors.js';
 import { replayCapabilityMatrix, checkRequirements } from './capabilities.js';
@@ -190,6 +191,7 @@ export function parseBranch(raw: unknown): BranchManifestV1 {
     bodyCheckpoint.meta.protocol !== branch.source.protocol
   )
     fail('BRANCH_INCONSISTENT', 'Branch source metadata disagrees with its embedded checkpoint.', 'Request a fresh branch export.');
+  checkpointTransport(bodyCheckpoint);
   if (Buffer.byteLength(JSON.stringify(bodyCheckpoint)) > BRANCH_LIMITS.checkpointBytes)
     fail('BRANCH_TOO_LARGE', 'Embedded checkpoint exceeds 16 MiB.', 'Use a smaller checkpoint.');
   if (!Array.isArray(branch.artifacts) || branch.artifacts.length > BRANCH_LIMITS.artifacts)

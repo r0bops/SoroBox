@@ -537,7 +537,7 @@ export function environmentsView() {
     );
     const tools = actions();
     if (run.stateMode === 'captured-observations') {
-      snapshots.replaceChildren(
+      snapshots.append(
         heading(
           'database',
           run.origin?.historyHash ? 'Recorded ledger ' + run.origin.ledger : 'Captured fixture',
@@ -546,10 +546,11 @@ export function environmentsView() {
           'p',
           run.origin?.historyHash
             ? 'Offline · Reopen the history JSON to reset. Missing keys stop execution. The test actors are local.'
-            : 'Replay the saved fixture to return to its starting state. Offline runs cannot save live checkpoints.',
+            : 'Checkpoints include the recorded source. Missing reads stop execution without contacting testnet.',
         ),
       );
-    } else if (!run.busy && run.state === 'active') {
+    }
+    if (!run.busy && run.state === 'active') {
       const name = input(
         ('Ledger ' + (run.clock?.sequence ?? run.ledger ?? '') + ' · ' + run.name).slice(0, 60),
       );
