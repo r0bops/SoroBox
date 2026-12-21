@@ -14,6 +14,7 @@ import { setDefaultResultOrder } from 'node:dns';
 const PORT = Number(process.env.SOROBOX_RELAY_PORT ?? '8787');
 const UPSTREAM = process.env.SOROBOX_UPSTREAM ?? '';
 const AUDIT_PATH = process.env.SOROBOX_AUDIT ?? '';
+const CAPTURE_PATH = process.env.SOROBOX_RELAY_CAPTURE ?? '';
 const MAX_REQUEST_BYTES = 2 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const ALLOWED = new Set(['getNetwork', 'getLatestLedger', 'getLedgers', 'getLedgerEntries']);
@@ -114,13 +115,31 @@ export function socketRead(
   });
 }
 
-export function createReadRelay(upstreamUrl: string, socketPath?: string) {
+export interface RelayFaultEvaluator {
+  evaluate(method: string): {
+    delayMs: number;
+    outcome: 'pass' | 'error';
+    code?: string;
+    message?: string;
+  };
+  summary?(): unknown;
+}
+
+export function createReadRelay(
+  upstreamUrl: string,
+  socketPath?: string,
+  capturePath = CAPTURE_PATH,
+  faults?: RelayFaultEvaluator,
+) {
   const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 }, (req, res) => {
-    void handleRead(req, res, upstreamUrl, socketPath).catch(() => {
+    void handleRead(req, res, upstreamUrl, socketPath, capturePath, faults).catch(() => {
       if (res.headersSent) res.destroy();
       else jsonRpcError(res, null, -32603, 'SOROBOX_RELAY_INTERNAL_ERROR');
     });
   });
+  if (faults) {
+    (server as unknown as { faultSummary?: () => unknown }).faultSummary = () => faults.summary?.();
+  }
   server.maxConnections = 32;
   return server;
 }
@@ -192,6 +211,8 @@ async function handleRead(
   res: ServerResponse,
   upstreamUrl: string,
   socketPath?: string,
+  capturePath = '',
+  faults?: RelayFaultEvaluator,
 ) {
   if (req.method === 'GET' && req.url === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -273,6 +294,21 @@ async function handleRead(
     return;
   }
   const keyCount = Array.isArray(params.keys) ? params.keys.length : undefined;
+  if (faults) {
+    const verdict = faults.evaluate(method);
+    if (verdict.delayMs > 0)
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, Math.min(Math.max(0, verdict.delayMs), 10_000)));
+    if (verdict.outcome === 'error') {
+      deny(
+        res,
+        { ...base, method, keyCount },
+        id,
+        -32000,
+        verdict.message ?? `${verdict.code ?? 'SOROBOX_FAULT'}: injected fault for ${method}`,
+      );
+      return;
+    }
+  }
   const deadline = AbortSignal.timeout(19_000);
   const disconnected = new AbortController();
   res.once('close', () => disconnected.abort());
@@ -359,6 +395,20 @@ async function handleRead(
       );
       return;
     }
+    if (capturePath && record(upstreamJson) && 'result' in upstreamJson) {
+      try {
+        const line = JSON.stringify({
+          ts: new Date().toISOString(),
+          method,
+          params,
+          result: upstreamJson.result,
+        });
+        if (Buffer.byteLength(line) <= 12 * 1024 * 1024)
+          appendFileSync(capturePath, `${line}\n`, { encoding: 'utf8', mode: 0o600 });
+      } catch (error) {
+        console.error(`relay: capture write failed: ${(error as Error).message}`);
+      }
+    }
     audit({
       ...base,
       method,
@@ -389,11 +439,85 @@ async function handleRead(
   }
 }
 
+// Standalone container mode cannot import shared modules, so the relay parses
+// the same bounded allowlisted fault rules inline. Only private read methods
+// and ordinals are accepted; destinations and shell-like fields are rejected.
+function createEnvFaultEvaluator(raw: string | undefined): RelayFaultEvaluator | undefined {
+  if (!raw) return undefined;
+  const METHODS = new Set(['getNetwork', 'getLatestLedger', 'getLedgers', 'getLedgerEntries']);
+  const parsed = JSON.parse(raw) as unknown;
+  if (!Array.isArray(parsed) || parsed.length > 8) throw Error('Invalid relay fault rules');
+  const rules = parsed.map((item) => {
+    if (!record(item)) throw Error('Invalid relay fault rule');
+    const { id, method, ordinal, action } = item as Record<string, unknown>;
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(id)) throw Error('Invalid fault id');
+    if (typeof method !== 'string' || !METHODS.has(method)) throw Error('Fault method must be an allowlisted read');
+    if (!Number.isSafeInteger(ordinal) || (ordinal as number) < 1 || (ordinal as number) > 1000)
+      throw Error('Invalid fault ordinal');
+    if (!['latency', 'timeout', 'dropped-read', 'unavailable'].includes(String(action)))
+      throw Error('Invalid fault action');
+    for (const key of ['url', 'destination', 'host', 'hosts', 'endpoint', 'headers'])
+      if (key in item) throw Error('Fault rules cannot supply destinations');
+    const delayMs = item.delayMs === undefined ? undefined : Number(item.delayMs);
+    if (delayMs !== undefined && (!Number.isSafeInteger(delayMs) || delayMs < 0 || delayMs > 10_000))
+      throw Error('Invalid fault delay');
+    const repetitions = item.repetitions === undefined ? 1 : Number(item.repetitions);
+    if (!Number.isSafeInteger(repetitions) || repetitions < 1 || repetitions > 5)
+      throw Error('Invalid fault repetitions');
+    const durationMs = item.durationMs === undefined ? undefined : Number(item.durationMs);
+    if (durationMs !== undefined && (!Number.isSafeInteger(durationMs) || durationMs < 1 || durationMs > 60_000))
+      throw Error('Invalid fault duration');
+    if (action === 'latency' && !delayMs) throw Error('Latency fault requires delayMs');
+    return {
+      id,
+      method,
+      ordinal: ordinal as number,
+      action: String(action),
+      delayMs,
+      repetitions,
+      durationMs,
+    };
+  });
+  const counts = new Map<string, number>();
+  const startedAt = Date.now();
+  const triggers: unknown[] = [];
+  return {
+    evaluate(method: string) {
+      const ordinal = (counts.get(method) ?? 0) + 1;
+      counts.set(method, ordinal);
+      const rule = rules.find(
+        (item) => item.method === method && ordinal >= item.ordinal && ordinal < item.ordinal + item.repetitions,
+      );
+      if (!rule) return { delayMs: 0, outcome: 'pass' as const };
+      if (rule.durationMs !== undefined && Date.now() - startedAt > rule.durationMs)
+        return { delayMs: 0, outcome: 'pass' as const };
+      triggers.push({ ruleId: rule.id, method, ordinal, action: rule.action, at: new Date().toISOString() });
+      if (rule.action === 'latency') return { delayMs: rule.delayMs ?? 0, outcome: 'pass' as const };
+      const code =
+        rule.action === 'timeout'
+          ? 'SOROBOX_FAULT_TIMEOUT'
+          : rule.action === 'dropped-read'
+            ? 'SOROBOX_FAULT_DROPPED_READ'
+            : 'SOROBOX_FAULT_UNAVAILABLE';
+      return {
+        delayMs: rule.action === 'timeout' ? rule.delayMs ?? 750 : 0,
+        outcome: 'error' as const,
+        code,
+        message: `${code}: injected ${rule.action} for ${method} ordinal ${ordinal}`,
+      };
+    },
+    summary() {
+      return { rules, triggers, counts: Object.fromEntries(counts) };
+    },
+  };
+}
+
 if (import.meta.main) {
   setDefaultResultOrder('ipv4first');
   const socket = process.env.SOROBOX_READ_SOCKET;
   if (!UPSTREAM && !socket) throw Error('Missing read relay destination');
-  const server = createReadRelay(UPSTREAM, socket);
+  const faults = createEnvFaultEvaluator(process.env.SOROBOX_RELAY_FAULT_RULES);
+  const server = createReadRelay(UPSTREAM, socket, CAPTURE_PATH, faults);
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`relay: listening on 0.0.0.0:${PORT} -> ${socket ? 'host read socket' : 'configured RPC'}`);
   });

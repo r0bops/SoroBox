@@ -1,6 +1,8 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 1a899d3..aab3c25 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -30,9 +30,9 @@
+@@ -30,9 +30,9 @@ server = ["dep:tokio", "dep:axum", "dep:tower-http", "dep:clap", "dep:env_logger
  # `recording_mode` is required for `invoke_host_function_in_recording_mode`,
  # the host primitive that powers `simulateTransaction`. The feature has no
  # transitive dep cost, just unlocks more code paths in env-host.
@@ -13,121 +15,377 @@
  stellar-strkey = "0.0.16"
  # Deterministic ed25519 keypair derivation for the pre-funded test
  # accounts the fork mints at build time. Used in `src/test_accounts.rs`.
---- a/src/source.rs
-+++ b/src/source.rs
-@@ -53,6 +53,7 @@
- /// `live_until` ledger hint from the RPC. Storing bytes (not a parsed
- /// `LedgerEntry` wrapped in `Rc`) is what gives the source its
- /// `Send + Sync` guarantee — see the module-level docs.
-+pub(crate) type ForkCache = BTreeMap<LedgerKey, Option<CachedBytes>>;
- type CachedBytes = (Vec<u8>, Option<u32>);
- 
- /// A [`SnapshotSource`] backed by a Soroban RPC + local cache.
-@@ -71,6 +72,7 @@
- /// `Rc` never escapes its caller's thread.
- pub struct RpcSnapshotSource {
-     cache: Mutex<BTreeMap<LedgerKey, Option<CachedBytes>>>,
-+    changes: Mutex<Vec<serde_json::Value>>,
-     client: Arc<RpcClient>,
-     fetch_count: AtomicU32,
-     fetch_mode: FetchMode,
-@@ -88,11 +90,31 @@
- };
- 
- impl RpcSnapshotSource {
-+    pub(crate) fn checkpoint(&self) -> Option<ForkCache> {
-+        let cache = self.cache.lock().ok()?;
-+        let size: usize = cache
-+            .iter()
-+            .map(|(k, v)| {
-+                k.to_xdr(Limits::none()).map_or(0, |b| b.len())
-+                    + v.as_ref().map_or(0, |(b, _)| b.len())
-+            })
-+            .sum();
-+        (cache.len() <= 20000 && size <= 16 * 1024 * 1024).then(|| cache.clone())
-+    }
-+    pub(crate) fn restore(&self, cache: &ForkCache) {
-+        *self.cache.lock().unwrap() = cache.clone();
-+        self.changes.lock().unwrap().clear();
-+    }
-+    pub(crate) fn last_changes(&self) -> Vec<serde_json::Value> {
-+        self.changes.lock().unwrap().clone()
-+    }
-+
-     /// Wrap the given RPC client. `Arc` so the source can be cloned cheaply
-     /// and shared with other harnesses (e.g. a pre-warmer).
-     pub fn new(client: Arc<RpcClient>) -> Self {
-         Self {
-             cache: Mutex::new(BTreeMap::new()),
-+            changes: Mutex::new(Vec::new()),
-             client,
-             fetch_count: AtomicU32::new(0),
-             fetch_mode: FetchMode::Strict,
-@@ -211,6 +233,16 @@
-         I: IntoIterator<Item = soroban_env_host::e2e_invoke::LedgerEntryChange>,
-     {
-         let mut cache = self.cache.lock().expect("cache mutex poisoned");
-+        use base64::{engine::general_purpose::STANDARD as B64, Engine};
-+        use sha2::{Digest, Sha256};
-+        let mut evidence_log = self.changes.lock().unwrap();
-+        evidence_log.clear();
-+        let evidence = |item: Option<&CachedBytes>| {
-+            item.map(|(b,ttl)| {
-+            serde_json::json!({"ttl":ttl, "xdr": if b.len()<=32768 {Some(B64.encode(b))} else {None},
-+                              "sha256":format!("{:x}",Sha256::digest(b))})
-+        })
-+        };
-         let mut applied: u32 = 0;
-         for change in changes {
-             if change.read_only {
-@@ -218,6 +250,8 @@
-             }
-             let key = LedgerKey::from_xdr(&change.encoded_key, Limits::none())
-                 .unwrap_or_else(|e| panic!("apply_changes: bad LedgerKey from host: {e}"));
-+            let before = cache.get(&key).and_then(|x| x.clone());
-+            let previous_key = key.clone();
-             match change.encoded_new_value {
-                 Some(bytes) => {
-                     let live_until = change.ttl_change.as_ref().map(|t| t.new_live_until_ledger);
-@@ -227,6 +261,11 @@
-                     cache.insert(key, None);
-                 }
-             }
-+            let after = cache.get(&previous_key).and_then(|v| v.as_ref());
-+            if before.as_ref() != after {
-+                evidence_log.push(serde_json::json!({"key":B64.encode(&change.encoded_key),
-+                    "before":evidence(before.as_ref()),"after":evidence(after)}));
+diff --git a/src/lib.rs b/src/lib.rs
+index c0ea8ea..59a8a49 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -754,6 +754,10 @@ impl ForkConfig {
+         // against lazily-fetched newer entries stay non-negative (see
+         // DEFAULT_FORK_TIME_BUFFER_SECONDS). `pinned_timestamp` overrides exactly.
+         let timestamp = self.pinned_timestamp.unwrap_or_else(|| {
++            // A dataset already pins every read to the same close time.
++            if std::env::var("SOROBOX_EXACT_HEIGHT").as_deref() == Ok("1") {
++                return latest.close_time;
 +            }
-             applied = applied.saturating_add(1);
-         }
-         applied
+             latest
+                 .close_time
+                 .saturating_add(DEFAULT_FORK_TIME_BUFFER_SECONDS)
+diff --git a/src/server/actor.rs b/src/server/actor.rs
+index 7aae34c..0902287 100644
 --- a/src/server/actor.rs
 +++ b/src/server/actor.rs
-@@ -56,6 +56,11 @@
+@@ -56,6 +56,12 @@ use crate::{ForkConfig, ForkError};
  /// command surface explicit and `Debug`-printable for tracing.
  #[derive(Debug)]
  pub(crate) enum Command {
 +    SoroBox {
 +        action: String,
 +        id: String,
++        data: serde_json::Value,
 +        reply: oneshot::Sender<serde_json::Value>,
 +    },
      /// Snapshot of network metadata captured at fork-build time. No
      /// upstream call.
      GetNetwork {
-@@ -371,8 +376,44 @@
+@@ -92,6 +98,8 @@ pub(crate) enum Command {
+     /// math centralised in the worker (where the live fee schedule
+     /// lives) rather than splitting it across handler and worker.
+     SimulateTransaction {
++        discover_auth: bool,
++        auth: Vec<SorobanAuthorizationEntry>,
+         host_function: HostFunction,
+         source_account: AccountId,
+         transaction_size_bytes: u32,
+@@ -110,6 +118,7 @@ pub(crate) enum Command {
+     /// Receipts are stored on the worker keyed by the SHA-256 of the
+     /// envelope; `GetTransaction` looks them up.
+     SendTransaction {
++        auth: Vec<SorobanAuthorizationEntry>,
+         envelope_bytes: Vec<u8>,
+         host_function: HostFunction,
+         source_account: AccountId,
+@@ -360,6 +369,235 @@ pub(crate) fn spawn(
+     (ActorHandle { tx }, ready_rx)
+ }
+
++fn encode_checkpoint(
++    entries: &[(Vec<u8>, Option<(Vec<u8>, Option<u32>)>)],
++    info: &soroban_env_host::ledger_info::LedgerInfo,
++    receipts: &HashMap<[u8; 32], TxReceipt>,
++) -> Option<serde_json::Value> {
++    use base64::{engine::general_purpose::STANDARD as B64, Engine};
++    if entries.len() > 20000 || receipts.len() > 2000 {
++        return None;
++    }
++    let mut total = 0usize;
++    let entry_rows: Vec<serde_json::Value> = entries
++        .iter()
++        .map(|(key, value)| {
++            total = total.saturating_add(key.len());
++            match value {
++                Some((bytes, ttl)) => {
++                    total = total.saturating_add(bytes.len());
++                    serde_json::json!({"key": B64.encode(key), "xdr": B64.encode(bytes), "ttl": ttl})
++                }
++                None => serde_json::json!({"key": B64.encode(key), "absent": true}),
++            }
++        })
++        .collect();
++    if total > 16 * 1024 * 1024 {
++        return None;
++    }
++    let receipt_rows: Vec<serde_json::Value> = receipts
++        .iter()
++        .map(|(hash, receipt)| {
++            let (ok, result_xdr, result_error) = match &receipt.result {
++                Ok(value) => (
++                    true,
++                    value.to_xdr(Limits::none()).ok().map(|b| B64.encode(b)),
++                    None,
++                ),
++                Err(message) => (false, None, Some(message.clone())),
++            };
++            serde_json::json!({
++                "hash": hex_encode(hash),
++                "ok": ok,
++                "resultXdr": result_xdr,
++                "resultError": result_error,
++                "envelope": B64.encode(&receipt.envelope_bytes),
++                "ledger": receipt.ledger,
++                "createdAt": receipt.created_at.to_string(),
++                "appliedChanges": receipt.applied_changes,
++            })
++        })
++        .collect();
++    Some(serde_json::json!({
++        "version": 2,
++        "ledger": {
++            "protocolVersion": info.protocol_version,
++            "sequenceNumber": info.sequence_number,
++            "timestamp": info.timestamp.to_string(),
++            "networkId": hex_encode(&info.network_id),
++            "baseReserve": info.base_reserve,
++            "minTempEntryTtl": info.min_temp_entry_ttl,
++            "minPersistentEntryTtl": info.min_persistent_entry_ttl,
++            "maxEntryTtl": info.max_entry_ttl,
++        },
++        "entries": entry_rows,
++        "receipts": receipt_rows,
++    }))
++}
++
++fn decode_hex32(raw: &str) -> std::result::Result<[u8; 32], String> {
++    if raw.len() != 64 || !raw.bytes().all(|b| b.is_ascii_hexdigit()) {
++        return Err("expected 32-byte hex value".to_string());
++    }
++    let mut out = [0u8; 32];
++    for (i, chunk) in raw.as_bytes().chunks(2).enumerate() {
++        out[i] = u8::from_str_radix(std::str::from_utf8(chunk).unwrap(), 16)
++            .map_err(|_| "invalid hex".to_string())?;
++    }
++    Ok(out)
++}
++
++type DecodedCheckpoint = (
++    Vec<(Vec<u8>, Option<(Vec<u8>, Option<u32>)>)>,
++    soroban_env_host::ledger_info::LedgerInfo,
++    HashMap<[u8; 32], TxReceipt>,
++);
++
++fn decode_checkpoint(raw: &serde_json::Value) -> std::result::Result<DecodedCheckpoint, String> {
++    use base64::{engine::general_purpose::STANDARD as B64, Engine};
++    let obj = raw
++        .as_object()
++        .ok_or_else(|| "checkpoint must be an object".to_string())?;
++    if obj.get("version").and_then(|v| v.as_u64()) != Some(2) {
++        return Err("unsupported checkpoint version".to_string());
++    }
++    let ledger = obj
++        .get("ledger")
++        .and_then(|v| v.as_object())
++        .ok_or_else(|| "missing ledger metadata".to_string())?;
++    let u32_field = |name: &str| -> std::result::Result<u32, String> {
++        ledger
++            .get(name)
++            .and_then(|v| v.as_u64())
++            .and_then(|v| u32::try_from(v).ok())
++            .ok_or_else(|| format!("invalid ledger field {name}"))
++    };
++    let u64_field = |name: &str| -> std::result::Result<u64, String> {
++        ledger
++            .get(name)
++            .and_then(|v| v.as_str())
++            .and_then(|v| v.parse::<u64>().ok())
++            .ok_or_else(|| format!("invalid ledger field {name}"))
++    };
++    let network = ledger
++        .get("networkId")
++        .and_then(|v| v.as_str())
++        .map(decode_hex32)
++        .transpose()?
++        .ok_or_else(|| "missing network id".to_string())?;
++    let info = soroban_env_host::ledger_info::LedgerInfo {
++        protocol_version: u32_field("protocolVersion")?,
++        sequence_number: u32_field("sequenceNumber")?,
++        timestamp: u64_field("timestamp")?,
++        network_id: network,
++        base_reserve: u32_field("baseReserve")?,
++        min_temp_entry_ttl: u32_field("minTempEntryTtl")?,
++        min_persistent_entry_ttl: u32_field("minPersistentEntryTtl")?,
++        max_entry_ttl: u32_field("maxEntryTtl")?,
++    };
++    let entry_rows = obj
++        .get("entries")
++        .and_then(|v| v.as_array())
++        .ok_or_else(|| "missing checkpoint entries".to_string())?;
++    if entry_rows.len() > 20000 {
++        return Err("checkpoint exceeds 20000 entries".to_string());
++    }
++    let mut entries = Vec::with_capacity(entry_rows.len());
++    for row in entry_rows {
++        let key = row
++            .get("key")
++            .and_then(|v| v.as_str())
++            .ok_or_else(|| "entry is missing key".to_string())?;
++        let key = B64
++            .decode(key)
++            .map_err(|e| format!("invalid entry key: {e}"))?;
++        let value = if row.get("absent").and_then(|v| v.as_bool()) == Some(true) {
++            None
++        } else {
++            let xdr = row
++                .get("xdr")
++                .and_then(|v| v.as_str())
++                .ok_or_else(|| "entry is missing xdr".to_string())?;
++            let bytes = B64
++                .decode(xdr)
++                .map_err(|e| format!("invalid entry xdr: {e}"))?;
++            let ttl = match row.get("ttl") {
++                Some(serde_json::Value::Null) | None => None,
++                Some(v) => Some(
++                    v.as_u64()
++                        .and_then(|v| u32::try_from(v).ok())
++                        .ok_or_else(|| "invalid entry ttl".to_string())?,
++                ),
++            };
++            Some((bytes, ttl))
++        };
++        entries.push((key, value));
++    }
++    let mut receipts = HashMap::new();
++    if let Some(rows) = obj.get("receipts").and_then(|v| v.as_array()) {
++        if rows.len() > 2000 {
++            return Err("checkpoint exceeds 2000 receipts".to_string());
++        }
++        for row in rows {
++            let hash = decode_hex32(
++                row.get("hash")
++                    .and_then(|v| v.as_str())
++                    .ok_or_else(|| "receipt is missing hash".to_string())?,
++            )?;
++            let envelope = B64
++                .decode(
++                    row.get("envelope")
++                        .and_then(|v| v.as_str())
++                        .ok_or_else(|| "receipt is missing envelope".to_string())?,
++                )
++                .map_err(|e| format!("invalid receipt envelope: {e}"))?;
++            let result = if row.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
++                let value_xdr = row
++                    .get("resultXdr")
++                    .and_then(|v| v.as_str())
++                    .ok_or_else(|| "successful receipt is missing result".to_string())?;
++                let value_bytes = B64
++                    .decode(value_xdr)
++                    .map_err(|e| format!("invalid receipt result: {e}"))?;
++                Ok(ScVal::from_xdr(&value_bytes, Limits::none())
++                    .map_err(|e| format!("invalid receipt result xdr: {e}"))?)
++            } else {
++                Err(row
++                    .get("resultError")
++                    .and_then(|v| v.as_str())
++                    .unwrap_or("checkpointed failure")
++                    .to_string())
++            };
++            let ledger = row
++                .get("ledger")
++                .and_then(|v| v.as_u64())
++                .and_then(|v| u32::try_from(v).ok())
++                .ok_or_else(|| "invalid receipt ledger".to_string())?;
++            let created_at = row
++                .get("createdAt")
++                .and_then(|v| v.as_str())
++                .and_then(|v| v.parse::<u64>().ok())
++                .ok_or_else(|| "invalid receipt createdAt".to_string())?;
++            let applied_changes = row
++                .get("appliedChanges")
++                .and_then(|v| v.as_u64())
++                .and_then(|v| u32::try_from(v).ok())
++                .ok_or_else(|| "invalid receipt appliedChanges".to_string())?;
++            receipts.insert(
++                hash,
++                TxReceipt {
++                    result,
++                    envelope_bytes: envelope,
++                    ledger,
++                    created_at,
++                    applied_changes,
++                },
++            );
++        }
++    }
++    Ok((entries, info, receipts))
++}
++
+ /// Main loop. Pulls commands from the channel, dispatches, sends
+ /// replies. Exits when the channel closes (all senders dropped =
+ /// server shutting down).
+@@ -371,8 +609,166 @@ fn worker_loop(env: crate::ForkedEnv, mut rx: mpsc::Receiver<Command>) {
      // don't have to make `TxReceipt: Send` or wrap in Arc/Mutex.
      let mut receipts: HashMap<[u8; 32], TxReceipt> = HashMap::new();
- 
+
 +    use soroban_sdk::testutils::Ledger as _;
++    env.snapshot_source().set_sequence(env.ledger_sequence());
 +    let mut checkpoints = HashMap::new();
      while let Some(cmd) = rx.blocking_recv() {
          match cmd {
-+            Command::SoroBox { action, id, reply } => {
++            Command::SoroBox {
++                action,
++                id,
++                data,
++                reply,
++            } => {
 +                use serde_json::json;
 +                let source = env.snapshot_source();
 +                let value = match action.as_str() {
-+                    "features" => json!({"version":1, "signed":signed()}),
++                    "features" => json!({
++                        "version":2,
++                        "signed":signed(),
++                        "capabilities":{
++                            "protocol":env.protocol_version(),
++                            "stateModes":["live-lazy","private-overlay","restorable-checkpoint","offline-fixture"],
++                            "snapshots":{
++                                "inMemoryLimit":4,
++                                "maxEntries":20000,
++                                "maxBytes":16777216,
++                                "export":true,
++                                "import":true,
++                                "branches":false
++                            },
++                            "overrides":{
++                                "storage":true,
++                                "nativeBalance":true,
++                                "creditTrustline":true,
++                                "tokenBalance":true,
++                                "code":false
++                            },
++                            "clock":{
++                                "relativeAdvance":true,
++                                "absoluteTarget":false,
++                                "readEffectiveTime":true
++                            },
++                            "ttl":{
++                                "metadata":true,
++                                "expiryEnforcement":true,
++                                "extension":true,
++                                "restoration":true
++                            },
++                            "tracing":{
++                                "mode":"events_only",
++                                "nestedCalls":true,
++                                "events":true,
++                                "authEntries":true,
++                                "resources":true
++                            },
++                            "authorizationModes":if signed(){json!(["verified-signatures"])}else{json!(["trusted-local"])},
++                            "admission":{
++                                "addressCredentials":signed() && std::env::var_os("SOROBOX_SIGNER_POLICY").is_none() && std::env::var_os("SOROBOX_COSIGNER").is_none(),
++                                "envelope":if signed() && std::env::var_os("SOROBOX_SIGNER_POLICY").is_some(){json!("weighted-source")}else if signed() && std::env::var_os("SOROBOX_COSIGNER").is_some(){json!("source-and-cosigner")}else{json!("single-source-only")},
++                                "thresholds":signed() && std::env::var_os("SOROBOX_SIGNER_POLICY").is_some(),
++                                "multipleSigners":signed() && (std::env::var_os("SOROBOX_COSIGNER").is_some() || std::env::var_os("SOROBOX_SIGNER_POLICY").is_some()),
++                                "customWalletCredentials":signed() && std::env::var_os("SOROBOX_SIGNER_POLICY").is_none() && std::env::var_os("SOROBOX_COSIGNER").is_none()
++                            }
++                        }
++                    }),
++                    "previewRent" if env.protocol_version() == 30 => data["liveUntil"]
++                        .as_u64()
++                        .and_then(|v| u32::try_from(v).ok())
++                        .and_then(|target| {
++                            source.preview_rent(&id, target, env.env().ledger().get().max_entry_ttl)
++                        })
++                        .unwrap_or_else(|| json!({"ok":false,"error":"Rent estimate unavailable"})),
++                    "lifetimes" | "extendEntry" | "restoreEntry" => {
++                        let target = data["liveUntil"]
++                            .as_u64()
++                            .and_then(|v| u32::try_from(v).ok())
++                            .unwrap_or(0);
++                        source.lifetime(
++                            &action,
++                            &id,
++                            target,
++                            env.env().ledger().get().max_entry_ttl,
++                        )
++                    }
 +                    "changes" => json!({"changes":source.last_changes()}),
 +                    "save"
 +                        if checkpoints.len() < 4
@@ -146,13 +404,62 @@
 +                        if let Some((cache, info, old)) = checkpoints.get(&id) {
 +                            source.restore(cache);
 +                            env.env().ledger().set(info.clone());
++                            env.snapshot_source().set_sequence(env.ledger_sequence());
 +                            receipts = old.clone();
-+                            json!({"ok":true})
++                            json!({"ok":true,"sequence":env.ledger_sequence(),"timestamp":env.ledger_close_time().to_string()})
 +                        } else {
 +                            json!({"ok":false})
 +                        }
 +                    }
 +                    "delete" => json!({"ok":checkpoints.remove(&id).is_some()}),
++                    "export" => {
++                        let exported = if id.is_empty() {
++                            Some((env.env().ledger().get(), receipts.clone()))
++                        } else {
++                            checkpoints
++                                .get(&id)
++                                .map(|(_, info, old)| (info.clone(), old.clone()))
++                        };
++                        match exported.and_then(|(info, map)| {
++                            source
++                                .export_entries()
++                                .and_then(|entries| encode_checkpoint(&entries, &info, &map))
++                        }) {
++                            Some(checkpoint) => json!({"ok":true,"checkpoint":checkpoint}),
++                            None => {
++                                json!({"ok":false,"error":"checkpoint unavailable or exceeds bounds"})
++                            }
++                        }
++                    }
++                    "deleteEntry" => {
++                        use base64::{engine::general_purpose::STANDARD as B64, Engine};
++                        let raw = data.get("key").and_then(|v| v.as_str()).unwrap_or("");
++                        match B64.decode(raw) {
++                            Ok(bytes) => match source.delete_entry(&bytes) {
++                                Ok(()) => json!({"ok":true}),
++                                Err(error) => json!({"ok":false,"error":error}),
++                            },
++                            Err(_) => json!({"ok":false,"error":"invalid base64 key"}),
++                        }
++                    }
++                    "import" => {
++                        let raw = data
++                            .get("checkpoint")
++                            .cloned()
++                            .unwrap_or(serde_json::Value::Null);
++                        match decode_checkpoint(&raw) {
++                            Ok((entries, info, old)) => match source.import_entries(entries) {
++                                Ok(()) => {
++                                    env.env().ledger().set(info);
++                                    env.snapshot_source().set_sequence(env.ledger_sequence());
++                                    receipts = old;
++                                    json!({"ok":true,"sequence":env.ledger_sequence(),"timestamp":env.ledger_close_time().to_string()})
++                                }
++                                Err(error) => json!({"ok":false,"error":error}),
++                            },
++                            Err(error) => json!({"ok":false,"error":error}),
++                        }
++                    }
 +                    _ => json!({"ok":false}),
 +                };
 +                let _ = reply.send(value);
@@ -160,25 +467,107 @@
              Command::GetNetwork { reply } => {
                  let passphrase = env
                      .passphrase()
-@@ -494,7 +535,7 @@
+@@ -413,6 +809,8 @@ fn worker_loop(env: crate::ForkedEnv, mut rx: mpsc::Receiver<Command>) {
+                 });
+             }
+             Command::SimulateTransaction {
++                discover_auth,
++                auth,
+                 host_function,
+                 source_account,
+                 transaction_size_bytes,
+@@ -423,16 +821,19 @@ fn worker_loop(env: crate::ForkedEnv, mut rx: mpsc::Receiver<Command>) {
+                     host_function,
+                     source_account,
+                     transaction_size_bytes,
++                    discover_auth,
++                    auth,
+                 ));
+             }
+             Command::SendTransaction {
++                auth,
+                 envelope_bytes,
+                 host_function,
+                 source_account,
+                 reply,
+             } => {
+                 let send_reply =
+-                    send_transaction(&env, envelope_bytes, host_function, source_account);
++                    send_transaction(&env, envelope_bytes, host_function, source_account, auth);
+                 receipts.insert(send_reply.hash, send_reply.receipt.clone());
+                 let _ = reply.send(send_reply);
+             }
+@@ -445,6 +846,22 @@ fn worker_loop(env: crate::ForkedEnv, mut rx: mpsc::Receiver<Command>) {
+                 live_until,
+                 reply,
+             } => {
++                let info = env.env().ledger().get();
++                let live_until = live_until.or_else(|| {
++                    let ttl = match &key {
++                        LedgerKey::ContractData(d)
++                            if d.durability
++                                == soroban_env_host::xdr::ContractDataDurability::Temporary =>
++                        {
++                            info.min_temp_entry_ttl
++                        }
++                        LedgerKey::ContractData(_) | LedgerKey::ContractCode(_) => {
++                            info.min_persistent_entry_ttl
++                        }
++                        _ => return None,
++                    };
++                    Some(info.sequence_number.saturating_add(ttl.saturating_sub(1)))
++                });
+                 env.snapshot_source().set_entry(key, entry, live_until);
+                 let _ = reply.send(());
+             }
+@@ -458,6 +875,7 @@ fn worker_loop(env: crate::ForkedEnv, mut rx: mpsc::Receiver<Command>) {
+                 // accessors read straight from there, so subsequent
+                 // `getLatestLedger` calls reflect the new values.
+                 env.warp(ledgers, timestamp_advance_seconds);
++                env.snapshot_source().set_sequence(env.ledger_sequence());
+                 let _ = reply.send(CloseLedgersReply {
+                     new_sequence: env.ledger_sequence(),
+                     new_close_time: env.ledger_close_time(),
+@@ -482,6 +900,8 @@ fn simulate_transaction(
+     host_function: HostFunction,
+     source_account: AccountId,
+     transaction_size_bytes: u32,
++    discover_auth: bool,
++    auth: Vec<SorobanAuthorizationEntry>,
+ ) -> SimulationReply {
+     use soroban_sdk::testutils::Ledger as _;
+
+@@ -494,7 +914,12 @@ fn simulate_transaction(
      // non-root authorizations (per the host's terminology). Callers
      // who want to enforce specific signed entries can use
      // `sendTransaction` in v0.6 with explicit auth.
 -    let auth_mode = RecordingInvocationAuthMode::Recording(false);
-+    let auth_mode = authorization(env, &host_function, &source_account);
- 
++    // Discovery is only available to the non-persisting preflight.
++    let auth_mode = if discover_auth {
++        RecordingInvocationAuthMode::recording(false, false)
++    } else {
++        authorization(env, &host_function, &source_account, auth)
++    };
+
      let mut diagnostic_events: Vec<DiagnosticEvent> = Vec::new();
      let result = invoke_host_function_in_recording_mode(
-@@ -578,7 +619,7 @@
+@@ -572,13 +997,14 @@ fn send_transaction(
+     envelope_bytes: Vec<u8>,
+     host_function: HostFunction,
+     source_account: AccountId,
++    auth: Vec<SorobanAuthorizationEntry>,
+ ) -> SendReply {
+     use soroban_sdk::testutils::Ledger as _;
+
      let snapshot_source: Rc<dyn SnapshotSource> = env.snapshot_source().clone();
      let ledger_info = env.env().ledger().get();
      let budget = Budget::default();
 -    let auth_mode = RecordingInvocationAuthMode::Recording(false);
-+    let auth_mode = authorization(env, &host_function, &source_account);
- 
++    let auth_mode = authorization(env, &host_function, &source_account, auth);
+
      let mut diagnostic_events: Vec<DiagnosticEvent> = Vec::new();
      let invoke_result = invoke_host_function_in_recording_mode(
-@@ -667,7 +708,10 @@
+@@ -667,7 +1093,10 @@ fn send_transaction(
  /// matters because clients build their own hash from the envelope
  /// they sent and use it as the lookup key. A raw envelope hash would
  /// be internally consistent but invisible to those clients.
@@ -190,7 +579,7 @@
      let envelope = TransactionEnvelope::from_xdr(envelope_bytes, Limits::none())
          .map_err(|e| format!("envelope decode for hash: {e}"))?;
      let tagged = match envelope {
-@@ -820,3 +864,62 @@
+@@ -820,3 +1249,68 @@ fn hex_encode(bytes: &[u8]) -> String {
      }
      s
  }
@@ -206,12 +595,18 @@
 +    env: &crate::ForkedEnv,
 +    function: &HostFunction,
 +    source: &AccountId,
++    supplied: Vec<SorobanAuthorizationEntry>,
 +) -> RecordingInvocationAuthMode {
 +    use soroban_env_host::xdr::SorobanCredentials;
 +    use soroban_sdk::testutils::Ledger as _;
 +    let recording = RecordingInvocationAuthMode::recording(false, false);
 +    if !signed() {
 +        return recording;
++    }
++    // When scoped credentials are supplied, the host checks their payload,
++    // nonce, expiration, signatures and invocation tree in enforcing mode.
++    if !supplied.is_empty() {
++        return RecordingInvocationAuthMode::Enforcing(supplied);
 +    }
 +    let rec = invoke_host_function_in_recording_mode(
 +        &Budget::default(),
@@ -253,25 +648,63 @@
 +        .unwrap_or_default();
 +    RecordingInvocationAuthMode::Enforcing(authorized)
 +}
+diff --git a/src/server/handlers.rs b/src/server/handlers.rs
+index a6478dd..6ddf580 100644
 --- a/src/server/handlers.rs
 +++ b/src/server/handlers.rs
-@@ -76,6 +76,15 @@
+@@ -76,6 +76,25 @@ async fn dispatch(
      req: &JsonRpcRequest,
  ) -> Result<serde_json::Value, JsonRpcError> {
      match req.method.as_str() {
 +        "soroboxState" => {
 +            let action = req.params["action"].as_str().unwrap_or("").to_owned();
 +            let id = req.params["id"].as_str().unwrap_or("").to_owned();
++            let data = req
++                .params
++                .get("data")
++                .cloned()
++                .unwrap_or(serde_json::Value::Null);
 +            state
 +                .actor
-+                .send(|reply| Command::SoroBox { action, id, reply })
++                .send(|reply| Command::SoroBox {
++                    action,
++                    id,
++                    data,
++                    reply,
++                })
 +                .await
 +                .map_err(|e| JsonRpcError::internal_error(e.to_string()))
 +        }
          "getHealth" => handle_get_health(state).await,
          "getVersionInfo" => handle_get_version_info(state).await,
          "getNetwork" => handle_get_network(state).await,
-@@ -355,6 +364,34 @@
+@@ -299,11 +318,16 @@ async fn handle_simulate_transaction(
+     // Extract the host function and source account. Only single-op
+     // InvokeHostFunction transactions are supported in v0.5; classic
+     // operations and multi-op envelopes get a clear `invalid_params`.
+-    let (host_function, source_account) = extract_invoke_op(&envelope)?;
++    let (host_function, source_account, auth) = extract_invoke_op(&envelope)?;
+
+     let reply = state
+         .actor
+         .send(|tx| Command::SimulateTransaction {
++            discover_auth: params
++                .get("soroboxDiscoverAuth")
++                .and_then(|v| v.as_bool())
++                .unwrap_or(false),
++            auth,
+             host_function,
+             source_account,
+             transaction_size_bytes,
+@@ -325,6 +349,7 @@ fn extract_invoke_op(
+     (
+         soroban_env_host::xdr::HostFunction,
+         soroban_env_host::xdr::AccountId,
++        Vec<soroban_env_host::xdr::SorobanAuthorizationEntry>,
+     ),
+     JsonRpcError,
+ > {
+@@ -355,6 +380,115 @@ fn extract_invoke_op(
          )));
      }
      let op: &Operation = &operations[0];
@@ -289,7 +722,12 @@
 +        let MuxedAccount::Ed25519(key) = &source else {
 +            return Err(invalid());
 +        };
-+        if op.source_account.is_some() || v1.signatures.len() != 1 {
++        let cosigner = std::env::var("SOROBOX_COSIGNER").ok();
++        let policy = std::env::var("SOROBOX_SIGNER_POLICY").ok();
++        if op.source_account.is_some()
++            || v1.signatures.is_empty()
++            || (policy.is_none() && v1.signatures.len() != 1 + usize::from(cosigner.is_some()))
++        {
 +            return Err(invalid());
 +        }
 +        let network = Sha256::digest(b"Test SDF Network ; September 2015").into();
@@ -302,7 +740,645 @@
 +            .map_err(|_| invalid())?
 +            .verify_strict(&hash, &sig)
 +            .map_err(|_| invalid())?;
++        // Worker-scoped envelope admission. Only the pinned public keys are
++        // accepted, and each verified key contributes weight at most once.
++        if let Some(policy) = policy {
++            #[derive(serde::Deserialize)]
++            struct Cosigner {
++                public: String,
++                weight: u8,
++            }
++            #[derive(serde::Deserialize)]
++            #[serde(rename_all = "camelCase")]
++            struct Policy {
++                source_weight: u8,
++                threshold: u8,
++                cosigners: Vec<Cosigner>,
++            }
++            let policy: Policy = serde_json::from_str(&policy).map_err(|_| invalid())?;
++            if cosigner.is_some()
++                || policy.source_weight == 0
++                || policy.threshold <= policy.source_weight
++                || policy.cosigners.is_empty()
++                || policy.cosigners.len() > 4
++                || v1.signatures.len() > policy.cosigners.len() + 1
++            {
++                return Err(invalid());
++            }
++            let mut pinned = Vec::new();
++            for other in policy.cosigners {
++                let raw = stellar_strkey::ed25519::PublicKey::from_string(&other.public)
++                    .map_err(|_| invalid())?
++                    .0;
++                if raw == key.0
++                    || other.weight == 0
++                    || pinned
++                        .iter()
++                        .any(|(k, _): &(VerifyingKey, u8)| k.as_bytes() == &raw)
++                {
++                    return Err(invalid());
++                }
++                pinned.push((
++                    VerifyingKey::from_bytes(&raw).map_err(|_| invalid())?,
++                    other.weight,
++                ));
++            }
++            let mut weight = u16::from(policy.source_weight);
++            for item in v1.signatures.iter().skip(1) {
++                let sig =
++                    Signature::from_slice(item.signature.as_slice()).map_err(|_| invalid())?;
++                let index = pinned
++                    .iter()
++                    .position(|(k, _)| k.verify_strict(&hash, &sig).is_ok())
++                    .ok_or_else(invalid)?;
++                weight += u16::from(pinned.swap_remove(index).1);
++            }
++            if weight < u16::from(policy.threshold) {
++                return Err(JsonRpcError::invalid_params(format!(
++                    "SoroBox authorization: insufficient signer weight {weight}, required {}",
++                    policy.threshold
++                )));
++            }
++        }
++        // Optional private two-of-two policy. The second public key is
++        // pinned at worker launch and cannot be supplied by the envelope.
++        if let Some(other) = cosigner {
++            let raw = stellar_strkey::ed25519::PublicKey::from_string(&other)
++                .map_err(|_| invalid())?
++                .0;
++            if raw == key.0 {
++                return Err(invalid());
++            }
++            let sig = Signature::from_slice(v1.signatures[1].signature.as_slice())
++                .map_err(|_| invalid())?;
++            VerifyingKey::from_bytes(&raw)
++                .map_err(|_| invalid())?
++                .verify_strict(&hash, &sig)
++                .map_err(|_| invalid())?;
++        }
 +    }
- 
+
      let invoke_op = match &op.body {
          OperationBody::InvokeHostFunction(ihf) => ihf,
+@@ -377,7 +511,11 @@ fn extract_invoke_op(
+         ),
+     };
+
+-    Ok((invoke_op.host_function.clone(), source_account))
++    Ok((
++        invoke_op.host_function.clone(),
++        source_account,
++        invoke_op.auth.to_vec(),
++    ))
+ }
+
+ /// Take a worker-side `SimulationReply` and wire-encode it as the
+@@ -394,7 +532,13 @@ fn encode_simulation_reply(reply: SimulationReply) -> Result<serde_json::Value,
+             let body = SimulateTransactionResponse {
+                 transaction_data: None,
+                 min_resource_fee: None,
+-                events: None,
++                events: Some(
++                    reply
++                        .diagnostic_events
++                        .into_iter()
++                        .filter_map(|de| de.to_xdr(Limits::none()).ok().map(|b| BASE64.encode(b)))
++                        .collect(),
++                ),
+                 results: None,
+                 cost: None,
+                 latest_ledger,
+@@ -492,12 +636,13 @@ async fn handle_send_transaction(
+         soroban_env_host::xdr::TransactionEnvelope::from_xdr(&envelope_bytes, Limits::none())
+             .map_err(|e| JsonRpcError::invalid_params(format!("transaction: XDR decode: {e}")))?;
+
+-    let (host_function, source_account) = extract_invoke_op(&envelope)?;
++    let (host_function, source_account, auth) = extract_invoke_op(&envelope)?;
+     let envelope_b64 = parsed.transaction.clone();
+
+     let send_reply = state
+         .actor
+         .send(|tx| Command::SendTransaction {
++            auth,
+             envelope_bytes,
+             host_function,
+             source_account,
+@@ -1031,7 +1176,7 @@ async fn handle_fork_set_balance(
+     let existing_entry = existing.entries.into_iter().next().flatten();
+
+     // ---- Build the new entry: RMW if exists, default if not ----
+-    let new_entry = match (asset_wire, existing_entry, trustline_asset_for_create) {
++    let mut new_entry = match (asset_wire, existing_entry, trustline_asset_for_create) {
+         // Native, exists: RMW the AccountEntry's balance.
+         (AssetWire::Native(_), Some((_, mut entry, _)), _) => {
+             match &mut entry.data {
+@@ -1059,7 +1204,7 @@ async fn handle_fork_set_balance(
+                 inflation_dest: None,
+                 flags: 0,
+                 home_domain: Default::default(),
+-                thresholds: Thresholds([1, 0, 0, 0]),
++                thresholds: Thresholds([1, 1, 1, 1]),
+                 signers: Default::default(),
+                 ext: AccountEntryExt::V0,
+             }),
+@@ -1106,6 +1251,24 @@ async fn handle_fork_set_balance(
+         }
+     };
+
++    // A private fixture can set authorization independently of its starting
++    // balance. Preserve clawback and other flags outside the auth mask.
++    if let LedgerEntryData::Trustline(line) = &mut new_entry.data {
++        if let Some(limit) = parsed.credit_limit {
++            line.limit = limit
++                .parse::<i64>()
++                .map_err(|_| JsonRpcError::invalid_params("invalid credit limit"))?;
++        }
++        if line.limit <= 0 || amount < 0 || amount > line.limit {
++            return Err(JsonRpcError::invalid_params(
++                "invalid private trustline balance or limit",
++            ));
++        }
++        if let Some(authorized) = parsed.authorized {
++            line.flags = (line.flags & !3) | u32::from(authorized);
++        }
++    }
++
+     state
+         .actor
+         .send(|tx| Command::SetLedgerEntry {
+@@ -1196,6 +1359,8 @@ async fn handle_set_token_balance(
+         .actor
+         .send(|tx| Command::SimulateTransaction {
+             host_function: balance_fn,
++            auth: Vec::new(),
++            discover_auth: false,
+             source_account: zero_source.clone(),
+             // We don't care about the fee number for our internal
+             // call — the wire response doesn't surface it.
+@@ -1302,6 +1467,7 @@ async fn handle_set_token_balance(
+         .send(|tx| Command::SendTransaction {
+             envelope_bytes,
+             host_function: mutate_fn,
++            auth: Vec::new(),
+             source_account: zero_source,
+             reply: tx,
+         })
+diff --git a/src/server/types.rs b/src/server/types.rs
+index fc8e984..62f702e 100644
+--- a/src/server/types.rs
++++ b/src/server/types.rs
+@@ -527,6 +527,8 @@ pub(crate) struct SetCodeResponse {
+ #[derive(Debug, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ pub(crate) struct SetBalanceParams {
++    pub(crate) credit_limit: Option<String>,
++    pub(crate) authorized: Option<bool>,
+     pub(crate) account: String,
+     pub(crate) amount: String,
+     #[serde(default)]
+diff --git a/src/source.rs b/src/source.rs
+index 3639211..a6bcc3b 100644
+--- a/src/source.rs
++++ b/src/source.rs
+@@ -53,6 +53,7 @@ pub enum FetchMode {
+ /// `live_until` ledger hint from the RPC. Storing bytes (not a parsed
+ /// `LedgerEntry` wrapped in `Rc`) is what gives the source its
+ /// `Send + Sync` guarantee — see the module-level docs.
++pub(crate) type ForkCache = BTreeMap<LedgerKey, Option<CachedBytes>>;
+ type CachedBytes = (Vec<u8>, Option<u32>);
+
+ /// A [`SnapshotSource`] backed by a Soroban RPC + local cache.
+@@ -71,7 +72,9 @@ type CachedBytes = (Vec<u8>, Option<u32>);
+ /// `Rc` never escapes its caller's thread.
+ pub struct RpcSnapshotSource {
+     cache: Mutex<BTreeMap<LedgerKey, Option<CachedBytes>>>,
++    changes: Mutex<Vec<serde_json::Value>>,
+     client: Arc<RpcClient>,
++    sequence: AtomicU32,
+     fetch_count: AtomicU32,
+     fetch_mode: FetchMode,
+ }
+@@ -88,12 +91,317 @@ const _: fn() = || {
+ };
+
+ impl RpcSnapshotSource {
++    // A temporary value is permanently discarded after its last live ledger.
++    // Persistent bytes stay in the private checkpoint cache until restored.
++    pub(crate) fn set_sequence(&self, sequence: u32) {
++        self.sequence.store(sequence, Ordering::Relaxed);
++        let mut cache = self.cache.lock().unwrap();
++        for (key, value) in cache.iter_mut() {
++            if matches!(key, LedgerKey::ContractData(d) if d.durability == ContractDataDurability::Temporary)
++                && matches!(value, Some((_, Some(last))) if *last < sequence)
++            {
++                *value = None;
++            }
++        }
++    }
++
++    /// Estimate one live ContractData entry with unchanged value and XDR size.
++    /// The cache contains full LedgerEntry XDR. Code needs a separate in-memory
++    /// size model, and restoration involves extra charges, so exclude both.
++    pub(crate) fn preview_rent(
++        &self,
++        id: &str,
++        target: u32,
++        max_ttl: u32,
++    ) -> Option<serde_json::Value> {
++        use sha2::{Digest, Sha256};
++        use soroban_env_host::fees::{
++            compute_rent_fee, compute_rent_write_fee_per_1kb, LedgerEntryRentChange,
++            RentFeeConfiguration, RentWriteFeeConfiguration,
++        };
++        use soroban_env_host::xdr::{
++            ConfigSettingEntry as Setting, ConfigSettingId as Id, LedgerKeyConfigSetting,
++        };
++
++        let sequence = self.sequence.load(Ordering::Relaxed);
++        let extended_ttl = target.checked_sub(sequence)?;
++        if extended_ttl >= max_ttl {
++            return None;
++        }
++        let (persistent, size, before) = {
++            let cache = self.cache.lock().ok()?;
++            cache.iter().find_map(|(key, entry)| {
++                let LedgerKey::ContractData(d) = key else {
++                    return None;
++                };
++                let (bytes, Some(last)) = entry.as_ref()? else {
++                    return None;
++                };
++                if *last < sequence || *last >= target {
++                    return None;
++                }
++                let hash = format!("{:x}", Sha256::digest(key.to_xdr(Limits::none()).ok()?));
++                if hash != id {
++                    return None;
++                }
++                let parsed = LedgerEntry::from_xdr(bytes, Limits::none()).ok()?;
++                let LedgerEntryData::ContractData(data) = parsed.data else {
++                    return None;
++                };
++                if data.durability != d.durability || data.key != d.key || data.contract != d.contract {
++                    return None;
++                }
++                Some((
++                    d.durability == ContractDataDurability::Persistent,
++                    u32::try_from(bytes.len()).ok()?,
++                    *last,
++                ))
++            })?
++        };
++
++        // Fetch all four settings together via the worker's read-only relay.
++        // Avoid changing the snapshot cache or holding its lock over network I/O.
++        let keys = [
++            Id::ContractLedgerCostV0,
++            Id::ContractLedgerCostExtV0,
++            Id::StateArchival,
++            Id::LiveSorobanStateSizeWindow,
++        ]
++        .map(|config_setting_id| {
++            LedgerKey::ConfigSetting(LedgerKeyConfigSetting { config_setting_id })
++        });
++        let settings = self.client.fetch_entries(&keys).ok()?;
++        if settings.len() != keys.len() {
++            return None;
++        }
++        let (mut base, mut ext, mut rates, mut samples) = (None, None, None, None);
++        for fetched in &settings {
++            let LedgerEntryData::ConfigSetting(setting) = &fetched.entry.data else {
++                return None;
++            };
++            match setting {
++                Setting::ContractLedgerCostV0(v) => base = Some(v),
++                Setting::ContractLedgerCostExtV0(v) => ext = Some(v),
++                Setting::StateArchival(v) => rates = Some(v),
++                Setting::LiveSorobanStateSizeWindow(v) => samples = Some(v),
++                _ => return None,
++            }
++        }
++        let (base, ext, rates, samples) = (base?, ext?, rates?, samples?);
++        if samples.is_empty()
++            || samples.len() != rates.live_soroban_state_size_window_sample_size as usize
++            || extended_ttl >= rates.max_entry_ttl
++            || rates.persistent_rent_rate_denominator <= 0
++            || rates.temp_rent_rate_denominator <= 0
++            || base.soroban_state_target_size_bytes <= 0
++            || base.fee_write_ledger_entry < 0
++            || ext.fee_write1_kb < 0
++        {
++            return None;
++        }
++        let mean = samples.iter().map(|s| u128::from(*s)).sum::<u128>() / (samples.len() as u128);
++        let fee_per_rent_1kb = compute_rent_write_fee_per_1kb(
++            i64::try_from(mean).ok()?,
++            &RentWriteFeeConfiguration {
++                state_target_size_bytes: base.soroban_state_target_size_bytes,
++                rent_fee_1kb_state_size_low: base.rent_fee1_kb_soroban_state_size_low,
++                rent_fee_1kb_state_size_high: base.rent_fee1_kb_soroban_state_size_high,
++                state_size_rent_fee_growth_factor: base.soroban_state_rent_fee_growth_factor,
++            },
++        );
++        let config = RentFeeConfiguration {
++            fee_per_write_1kb: ext.fee_write1_kb,
++            fee_per_rent_1kb,
++            fee_per_write_entry: base.fee_write_ledger_entry,
++            persistent_rent_rate_denominator: rates.persistent_rent_rate_denominator,
++            temporary_rent_rate_denominator: rates.temp_rent_rate_denominator,
++        };
++        let change = LedgerEntryRentChange {
++            is_persistent: persistent,
++            is_code_entry: false,
++            old_size_bytes: size,
++            new_size_bytes: size,
++            old_live_until_ledger: before,
++            new_live_until_ledger: target,
++        };
++        let fee = compute_rent_fee(&[change], &config, sequence);
++        if !(0..i64::MAX).contains(&fee) {
++            return None;
++        }
++        Some(
++            serde_json::json!({"ok":true,"sequence":sequence,"before":before,"after":target,
++                "sizeBytes":size,"rentStroops":fee.to_string()}),
++        )
++    }
++
++    pub(crate) fn lifetime(
++        &self,
++        action: &str,
++        id: &str,
++        target: u32,
++        max_ttl: u32,
++    ) -> serde_json::Value {
++        use base64::{engine::general_purpose::STANDARD as B64, Engine};
++        use serde_json::json;
++        use sha2::{Digest, Sha256};
++        let sequence = self.sequence.load(Ordering::Relaxed);
++        let mut cache = self.cache.lock().unwrap();
++        let mut rows = Vec::new();
++        for (key, entry) in cache.iter_mut() {
++            let kind = match key {
++                LedgerKey::ContractCode(_) => "code",
++                LedgerKey::ContractData(d) if d.durability == ContractDataDurability::Temporary => {
++                    "temporary"
++                }
++                LedgerKey::ContractData(d) if d.key == ScVal::LedgerKeyContractInstance => {
++                    "instance"
++                }
++                LedgerKey::ContractData(_) => "persistent",
++                _ => continue,
++            };
++            let Some((_, Some(last))) = entry else {
++                continue;
++            };
++            let bytes = key.to_xdr(Limits::none()).unwrap();
++            let hash = format!("{:x}", Sha256::digest(&bytes));
++            let archived = *last < sequence;
++            if action == "lifetimes" {
++                if rows.len() == 500 {
++                    return json!({"ok":false,"error":"Maximum 500 lifetime entries per inspection"});
++                }
++                rows.push(
++                    json!({"id":hash,"kind":kind,"key":B64.encode(&bytes[..bytes.len().min(160)]),
++                    "truncated":bytes.len()>160,"liveUntil":*last,"archived":archived}),
++                );
++            } else if hash == id {
++                if archived != (action == "restoreEntry")
++                    || kind == "temporary" && archived
++                    || target <= *last
++                    || target < sequence
++                    || target - sequence >= max_ttl
++                {
++                    return json!({"ok":false,"error":"Lifetime target or entry state changed. Refresh and choose a later live ledger."});
++                }
++                let before = *last;
++                *last = target;
++                return json!({"ok":true,"before":before,"after":target});
++            }
++        }
++        if action != "lifetimes" {
++            return json!({"ok":false,"error":"Entry unavailable or expired"});
++        }
++        json!({"ok":true,"sequence":sequence,"maxLiveUntil":sequence.saturating_add(max_ttl.saturating_sub(1)),"entries":rows})
++    }
++
++    pub(crate) fn checkpoint(&self) -> Option<ForkCache> {
++        let cache = self.cache.lock().ok()?;
++        let size: usize = cache
++            .iter()
++            .map(|(k, v)| {
++                k.to_xdr(Limits::none()).map_or(0, |b| b.len())
++                    + v.as_ref().map_or(0, |(b, _)| b.len())
++            })
++            .sum();
++        (cache.len() <= 20000 && size <= 16 * 1024 * 1024).then(|| cache.clone())
++    }
++    pub(crate) fn restore(&self, cache: &ForkCache) {
++        *self.cache.lock().unwrap() = cache.clone();
++        self.changes.lock().unwrap().clear();
++    }
++    pub(crate) fn last_changes(&self) -> Vec<serde_json::Value> {
++        self.changes.lock().unwrap().clone()
++    }
++    /// Set an explicit absent marker for a ledger key (private override deletion).
++    pub(crate) fn delete_entry(&self, key_bytes: &[u8]) -> std::result::Result<(), String> {
++        let key = LedgerKey::from_xdr(key_bytes, Limits::none())
++            .map_err(|e| format!("invalid ledger key: {e}"))?;
++        use base64::{engine::general_purpose::STANDARD as B64, Engine};
++        use sha2::{Digest, Sha256};
++        let mut cache = self
++            .cache
++            .lock()
++            .map_err(|_| "cache lock poisoned".to_string())?;
++        let before = cache.get(&key).cloned().flatten();
++        cache.insert(key, None);
++        drop(cache);
++        let render = |item: Option<&(Vec<u8>, Option<u32>)>| {
++            item.map(|(bytes, ttl)| {
++                serde_json::json!({
++                    "ttl": ttl,
++                    "xdr": if bytes.len() <= 32768 { Some(B64.encode(bytes)) } else { None },
++                    "sha256": format!("{:x}", Sha256::digest(bytes))
++                })
++            })
++        };
++        if let Ok(mut log) = self.changes.lock() {
++            log.clear();
++            log.push(serde_json::json!({
++                "key": B64.encode(key_bytes),
++                "before": render(before.as_ref()),
++                "after": serde_json::Value::Null
++            }));
++        }
++        Ok(())
++    }
++    /// Export every cached entry, including negative-cache absent markers and
++    /// TTL hints, as raw XDR bytes. Used for durable checkpoints.
++    pub(crate) fn export_entries(&self) -> Option<Vec<(Vec<u8>, Option<(Vec<u8>, Option<u32>)>)>> {
++        let cache = self.cache.lock().ok()?;
++        if cache.len() > 20000 {
++            return None;
++        }
++        let mut out = Vec::with_capacity(cache.len());
++        for (key, value) in cache.iter() {
++            let encoded = key.to_xdr(Limits::none()).ok()?;
++            out.push((encoded, value.clone()));
++        }
++        Some(out)
++    }
++    /// Replace the cache from durable checkpoint data. Validates XDR and size
++    /// before mutating so a corrupt import never leaves partial state.
++    pub(crate) fn import_entries(
++        &self,
++        entries: Vec<(Vec<u8>, Option<(Vec<u8>, Option<u32>)>)>,
++    ) -> std::result::Result<(), String> {
++        if entries.len() > 20000 {
++            return Err("checkpoint exceeds 20000 entries".to_string());
++        }
++        let mut cache = BTreeMap::new();
++        let mut size = 0usize;
++        for (key_bytes, value) in entries {
++            let key = LedgerKey::from_xdr(&key_bytes, Limits::none())
++                .map_err(|e| format!("invalid ledger key: {e}"))?;
++            size = size.saturating_add(key_bytes.len());
++            if let Some((bytes, _)) = &value {
++                LedgerEntry::from_xdr(bytes, Limits::none())
++                    .map_err(|e| format!("invalid ledger entry: {e}"))?;
++                size = size.saturating_add(bytes.len());
++            }
++            if size > 16 * 1024 * 1024 {
++                return Err("checkpoint exceeds 16 MiB".to_string());
++            }
++            cache.insert(key, value);
++        }
++        let mut guard = self
++            .cache
++            .lock()
++            .map_err(|_| "cache lock poisoned".to_string())?;
++        *guard = cache;
++        drop(guard);
++        if let Ok(mut changes) = self.changes.lock() {
++            changes.clear();
++        }
++        Ok(())
++    }
++
+     /// Wrap the given RPC client. `Arc` so the source can be cloned cheaply
+     /// and shared with other harnesses (e.g. a pre-warmer).
+     pub fn new(client: Arc<RpcClient>) -> Self {
+         Self {
+             cache: Mutex::new(BTreeMap::new()),
++            changes: Mutex::new(Vec::new()),
+             client,
++            sequence: AtomicU32::new(0),
+             fetch_count: AtomicU32::new(0),
+             fetch_mode: FetchMode::Strict,
+         }
+@@ -191,11 +499,8 @@ impl RpcSnapshotSource {
+     /// of changes; we walk them and update the cached bytes.
+     ///
+     /// Semantics per change:
+-    /// - `read_only == true` → ignored. The host won't have produced
+-    ///   a `new_value` and TTL bumps don't change entry contents.
+-    /// - `encoded_new_value == Some(bytes)` → overwrite the cached
+-    ///   entry. Existing live-until is kept (TTL changes are tracked
+-    ///   separately by the host but not yet plumbed here).
++    /// - Read-only changes can still extend the lifetime of an entry.
++    /// - Apply writes with their host-reported last live ledger.
+     /// - `encoded_new_value == None` (read-write) → entry was
+     ///   removed; flip the cache to the negative-cache `None` marker
+     ///   so subsequent `get`s see absence locally without re-asking
+@@ -211,22 +516,47 @@ impl RpcSnapshotSource {
+         I: IntoIterator<Item = soroban_env_host::e2e_invoke::LedgerEntryChange>,
+     {
+         let mut cache = self.cache.lock().expect("cache mutex poisoned");
++        use base64::{engine::general_purpose::STANDARD as B64, Engine};
++        use sha2::{Digest, Sha256};
++        let mut evidence_log = self.changes.lock().unwrap();
++        evidence_log.clear();
++        let evidence = |item: Option<&CachedBytes>| {
++            item.map(|(b,ttl)| {
++            serde_json::json!({"ttl":ttl, "xdr": if b.len()<=32768 {Some(B64.encode(b))} else {None},
++                              "sha256":format!("{:x}",Sha256::digest(b))})
++        })
++        };
+         let mut applied: u32 = 0;
+         for change in changes {
+-            if change.read_only {
++            if change.read_only && change.ttl_change.is_none() {
+                 continue;
+             }
+             let key = LedgerKey::from_xdr(&change.encoded_key, Limits::none())
+                 .unwrap_or_else(|e| panic!("apply_changes: bad LedgerKey from host: {e}"));
+-            match change.encoded_new_value {
+-                Some(bytes) => {
+-                    let live_until = change.ttl_change.as_ref().map(|t| t.new_live_until_ledger);
+-                    cache.insert(key, Some((bytes, live_until)));
++            let before = cache.get(&key).and_then(|x| x.clone());
++            let previous_key = key.clone();
++            if change.read_only {
++                if let (Some(Some((_, last))), Some(ttl)) = (cache.get_mut(&key), change.ttl_change)
++                {
++                    *last = Some(ttl.new_live_until_ledger);
+                 }
+-                None => {
+-                    cache.insert(key, None);
++            } else {
++                match change.encoded_new_value {
++                    Some(bytes) => {
++                        let live_until =
++                            change.ttl_change.as_ref().map(|t| t.new_live_until_ledger);
++                        cache.insert(key, Some((bytes, live_until)));
++                    }
++                    None => {
++                        cache.insert(key, None);
++                    }
+                 }
+             }
++            let after = cache.get(&previous_key).and_then(|v| v.as_ref());
++            if before.as_ref() != after {
++                evidence_log.push(serde_json::json!({"key":B64.encode(&change.encoded_key),
++                    "before":evidence(before.as_ref()),"after":evidence(after)}));
++            }
+             applied = applied.saturating_add(1);
+         }
+         applied
+@@ -318,10 +648,32 @@ impl SnapshotSource for RpcSnapshotSource {
+             .get(key.as_ref())
+             .cloned();
+
+-        if let Some(value) = cached {
+-            return Ok(value.map(|(bytes, live_until)| (Rc::new(decode_entry(&bytes)), live_until)));
++        let value = match cached {
++            Some(value) => value.map(|(bytes, last)| (Rc::new(decode_entry(&bytes)), last)),
++            None => self.fetch_from_rpc(key.as_ref()),
++        };
++        if matches!(&value, Some((_, Some(last))) if *last < self.sequence.load(Ordering::Relaxed))
++        {
++            if matches!(key.as_ref(), LedgerKey::ContractData(d) if d.durability == ContractDataDurability::Temporary)
++            {
++                self.cache
++                    .lock()
++                    .unwrap()
++                    .insert(key.as_ref().clone(), None);
++                return Ok(None);
++            }
++            if matches!(
++                key.as_ref(),
++                LedgerKey::ContractCode(_) | LedgerKey::ContractData(_)
++            ) {
++                // Archived persistent values must not be treated as new keys.
++                use soroban_env_host::xdr::{ScErrorCode, ScErrorType};
++                return Err(HostError::from((
++                    ScErrorType::Storage,
++                    ScErrorCode::MissingValue,
++                )));
++            }
+         }
+-
+-        Ok(self.fetch_from_rpc(key.as_ref()))
++        Ok(value)
+     }
+ }

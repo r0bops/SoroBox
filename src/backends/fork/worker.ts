@@ -18,6 +18,9 @@ export interface ForkWorkerOptions {
   playground?: boolean;
   runRoot?: string;
   signed?: boolean;
+  cosigner?: string;
+  signerPolicy?: { sourceWeight: number; threshold: number; cosigners: { public: string; weight: number }[] };
+  exactHeight?: boolean;
   id: string;
   rootDir: string;
   forkBinary: string;
@@ -35,6 +38,10 @@ export interface ForkWorkerOptions {
   callTimeoutMs: number;
   /** Test-only: point the worker at an unreachable upstream to prove startup cleanup. */
   workerUpstreamOverride?: string;
+  /** Append validated upstream reads to the run's capture file (Docker relay mode). */
+  capture?: boolean;
+  /** Bounded deterministic private relay fault rules for this worker only. */
+  faultRules?: unknown;
 }
 
 export interface WorkerNetworkIdentity {
@@ -67,6 +74,7 @@ export class ForkWorker {
   readonly runDir: string;
   readonly rpcPort = 19358;
   readonly relayPort = 8787;
+  readonly captureFile: string;
 
   containerId = '';
   relayContainerId = '';
@@ -96,6 +104,7 @@ export class ForkWorker {
     );
     this.auditDir = resolve(this.runDir, `worker-${options.id}`);
     mkdirSync(this.auditDir, { recursive: true, mode: 0o775 });
+    this.captureFile = resolve(this.auditDir, 'capture.jsonl');
   }
 
   static async start(options: ForkWorkerOptions): Promise<ForkWorker> {
@@ -177,6 +186,12 @@ export class ForkWorker {
       '-e',
       `SOROBOX_RELAY_PORT=${this.relayPort}`,
       ...destination,
+      ...(this.options.capture && !readSocket
+        ? ['-e', 'SOROBOX_RELAY_CAPTURE=/audit/capture.jsonl']
+        : []),
+      ...(Array.isArray(this.options.faultRules) && this.options.faultRules.length
+        ? ['-e', 'SOROBOX_RELAY_FAULT_RULES=' + JSON.stringify(this.options.faultRules)]
+        : []),
       '-e',
       'SOROBOX_AUDIT=/audit/relay.jsonl',
       '--entrypoint',
@@ -227,6 +242,9 @@ export class ForkWorker {
       '-e',
       'RUST_LOG=soroban_fork=info',
       ...(this.options.signed ? ['-e', 'SOROBOX_SIGNED=1'] : []),
+      ...(this.options.signerPolicy ? ['-e', 'SOROBOX_SIGNER_POLICY=' + JSON.stringify(this.options.signerPolicy)] : []),
+      ...(this.options.cosigner ? ['-e', 'SOROBOX_COSIGNER=' + this.options.cosigner] : []),
+      ...(this.options.exactHeight ? ['-e', 'SOROBOX_EXACT_HEIGHT=1'] : []),
       '--entrypoint',
       '/opt/soroban-fork',
       this.options.workerImage,

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  authorizeEntry,
   Account,
   Address,
   Contract,
@@ -90,6 +91,8 @@ export class PrivateSandbox {
     readonly worker: ForkWorker,
     readonly keypair: Keypair,
     readonly networkPassphrase: string,
+    private readonly cosigner?: Keypair,
+    private readonly weighted: ReadonlyMap<string, Keypair> = new Map(),
   ) {}
 
   get source(): string {
@@ -119,7 +122,7 @@ export class PrivateSandbox {
     return data.account.seqNum.toString();
   }
 
-  private async transaction(operation: xdr.Operation) {
+  private async transaction(operation: xdr.Operation, signers?: string[]) {
     const source = new Account(this.source, await this.sequence());
     const transaction = new TransactionBuilder(source, {
       fee: '100',
@@ -129,12 +132,65 @@ export class PrivateSandbox {
       .setTimeout(30)
       .build();
     if (this.keypair.canSign()) transaction.sign(this.keypair);
+    if (this.cosigner) transaction.sign(this.cosigner);
+    const selected = signers ?? [...this.weighted.keys()];
+    if (selected.length !== new Set(selected).size) throw Error('Select each signer only once.');
+    for (const name of selected) {
+      const key = this.weighted.get(name);
+      if (!key) throw Error('Choose a signer from the active policy.');
+      transaction.sign(key);
+    }
     return transaction;
   }
 
-  async simulate(operation: xdr.Operation, omitSignature = false): Promise<Invocation> {
+  // Discover the exact authorization trees on a throwaway host. Only keys
+  // explicitly selected by name may sign, and the worker enforces the
+  // resulting entries on both simulation and apply.
+  async authorize(operation: xdr.Operation, actors: Keypair[], wallet?: {
+    address: string;
+    entries: (entry: xdr.SorobanAuthorizationEntry, expires: number, passphrase: string) => Promise<xdr.SorobanAuthorizationEntry[]>;
+  }): Promise<xdr.Operation> {
+    if (!this.keypair.canSign() || this.cosigner || this.weighted.size ||
+        operation.body.type !== 'invokeHostFunction')
+      throw Error('Address credentials require a private source-signature environment.');
     const txn = await this.transaction(operation);
-    if (omitSignature) txn.signatures.length = 0;
+    const discovery = await this.worker.call<SimulateResponse>('simulateTransaction', {
+      transaction: txn.toXDR(), soroboxDiscoverAuth: true,
+    });
+    if (discovery.error || !discovery.latestLedger)
+      throw new RpcError('Credential discovery failed: ' + (discovery.error ?? 'missing ledger'), undefined, discovery);
+    const keys = new Map(actors.map(key => [key.publicKey(), key]));
+    const auth: xdr.SorobanAuthorizationEntry[] = [];
+    const used = new Set<string>();
+    for (const raw of discovery.results?.[0]?.auth ?? []) {
+      const entry = xdr.SorobanAuthorizationEntry.fromXdr(raw, 'base64');
+      const cred = entry.credentials;
+      if (cred.type === 'sorobanCredentialsSourceAccount') { auth.push(entry); continue; }
+      if (cred.type !== 'sorobanCredentialsAddress') continue;
+      const address = Address.fromScAddress(cred.address.address).toString();
+      if (address === wallet?.address) {
+        used.add(address);
+        auth.push(...await wallet.entries(entry, discovery.latestLedger + 12, this.networkPassphrase));
+        continue;
+      }
+      const key = keys.get(address);
+      if (!key) continue;
+      used.add(address);
+      auth.push(await authorizeEntry(entry, key, discovery.latestLedger + 12, this.networkPassphrase));
+    }
+    if (used.size !== keys.size + (wallet ? 1 : 0)) throw Error('An additional actor was not requested by this invocation.');
+    return new xdr.Operation({
+      sourceAccount: null,
+      body: xdr.OperationBody.invokeHostFunction(new xdr.InvokeHostFunctionOp({
+        hostFunction: operation.body.invokeHostFunctionOp.hostFunction, auth,
+      })),
+    });
+  }
+
+  async simulate(operation: xdr.Operation, omitSignature = false, signers?: string[]): Promise<Invocation> {
+    const txn = await this.transaction(operation, signers);
+    // Negative tests remove only the second signature in a two-of-two run.
+    if (omitSignature) txn.signatures.length = this.cosigner ? 1 : 0;
     const simulation = await this.worker.call<SimulateResponse>('simulateTransaction', {
       transaction: txn.toXDR(),
     });
@@ -144,8 +200,8 @@ export class PrivateSandbox {
     return this.decodeInvocation(simulation);
   }
 
-  async apply(operation: xdr.Operation): Promise<Receipt> {
-    const txn = await this.transaction(operation);
+  async apply(operation: xdr.Operation, signers?: string[]): Promise<Receipt> {
+    const txn = await this.transaction(operation, signers);
     const send = await this.worker.call<SendTransactionResponse>('sendTransaction', {
       transaction: txn.toXDR(),
     });

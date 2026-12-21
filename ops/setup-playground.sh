@@ -12,7 +12,10 @@ mkdir -p .cache/fork30
 SRC="$(mktemp -d "$ROOT/.cache/fork30-build.XXXXXXXX")"
 trap 'rm -rf "$SRC"' EXIT
 git -C "$UPSTREAM" archive "$SOROBOX_FORK_REV" | tar -x -C "$SRC"
-git -C "$SRC" apply "$ROOT/ops/fork30/worker.patch"
+# Apply outside git repository discovery: the staging directory lives in the
+# ignored .cache directory, and git apply run inside a parent repo would skip
+# ignored paths instead of patching the extracted source archive.
+GIT_CEILING_DIRECTORIES="$ROOT/.cache" git -C "$SRC" apply "$ROOT/ops/fork30/worker.patch"
 cp ops/fork30/Cargo.lock "$SRC/"
 CARGO_TARGET_DIR="$ROOT/.cache/fork30/target" CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked --features server --manifest-path "$SRC/Cargo.toml" -j "${SOROBOX_BUILD_JOBS:-3}"
 .cache/fork30/target/debug/soroban-fork --version
