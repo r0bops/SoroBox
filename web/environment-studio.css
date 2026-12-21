@@ -1,0 +1,164 @@
+.environments-view {
+  container-type: inline-size;
+}
+.environments-view > [role='status']:not(:empty) {
+  color: var(--highlight);
+  padding: 12px 0;
+}
+.environments-view .studio-toolbar,
+.environments-view .studio-heading,
+.environments-view .studio-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.environments-view .studio-toolbar,
+.environments-view .studio-line {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.environments-view .studio-toolbar p,
+.environments-view .studio-toolbar .lab-actions,
+.environments-view .studio-context p,
+.environments-view .studio-line p {
+  margin: 0;
+}
+.environments-view .studio-toolbar p,
+.environments-view .studio-context p,
+.environments-view .studio-amount span,
+.environments-view .studio-metrics span {
+  color: var(--secondary);
+}
+.environments-view .studio-grid,
+.environments-view .studio-context,
+.environments-view .studio-pair,
+.environments-view .studio-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.environments-view .studio-grid {
+  align-items: start;
+}
+.environments-view .studio-context {
+  background: var(--tint);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 16px 21px;
+  align-items: center;
+}
+.environments-view .studio-context b {
+  font-size: 15px;
+}
+.environments-view .studio-heading i {
+  color: var(--highlight);
+  display: flex;
+}
+.environments-view .studio-heading svg {
+  width: 18px;
+  height: 18px;
+}
+.environments-view .studio-heading h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.environments-view .studio-list,
+.environments-view .studio-pair,
+.environments-view .studio-metrics,
+.environments-view .studio-deployment {
+  margin-top: 16px;
+}
+.environments-view .studio-metrics {
+  background: var(--editor);
+  border-radius: 8px;
+  padding: 12px;
+}
+.environments-view .studio-metrics b {
+  display: block;
+  font:
+    550 18px/1.5 'Geist Mono Variable',
+    monospace;
+}
+.environments-view .studio-line:not(:first-child),
+.environments-view .studio-deployment {
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.environments-view .studio-amount {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 8px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.environments-view .studio-list code,
+.environments-view .studio-deployment code {
+  color: var(--secondary);
+  display: block;
+  margin: 5px 0 12px;
+  font-size: 12px;
+  word-break: break-all;
+  white-space: normal;
+}
+@container (max-width: 740px) {
+  .environments-view .studio-grid,
+  .environments-view .studio-context {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .environments-view .lab-card,
+  .environments-view .studio-context {
+    padding: 15px;
+  }
+  .environments-view .studio-metrics b {
+    font-size: 15px;
+  }
+}
+.lab-dialog .recipe-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--edge);
+  padding: 6px 0;
+}
+.recipe-line code {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.recipe-line button {
+  width: auto;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.storage-record {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 12px !important;
+  min-width: 0;
+}
+.storage-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.storage-line small {
+  display: block;
+}
+.storage-line code {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.storage-line button {
+  background: var(--control);
+  width: auto;
+}
+.storage-record details {
+  margin-top: 7px;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .storage-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

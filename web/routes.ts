@@ -7,7 +7,11 @@ export const sections = {
   actors: ['Actors & variables', 'users'],
   integrations: ['Integrations', 'blocks'],
   scenarios: ['Scenarios', 'flask-conical'],
+  suites: ['Test suites', 'check'],
   runs: ['Run history', 'rotate-ccw-clock'],
+  inspector: ['Inspector', 'activity'],
+  snapshots: ['Snapshots', 'database'],
+  comparisons: ['Comparisons', 'sliders-horizontal'],
   stage1: ['Stage 1 tests', 'activity'],
   settings: ['Settings', 'settings-2'],
 } as const;
@@ -24,11 +28,11 @@ export function isDemoWorkspace(path = location.pathname) {
 function parse(path: string) {
   const [section, view, id, ...extra] = path.split('/');
   if (!Object.hasOwn(sections, section)) return;
-  if (
-    view !== undefined &&
-    (section !== 'playground' || !details.includes(view) || !id || !/^[\w-]+$/.test(id) || extra.length)
-  )
-    return;
+  if (view !== undefined) {
+    const validView = (section === 'playground' && details.includes(view)) ||
+      (section === 'environments' && ['run', 'recipe'].includes(view));
+    if (!validView || !id || !/^[\w-]+$/.test(id) || extra.length) return;
+  }
   return { section: section as Section, view, id };
 }
 
@@ -54,8 +58,8 @@ export function currentSandbox(): SandboxState {
   return history.state?.sandbox ?? { path: 'overview', project: '' };
 }
 
-export function openProject(id: string) {
-  history.pushState({ sandbox: { path: 'overview', project: id } }, '', sandbox);
+export function openProject(id: string, path = 'overview') {
+  history.pushState({ sandbox: { path, project: id } }, '', sandbox);
   // Reload to rebind storage and API clients before opening the next project.
   location.reload();
 }

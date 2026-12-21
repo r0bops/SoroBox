@@ -51,7 +51,7 @@ export function demoPresets(upload: () => void, edit: (setup: Setup, preset: Pre
   );
 }
 
-export async function loadExample(id: string, edit: (setup: Setup, preset: PresetDefinition) => void) {
+export async function loadExample(id: string, edit?: (setup: Setup, preset: PresetDefinition) => void) {
   const plan = resolvePreset(id, playgroundState().artifacts);
   if (!plan) throw Error('Select a preset.');
   if (plan.missing.length) {
@@ -73,5 +73,6 @@ export async function loadExample(id: string, edit: (setup: Setup, preset: Prese
     deployments: resolved.deployments,
     installations: resolved.definition.installations,
   };
-  edit(setupObj, resolved.definition);
+  edit?.(setupObj, resolved.definition);
+  return setupObj;
 }

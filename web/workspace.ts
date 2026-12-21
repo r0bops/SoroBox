@@ -30,6 +30,12 @@ import { currentProjectChange, demoMode, projectId, storageKey } from './storage
 import { workspaceName, newProject, openProjects, importProject, exportProject } from './projects';
 import { initFiles, fileRows, filesView, fileStats, formatSize, addFiles } from './files';
 import { pickWasmFile } from './wasm-file';
+import { desktopBridge, desktopSettingsCard, desktopRustProjectCard, maybeShowDesktopFirstRun } from './desktop';
+import { integrationsView } from './integrations';
+import { versionsView } from './versions';
+import { suitesView } from './suites';
+import { comparisonsView, inspectorView } from './inspector';
+import { environmentsView, snapshotsView } from './environments';
 
 type Icon = keyof typeof icons;
 const pages = Object.keys(sections) as Section[];
@@ -545,8 +551,7 @@ function sidebar() {
     stage.append(create('small', 'Stage 1'));
     main.append(stage);
   }
-  tree.append(create('strong', 'Workspace'));
-  for (const key of groups) {
+  function savedGroup(key: Group) {
     const name = key === 'runs' ? 'Recent runs' : sections[key][0];
     const row = block('sidebar-row');
     const list = block('saved-items');
@@ -572,10 +577,33 @@ function sidebar() {
     }
     update();
     row.append(destination(key, name), disclosure);
+    return [row, list] as const;
+  }
+  function plain(key: Section) {
+    const row = block('sidebar-row');
+    row.append(destination(key));
+    return row;
+  }
+  const savedRows = new Map<Group, readonly [HTMLElement, HTMLElement]>();
+  for (const key of groups) savedRows.set(key, savedGroup(key));
+  tree.append(create('strong', 'Project'));
+  for (const key of ['contracts', 'files', 'environments', 'actors', 'integrations'] as const) {
+    const [row, list] = savedRows.get(key)!;
     tree.append(row, list);
   }
+  tree.append(create('strong', 'Testing'));
+  const [scenarioRow, scenarioList] = savedRows.get('scenarios')!;
+  tree.append(scenarioRow, scenarioList, plain('suites'));
+  const [runRow, runList] = savedRows.get('runs')!;
+  tree.append(runRow, runList);
+  tree.append(create('strong', 'Debugging'));
+  for (const key of ['inspector', 'snapshots', 'comparisons'] as const) tree.append(plain(key));
   main.append(tree);
-  bottom.append(button('Help', help, 'circle-question-mark', 'destination'), destination('settings'));
+  bottom.append(
+    button('Documentation', () => window.open('/docs', '_blank', 'noopener'), 'file-text', 'destination'),
+    button('Help', help, 'circle-question-mark', 'destination'),
+    destination('settings'),
+  );
   nav.append(main, bottom);
   nav.addEventListener('click', (event) => {
     if ((event.target as Element).closest('.destination, .leaf')) closeDrawer();
@@ -881,11 +909,101 @@ function syncChoices(id: string, current: string) {
     .forEach((el) => el.setAttribute('aria-pressed', String(el.getAttribute('aria-label') === current)));
 }
 
+let reviewBuild: string | undefined;
 function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElement) {
   if (section === 'stage1') return stage1();
   if (section === 'playground') return playground(upload, heading);
   if (section === 'scenarios' || section === 'runs') return scenarioListing(section);
-  if (section === 'settings') return settingsView();
+  if (section === 'integrations') return integrationsView(heading);
+  if (section === 'suites') {
+    if (!playgroundState().available) {
+      const area = block('listing empty');
+      area.append(
+        icon('check'),
+        create('h2', 'Test suites need the private playground'),
+        create('p', 'Start the local playground server with npm run dev:playground to import, run and report versioned test suites.'),
+      );
+      return area;
+    }
+    const candidate = reviewBuild;
+    reviewBuild = undefined;
+    return suitesView(candidate);
+  }
+  if (section === 'inspector') {
+    if (!playgroundState().available) {
+      const area = block('listing empty');
+      area.append(
+        icon('activity'),
+        create('h2', 'Inspector needs the private playground'),
+        create('p', 'Open the private playground to inspect runs, decoded evidence and debugging bundles, or open a saved report file on the playground origin.'),
+      );
+      return area;
+    }
+    return inspectorView();
+  }
+  if (section === 'comparisons') {
+    if (!playgroundState().available) {
+      const area = block('listing empty');
+      area.append(
+        icon('sliders-horizontal'),
+        create('h2', 'Comparisons need the private playground'),
+        create('p', 'Compare private run reports by stable step IDs on the playground origin.'),
+      );
+      return area;
+    }
+    return comparisonsView();
+  }
+  if (section === 'snapshots') {
+    if (!playgroundState().available) {
+      const area = block('listing empty');
+      area.append(
+        icon('database'),
+        create('h2', 'Snapshots need the private playground'),
+        create('p', 'Durable checkpoints and portable branches are stored by the private playground service.'),
+      );
+      return area;
+    }
+    return snapshotsView();
+  }
+  if (section === 'environments' && playgroundState().available) return environmentsView();
+  if (section === 'contracts' && playgroundState().available) {
+    const host = block('lab-stack');
+    const actionsBar = block('actions lab-actions');
+    actionsBar.append(
+      button('Upload WASM', upload, 'upload', 'primary'),
+      button('Import from testnet', importFromTestnet, 'link'),
+      button('Add deployed address', () => add('Reference'), 'link'),
+    );
+    host.append(actionsBar);
+    const artifactRecords = rows('contracts');
+    if (artifactRecords.length) {
+      const artifacts = create('section');
+      artifacts.setAttribute('aria-label', 'Verified local artifacts');
+      artifacts.append(create('h2', 'Verified local artifacts'));
+      for (const row of artifactRecords) artifacts.append(itemRow(row, 'boxes'));
+      host.append(artifacts);
+    }
+    host.append(versionsView());
+    if (desktopBridge()) {
+      host.append(
+        desktopRustProjectCard({
+          onReviewBuild: (sha256) => {
+            reviewBuild = sha256;
+            go('suites');
+          },
+        }),
+      );
+    }
+    return host;
+  }
+  if (section === 'settings') {
+    const view = settingsView();
+    const host = create('div');
+    host.className = 'desktop-settings-host';
+    if (desktopBridge()) host.append(desktopSettingsCard());
+    view.append(host);
+    return view;
+  }
   if (section === 'files') return filesView(handleFile);
   const area = block('listing');
   const [label, id] = sections[section];
@@ -913,9 +1031,6 @@ function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElem
         button('Add variable', () => add('Variable'), 'braces'),
       );
       break;
-    case 'integrations':
-      actions.append(button('Open contracts', () => go('contracts'), 'boxes'));
-      break;
   }
   if (playgroundState().available) {
     if (section === 'environments' || section === 'actors') {
@@ -929,7 +1044,7 @@ function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElem
       );
       if (section === 'actors') actions.append(button('Add variable', () => add('Variable'), 'braces'));
     }
-    if (section !== 'integrations') actions.append(button('Open playground', () => navigate(), 'terminal'));
+    actions.append(button('Open playground', () => navigate(), 'terminal'));
   }
   const records = rows(section);
   if (records.length) {
@@ -1036,6 +1151,7 @@ function render() {
 }
 window.addEventListener('lab-refresh', () => {
   refreshSavedItems();
+  if (page === 'environments') app.querySelector('.environments-view')?.dispatchEvent(new Event('studio-refresh'));
   if (page !== 'playground') return;
   const mode = app.querySelector('footer span:last-child');
   if (mode) mode.textContent = 'Private playground · Protocol 30';
@@ -1111,7 +1227,9 @@ window.addEventListener('storage', (event) => {
   else if (event.key !== themeKey && currentProjectChange(event.key)) render();
 });
 panel.addEventListener('close', () => {
-  if (!panel.open && page !== 'stage1' && page !== 'playground') render();
+  // These views refresh their own data. Keep in-flight
+  // replay results and selected execution source when a dialog closes.
+  if (!panel.open && !['stage1', 'playground', 'inspector', 'suites', 'environments', 'integrations'].includes(page)) render();
 });
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !panel.open) closeDrawer();
@@ -1131,3 +1249,4 @@ window.addEventListener('keydown', (event) => {
     help();
 });
 render();
+maybeShowDesktopFirstRun();

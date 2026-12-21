@@ -112,6 +112,74 @@ export function editEnvironment(env?: Environment, done?: (e: Environment) => vo
   const signed = create('input');
   signed.type = 'checkbox';
   signed.checked = !!env?.signed;
+  const cosigned = create('input');
+  cosigned.type = 'checkbox';
+  cosigned.checked = !!env?.cosigned;
+  cosigned.disabled = !signed.checked;
+  signed.onchange = () => {
+    cosigned.disabled = !signed.checked;
+    if (!signed.checked) cosigned.checked = false;
+  };
+  const weighted = create('input');
+  weighted.type = 'checkbox';
+  weighted.checked = !!env?.signerPolicy;
+  weighted.disabled = !signed.checked;
+  const policyBox = box('lab-stack');
+  const weightInput = (n: number) => {
+    const el = input(String(n));
+    el.type = 'number';
+    el.min = '1';
+    el.max = '255';
+    return el;
+  };
+  const threshold = weightInput(env?.signerPolicy?.threshold ?? 2);
+  const source = weightInput(env?.signerPolicy?.sourceWeight ?? 1);
+  const signers = structuredClone(env?.signerPolicy?.cosigners ?? [{ name: 'Reviewer', weight: 1 }]);
+  function drawSigners() {
+    policyBox.replaceChildren();
+    if (!weighted.checked) return;
+    policyBox.append(box('lab-inline', field('Source weight', source), field('Required weight', threshold)));
+    for (const signer of signers) {
+      const signerName = input(signer.name);
+      const weight = weightInput(signer.weight);
+      signerName.oninput = () => (signer.name = signerName.value);
+      weight.oninput = () => (signer.weight = weight.valueAsNumber);
+      const row = box('lab-inline', field('Cosigner name', signerName), field('Weight', weight));
+      if (signers.length > 1)
+        row.append(
+          btn('Remove cosigner', () => {
+            signers.splice(signers.indexOf(signer), 1);
+            drawSigners();
+          }),
+        );
+      policyBox.append(row);
+    }
+    if (signers.length < 4)
+      policyBox.append(
+        actions(
+          btn('Add cosigner', () => {
+            signers.push({ name: '', weight: 1 });
+            drawSigners();
+          }),
+        ),
+      );
+  }
+  signed.addEventListener('change', () => {
+    weighted.disabled = !signed.checked;
+    if (!signed.checked) {
+      weighted.checked = false;
+      drawSigners();
+    }
+  });
+  weighted.onchange = () => {
+    if (weighted.checked) cosigned.checked = false;
+    drawSigners();
+  };
+  cosigned.onchange = () => {
+    if (cosigned.checked) weighted.checked = false;
+    drawSigners();
+  };
+  drawSigners();
   const name = input(env?.name ?? '', 'Example · Transfer tests');
   const group = box('lab-stack');
   const actors = structuredClone(
@@ -163,7 +231,18 @@ export function editEnvironment(env?: Environment, done?: (e: Environment) => vo
           id: env?.id,
           environment: {
             name: name.value,
+            recipe: env?.recipe,
             signed: signed.checked,
+            cosigned: cosigned.checked,
+            ...(weighted.checked
+              ? {
+                  signerPolicy: {
+                    sourceWeight: source.valueAsNumber,
+                    threshold: threshold.valueAsNumber,
+                    cosigners: signers,
+                  },
+                }
+              : {}),
             actors: actors.map(({ name: actorName, xlm, role }) => ({
               name: actorName,
               xlm,
@@ -187,8 +266,19 @@ export function editEnvironment(env?: Environment, done?: (e: Environment) => vo
     field(
       'Verify actor signatures',
       signed,
-      'Use new temporary addresses for every run. Choose actor references in saved steps. Only the selected actor signs. Other accounts cannot authorize this call.',
+      'Use new temporary addresses for every run. Choose actor references in saved steps. The selected actor signs as the transaction source.',
     ),
+    field(
+      'Require a second signature',
+      cosigned,
+      'Two of two. Each actor and a separate temporary worker signer must both sign. Enable actor signatures first. This tests envelope admission only.',
+    ),
+    field(
+      'Use weighted signatures',
+      weighted,
+      'The source always signs. Choose extra private signers per call to meet the required weight or test a rejection.',
+    ),
+    policyBox,
     group,
     actions(add),
     create(
@@ -297,4 +387,107 @@ export function confirmPrivate(
       ),
     ),
   );
+}
+
+// Signer names are references to disposable keys managed by the worker.
+export function callSigners(env: Environment, actor: HTMLSelectElement, original?: Step) {
+  const el = box('lab-stack');
+  const choices = new Map<string, HTMLInputElement>();
+  const weighted = env.signerPolicy;
+  if (env.signed && !env.cosigned) {
+    const group = details(weighted ? 'Envelope signatures' : 'Additional address credentials');
+    const info = create('p');
+    group.append(info);
+    const rows = box('lab-inline');
+    for (const signer of weighted?.cosigners ?? env.actors) {
+      const choice = create('input');
+      choice.type = 'checkbox';
+      choice.checked = weighted
+        ? (original?.signers?.includes(signer.name) ?? true)
+        : !!original?.authActors?.includes(signer.name);
+      choices.set(signer.name, choice);
+      rows.append(field(signer.name + ('weight' in signer ? ' · weight ' + signer.weight : ''), choice));
+    }
+    function update() {
+      if (weighted) {
+        const total =
+          weighted.sourceWeight +
+          weighted.cosigners.reduce((sum, c) => sum + (choices.get(c.name)?.checked ? c.weight : 0), 0);
+        info.textContent =
+          'Signing weight ' +
+          total +
+          ' / ' +
+          weighted.threshold +
+          ' required' +
+          (total < weighted.threshold ? ' · Expect a signature rejection.' : '');
+      } else {
+        info.textContent =
+          'Select up to four additional actors to authorize this invocation. The source is already included.';
+        for (const [name, choice] of choices) choice.disabled = name === actor.value;
+      }
+    }
+    rows.onchange = update;
+    actor.addEventListener('change', update);
+    update();
+    group.append(rows);
+    if (weighted || env.actors.length > 1) el.append(group);
+  }
+  return {
+    el,
+    read(): Partial<Step> {
+      const names = [...choices]
+        .filter(([, control]) => control.checked && !control.disabled)
+        .map(([name]) => name);
+      if (weighted) return { signers: names };
+      if (names.length > 4) throw Error('Select at most four additional actors.');
+      return names.length ? { authActors: names } : {};
+    },
+  };
+}
+
+export function clockFields(previous?: Step) {
+  const mode = select(
+    [
+      ['relative', 'Advance by'],
+      ['absolute', 'Advance to'],
+    ],
+    previous?.targetSequence ? 'absolute' : 'relative',
+  );
+  const fields = box('lab-inline');
+  const deltas = [input(String(previous?.ledgers ?? 1)), input(String(previous?.seconds ?? 5))];
+  const targets = [input(String(previous?.targetSequence ?? '')), input(previous?.targetTimestamp ?? '')];
+  for (const control of [...deltas, ...targets]) control.inputMode = 'numeric';
+  function draw() {
+    const [ledger, time] = mode.value === 'absolute' ? targets : deltas;
+    fields.replaceChildren(
+      field(mode.value === 'absolute' ? 'Target ledger' : 'Ledgers to close', ledger),
+      field(mode.value === 'absolute' ? 'Target Unix time' : 'Total seconds to advance', time),
+    );
+  }
+  mode.onchange = draw;
+  draw();
+  const el = box(
+    'lab-stack',
+    field('Clock mode', mode),
+    fields,
+    create(
+      'small',
+      'Absolute targets must be ahead of the worker clock. Relative advances are easier to replay on a fresh worker.',
+    ),
+  );
+  function read() {
+    const absolute = mode.value === 'absolute';
+    const [ledger, time] = absolute ? targets : deltas;
+    for (const [control, max] of [
+      [ledger, absolute ? 4294967295n : 1000000n],
+      [time, absolute ? 18446744073709551615n : 31536000n],
+    ] as const) {
+      if (!/^[1-9][0-9]{0,19}$/.test(control.value) || BigInt(control.value) > max)
+        throw Error(control.getAttribute('aria-label') + ' must be a whole number from 1 to ' + max + '.');
+    }
+    return absolute
+      ? { targetSequence: Number(ledger.value), targetTimestamp: time.value }
+      : { ledgers: Number(ledger.value), seconds: Number(time.value) };
+  }
+  return { el, read };
 }

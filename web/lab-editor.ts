@@ -5,6 +5,8 @@ import type { Scenario, Setup, Step } from '../src/core/lab-types';
 import type { PlaygroundArtifact, PlaygroundInput, PlaygroundTypeInfo } from '../src/core/playground-types';
 import { displayNode, nodeForType, typeMap } from './typed-editor';
 import {
+  callSigners,
+  clockFields,
   box,
   btn,
   dialog,
@@ -112,6 +114,7 @@ function editStep(
     'Reads and simulations leave state unchanged. Apply simulates first, then commits privately. Assertions check the result of a read.',
   );
   const actor = actorOptions(env.actors, original?.actor);
+  const credentials = callSigners(env, actor, original);
   const deployment = select(
     artifacts.map(({ artifact }, i) => [
       plans[i]?.alias ?? 'contract',
@@ -157,7 +160,7 @@ function editStep(
 
   function refsFor() {
     return steps.slice(0, index).flatMap((step, i) => {
-      if (step.expectFailure || step.kind === 'advance') return [];
+      if (step.expectFailure || step.kind === 'advance' || step.kind === 'override') return [];
       const stepPlans = setup.deployments ?? [];
       const stepAlias = step.deployment ?? stepPlans[0]?.alias ?? 'contract';
       const foundArtifact = artifacts.find((_, j) => (plans[j]?.alias ?? 'contract') === stepAlias);
@@ -282,7 +285,13 @@ function editStep(
       const unsigned = create('input');
       unsigned.type = 'checkbox';
       unsigned.checked = !!original?.omitSignature;
-      if (setup.environment.signed) errorFields.append(field('Test a missing signature', unsigned));
+      if (setup.environment.signed)
+        errorFields.append(
+          field(
+            setup.environment.cosigned ? 'Omit the second signature' : 'Test a missing signature',
+            unsigned,
+          ),
+        );
       const sync = () => {
         errorFields.hidden = outcome.value !== 'reject';
       };
@@ -322,6 +331,7 @@ function editStep(
     box('lab-inline', field('Operation', kind), field('Actor', actor), field('Deployment', deployment)),
     field('Function', fn),
     params,
+    original?.walletAuth ? create('p', walletLabel(original)) : credentials.el,
     options,
     error,
     actions(
@@ -340,6 +350,9 @@ function editStep(
               args: args.read(),
               ...expectation(),
             };
+            if (original?.walletAuth && step.fn === original.fn && step.deployment === original.deployment) {
+              step.walletAuth = original.walletAuth;
+            } else if (!step.omitSignature) Object.assign(step, credentials.read());
             if (step.kind === 'assert' && !step.expected) throw new Error('Choose a function with a result.');
             if (step.expectFailure && step.kind !== 'simulate')
               throw new Error('Expected rejections require a simulation.');
@@ -357,6 +370,53 @@ function editStep(
 }
 
 export function stepSummary(step: Step) {
+  if (step.kind === 'override') {
+    const change = step.override?.request;
+    if (!change) return 'Invalid state override';
+    const prefix = 'Override · ';
+    switch (change.kind) {
+      case 'classic-credit':
+        return (
+          prefix +
+          change.actor +
+          ' · ' +
+          change.amountStroops +
+          ' stroops of ' +
+          change.code +
+          ' issued by ' +
+          change.issuer +
+          (change.creditLimit === undefined ? '' : ' · limit ' + change.creditLimit) +
+          (change.authorized === undefined ? '' : change.authorized ? ' · authorized' : ' · restricted')
+        );
+      case 'native-xlm':
+        return prefix + change.actor + ' · ' + change.amountStroops + ' stroops of XLM';
+      case 'contract-storage':
+        return (
+          prefix +
+          change.contract +
+          ' · ' +
+          (change.valueXdr === null ? 'delete' : 'write') +
+          ' ' +
+          change.durability +
+          ' key ' +
+          change.keyXdr.slice(0, 28)
+        );
+      case 'sep41-token':
+        return prefix + change.contract + ' · ' + change.amount + ' base units for ' + change.address;
+      case 'lifetime':
+        return (
+          prefix +
+          (change.restore ? 'restore' : 'extend') +
+          ' ' +
+          change.entryId.slice(0, 12) +
+          (step.override?.liveFor === undefined
+            ? ' through ledger ' + change.liveUntilLedgerSeq
+            : ' through ledger +' + step.override.liveFor)
+        );
+    }
+  }
+  if (step.targetSequence && step.kind === 'advance')
+    return 'Advance to ledger ' + step.targetSequence + ' · Unix ' + step.targetTimestamp;
   if (step.kind === 'advance') return 'Advance ' + step.ledgers + ' ledgers · +' + step.seconds + ' seconds';
   const expected = step.expected
     ? ' · ' + (step.compare ?? 'eq') + ' ' + display(step.expected)
@@ -384,11 +444,25 @@ export function stepSummary(step: Step) {
     step.args.map(display).join(', ') +
     ')' +
     target +
+    (step.walletAuth ? ' · ' + walletLabel(step) : '') +
+    (step.authActors?.length ? ' · authorize with ' + step.authActors.join(' + ') : '') +
+    (step.signers ? ' · cosigners ' + (step.signers.join(' + ') || 'none') : '') +
     expected +
     (step.registerChild
       ? ' · verify child ' + step.registerChild.alias + ' · ' + step.registerChild.artifactId.slice(4)
       : '') +
     (step.expectedCode ? ' · verify new code ' + step.expectedCode : '')
+  );
+}
+
+function walletLabel(step: Step) {
+  const spec = step.walletAuth;
+  if (!spec) return '';
+  return (
+    spec.alias +
+    (spec.delegates
+      ? ' · delegates ' + spec.delegates.join(' + ')
+      : ' · temporary test authenticator' + (spec.wrongChallenge ? ' · mismatched challenge' : ''))
   );
 }
 
@@ -408,6 +482,11 @@ export function reviewScenario(s: Scenario, all: boolean, launch: () => void) {
       s.setup.environment.signed
         ? 'Signed actors · fresh addresses per worker'
         : 'Trusted local authorization',
+      ...(s.steps.some((step) => step.walletAuth && !step.walletAuth.delegates)
+        ? [
+            'The wallet constructor’s zero public key is replaced with a fresh private test authenticator key.',
+          ]
+        : []),
       ...(s.setup.installations ?? []).map((id) => 'Install code only · ' + id.slice(4)),
       ...plans.map(
         (plan) =>
@@ -448,7 +527,10 @@ export function scenarioEditor(
     }
   }
   const plans = setup.deployments ?? [];
-  const changed = JSON.stringify(current) !== JSON.stringify(env);
+  // The startup plan is already pinned as ordered deployments and steps.
+  const changed =
+    !current ||
+    JSON.stringify({ ...current, recipe: undefined }) !== JSON.stringify({ ...env, recipe: undefined });
   const steps: Step[] = structuredClone(source?.steps ?? recorded);
   const name = input(source?.name ?? initialName, 'Example · Initial transfer');
   const list = box('lab-stack'),
@@ -463,6 +545,15 @@ export function scenarioEditor(
     ),
     field('Scenario name', name),
   );
+  const observation = source?.metadata?.quote;
+  if (observation && typeof observation === 'object') {
+    const details = create('details');
+    details.append(
+      create('summary', 'Original Reflector observation · private stress inputs below'),
+      create('pre', JSON.stringify(observation, null, 2)),
+    );
+    heading.append(details);
+  }
   const adopt = create('input');
   adopt.type = 'checkbox';
   if (changed && current) {
@@ -492,10 +583,18 @@ export function scenarioEditor(
           reviewedEnvironment: adopt.checked ? current : env,
           deployments: plans,
           installations: setup.installations,
+          ...(setup.faults?.length ? { faults: setup.faults } : {}),
           deployer: setup.deployer,
           constructorArgs: setup.constructorArgs,
           artifactId: setup.artifactId,
-          scenario: { steps, name: name.value, id: source?.id, version: source?.version },
+          scenario: {
+            steps,
+            name: name.value,
+            id: source?.id,
+            version: source?.version,
+            metadata: source?.metadata,
+            requiredCapabilities: source?.requiredCapabilities,
+          },
         });
         navigate('edit/' + scenario!.id);
       } catch (e) {
@@ -518,39 +617,104 @@ export function scenarioEditor(
   });
   function clockStep(index: number) {
     const previous = steps[index];
-    const form = dialog(
-      'Ledger step',
-      'Advance this worker before the next call. The same relative advance runs on every replay.',
-    );
-    const ledgers = input(String(previous?.ledgers ?? 1));
-    const seconds = input(String(previous?.seconds ?? 5));
-    for (const [el, max] of [
-      [ledgers, 1000000],
-      [seconds, 31536000],
-    ] as const) {
-      el.type = 'number';
-      el.min = '1';
-      el.max = String(max);
-      el.required = true;
-    }
+    const form = dialog('Ledger step', 'Advance this worker before the next call.');
+    const clock = clockFields(previous);
+    const message = alertBox();
     form.append(
-      field('Ledgers to close', ledgers),
-      field('Total seconds to advance', seconds),
+      clock.el,
+      message,
       actions(
         btn('Cancel', () => panel.close()),
         btn(
           'Save ledger step',
           () => {
-            if (!ledgers.reportValidity() || !seconds.reportValidity()) return;
-            steps[index] = {
-              id: previous?.id ?? crypto.randomUUID(),
-              kind: 'advance',
-              actor: setup.deployer,
-              fn: 'advance',
-              args: [],
-              ledgers: ledgers.valueAsNumber,
-              seconds: seconds.valueAsNumber,
-            };
+            try {
+              steps[index] = {
+                id: previous?.id ?? crypto.randomUUID(),
+                kind: 'advance',
+                actor: previous?.actor ?? setup.deployer,
+                fn: 'advance',
+                args: [],
+                ...clock.read(),
+              };
+              panel.close();
+              draw();
+            } catch (e) {
+              warn(message, e);
+            }
+          },
+          'primary',
+        ),
+      ),
+    );
+  }
+  function editOverride(index: number) {
+    const step = steps[index];
+    const draft = structuredClone(step.override);
+    if (!draft) return warn(error, Error('Record the missing override again.'));
+    const form = dialog(
+      'Edit private state change',
+      'This change runs in order on each private replay. Saving validates the selected deployment, actors and value.',
+    );
+    const fields = draft.request;
+    const controls: (() => void)[] = [];
+    const add = (label: string, initial: string, assign: (value: string) => void) => {
+      const control = input(initial);
+      form.append(field(label, control));
+      controls.push(() => assign(control.value.trim()));
+    };
+    if (fields.kind === 'contract-storage') {
+      add('Storage key XDR', fields.keyXdr, (v) => {
+        fields.keyXdr = v;
+      });
+      add('Value XDR (blank deletes the key)', fields.valueXdr ?? '', (v) => {
+        fields.valueXdr = v || null;
+      });
+    }
+    if (fields.kind === 'classic-credit' || fields.kind === 'native-xlm')
+      add('Balance in stroops', fields.amountStroops, (v) => {
+        fields.amountStroops = v;
+      });
+    if (fields.kind === 'classic-credit') {
+      add('Limit in stroops (blank keeps current)', fields.creditLimit ?? '', (v) => {
+        fields.creditLimit = v || undefined;
+      });
+      const status = select(
+        [
+          ['', 'Keep current'],
+          ['true', 'Authorized'],
+          ['false', 'Restricted'],
+        ],
+        String(fields.authorized ?? ''),
+      );
+      form.append(field('Authorization', status));
+      controls.push(() => {
+        fields.authorized = status.value === '' ? undefined : status.value === 'true';
+      });
+    }
+    if (fields.kind === 'sep41-token')
+      add('Token balance in base units', fields.amount, (v) => {
+        fields.amount = v;
+      });
+    if (draft.liveFor !== undefined)
+      add('Last live ledger offset', String(draft.liveFor), (v) => {
+        draft.liveFor = Number(v);
+      });
+    else if (
+      fields.kind === 'lifetime' ||
+      (fields.kind === 'contract-storage' && fields.liveUntilLedgerSeq !== undefined)
+    )
+      add('Last live ledger', String(fields.liveUntilLedgerSeq), (v) => {
+        fields.liveUntilLedgerSeq = Number(v);
+      });
+    form.append(
+      create('p', stepSummary(step)),
+      actions(
+        btn(
+          'Update step',
+          () => {
+            controls.forEach((apply) => apply());
+            step.override = draft;
             panel.close();
             draw();
           },
@@ -560,6 +724,7 @@ export function scenarioEditor(
     );
   }
   function editAt(index: number) {
+    if (steps[index]?.kind === 'override') return editOverride(index);
     if (steps[index]?.kind === 'advance') return clockStep(index);
     const active = structuredClone(plans);
     for (const step of steps.slice(0, index)) {

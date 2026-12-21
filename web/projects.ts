@@ -149,9 +149,16 @@ async function restore(file: ProjectFile) {
 }
 
 export function newProject() {
-  openPanel('New project', 'Create an empty workspace. You can reopen the current project at any time.');
-  const name = projectName('');
-  action('Create project', () => restore(snapshot(name(), true)));
+  void import('./onboarding').then((module) =>
+    module.openOnboardingPanel({
+      createEmpty: (name) => {
+        void restore({ ...snapshot(name, true), name }).catch((error) => {
+          openPanel('New project', message(error));
+        });
+      },
+      openRestore: () => importProject(),
+    }),
+  );
 }
 
 export async function openProjects() {

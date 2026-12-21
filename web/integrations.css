@@ -1,0 +1,395 @@
+.workspace .integrations-heading {
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.integrations-heading .actions {
+  margin: 0;
+  grid-area: 1/2/3;
+}
+.integrations-heading .collection-reload {
+  padding: 8px;
+}
+.integrations-heading p {
+  max-width: 68ch;
+}
+.workspace .integrations-view {
+  container-type: inline-size;
+  padding-top: 0;
+  --mono: 'Geist Mono Variable', monospace;
+}
+.collection-toolbar,
+.collection-filters,
+.collection-top,
+.collection-controls,
+.collection-meta,
+.collection-tools,
+.collection-row,
+.collection-installed,
+.collection-empty {
+  display: flex;
+  align-items: center;
+}
+.collection-toolbar {
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 22px;
+}
+.collection-filters {
+  gap: 24px;
+}
+.workspace .collection-filters button {
+  padding: 20px 0 18px;
+  font-size: 14px;
+  color: var(--muted);
+  gap: 7px;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.workspace .collection-filters button:hover {
+  color: var(--fg);
+  background: transparent;
+}
+.workspace .collection-filters button[aria-pressed='true'] {
+  color: var(--fg);
+  border-color: var(--action);
+}
+.collection-filters span {
+  font-size: 12px;
+  line-height: 20px;
+  min-width: 20px;
+  text-align: center;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--control);
+  color: var(--muted);
+}
+.collection-filters [aria-pressed='true'] span {
+  background: var(--tint);
+  color: var(--highlight);
+}
+.collection-search {
+  position: relative;
+  width: min(260px, 28%);
+}
+.collection-search i {
+  position: absolute;
+  left: 11px;
+  top: 9px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.integrations-view .collection-search input {
+  background: var(--surface);
+  border-color: var(--edge);
+  padding: 7px 10px 7px 35px;
+}
+.collection-search input::placeholder {
+  color: var(--muted);
+}
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.collection-card,
+.collection-row,
+.collection-empty {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.collection-card {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 20px 14px;
+  min-width: 0;
+  transition: border-color 0.15s;
+}
+.collection-card:is(:hover, :focus-within) {
+  border-color: var(--border);
+}
+.collection-top {
+  gap: 12px;
+}
+.collection-mark {
+  --mark: var(--highlight);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: color-mix(in srgb, var(--mark) 13%, var(--surface));
+  color: var(--mark);
+  border: 1px solid color-mix(in srgb, var(--mark) 24%, var(--surface));
+  border-radius: 12px;
+}
+[data-theme='light'] .collection-mark {
+  color: color-mix(in srgb, var(--mark), black 24%);
+}
+.collection-mark svg {
+  width: 25px;
+  height: 25px;
+}
+.collection-title {
+  flex: 1;
+  line-height: 1.4;
+}
+.collection-title h2 {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.collection-title small {
+  display: block;
+  margin-top: 1px;
+}
+.collection-version {
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+.collection-installed {
+  font-size: 12px;
+  gap: 4px;
+  color: var(--positive);
+  font-weight: 550;
+}
+.collection-installed i {
+  width: 14px;
+  height: 14px;
+}
+.workspace .collection-card p {
+  margin: 16px 0;
+  color: var(--secondary);
+  flex: 1;
+  line-height: 1.6;
+}
+.collection-meta {
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.collection-meta i {
+  width: 15px;
+  height: 15px;
+}
+.collection-meta i + span + i {
+  margin-left: 10px;
+}
+.collection-controls {
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 1px solid var(--edge);
+  margin-top: 16px;
+  padding-top: 13px;
+}
+.workspace .collection-controls button,
+.collection-tools button,
+.workspace .collection-empty button {
+  width: auto;
+  font: 550 13px/1.4 var(--font);
+  border: 1px solid var(--edge);
+  background: var(--control);
+  color: var(--fg);
+  padding: 7px 11px;
+  border-radius: 7px;
+  gap: 6px;
+}
+.workspace .collection-controls .collection-more {
+  color: var(--muted);
+  background: transparent;
+  padding-inline: 0;
+  gap: 3px;
+  border: 0;
+}
+.collection-controls .collection-more i {
+  width: 14px;
+  height: 14px;
+}
+.workspace .collection-controls .collection-more:hover {
+  color: var(--fg);
+}
+.workspace .collection-controls .collection-install {
+  background: var(--tint);
+  color: var(--highlight);
+  border-color: color-mix(in srgb, var(--highlight) 20%, var(--tint));
+}
+.workspace .collection-controls .collection-launch,
+.workspace .collection-controls .collection-install:hover {
+  color: var(--ink);
+  background: var(--action);
+  border-color: transparent;
+}
+.workspace .collection-controls .collection-launch:hover {
+  filter: brightness(1.1);
+}
+.collection-empty {
+  flex-direction: column;
+  gap: 10px;
+  padding: 54px 20px;
+  text-align: center;
+  border-style: dashed;
+}
+.collection-empty i {
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+}
+.collection-empty p {
+  max-width: 56ch;
+}
+.collection-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
+}
+.collection-row p {
+  margin-top: 4px;
+}
+.collection-row code {
+  color: var(--muted);
+}
+.collection-body > * + * {
+  margin-top: 16px;
+}
+.collection-tools {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.collection-tools button:hover,
+.workspace .collection-tools button:hover,
+.workspace .collection-empty button:hover {
+  border-color: var(--border);
+  color: var(--highlight);
+}
+.collection-tools .remove {
+  color: var(--negative);
+}
+.collection-details h3 {
+  margin: 16px 0 6px;
+}
+.collection-details p,
+.collection-details code {
+  margin: 0;
+}
+.collection-file code {
+  color: var(--muted);
+}
+.collection-permissions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.collection-permissions code {
+  background: var(--editor);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+:is(.integrations-view, .integrations-heading, .collection-tools) button[aria-busy='true'] {
+  opacity: 0.65;
+  cursor: wait;
+}
+.desktop .integrations-view {
+  padding-inline: 0;
+}
+@container (min-width:1430px) {
+  .collection-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (max-width:1000px) {
+  .collection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:835px) {
+  .collection-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    border: 0;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .collection-filters {
+    border-bottom: 1px solid var(--edge);
+  }
+  .collection-search {
+    width: 100%;
+  }
+}
+@container (max-width:666px) {
+  .collection-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .collection-card {
+    padding: 16px 16px 12px;
+  }
+  .collection-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding-bottom: 10px;
+    margin-top: 12px;
+  }
+  .workspace .collection-filters button {
+    border: 0;
+    border-radius: 6px;
+    justify-content: space-between;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+  .workspace .collection-filters button[aria-pressed='true'] {
+    background: var(--tint);
+    color: var(--highlight);
+  }
+  .collection-filters [aria-pressed='true'] span {
+    background: var(--surface);
+  }
+  .collection-top {
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .collection-title h2 {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 760px) {
+  .workspace .integrations-heading {
+    grid-template-columns: 1fr;
+  }
+  .integrations-heading .actions {
+    grid-area: auto;
+    margin-top: 8px;
+  }
+  .workspace .integrations-view {
+    padding-inline: 16px;
+  }
+}
+.collection-import footer {
+  flex-wrap: wrap;
+}
+.collection-import pre {
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow: auto;
+}
+@container (max-width:290px) {
+  .workspace .collection-filters button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .collection-controls {
+    flex-wrap: wrap;
+  }
+}
+.collection-meta {flex-wrap:wrap}
+.workspace .collection-connect {
+  padding:4px 0;
+  font-size:12px;
+  gap:5px;
+  margin-left:auto;
+  color:var(--teal)
+}

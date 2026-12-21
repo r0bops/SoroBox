@@ -1,3 +1,6 @@
+import { editRecipe } from './environment-recipe';
+import { callSigners } from './lab-controls';
+import { stateOverrideDialog } from './state-override';
 import { navigateWorkspace, workspaceRoute } from './routes';
 import { functionList, actorsView, inspector, outputDock, glyph, writeEvidence } from './workbench';
 import { tokenInfo, appliedCalls, tokenPanel } from './token-tools';
@@ -11,7 +14,7 @@ import type {
   Step,
 } from '../src/core/lab-types';
 import type { PlaygroundArtifact } from '../src/core/playground-types';
-import { create, panel } from './ui';
+import { create, notify, panel } from './ui';
 import { demoMode, projectFetch, storageKey } from './storage';
 import { playgroundState, refreshPlayground } from './playground';
 import {
@@ -44,7 +47,7 @@ export function labRecords(section: string) {
       remove: { resource: 'environment', id: env.id },
       name: env.name,
       detail: 'Private · ' + env.actors.length + ' actors',
-      open: () => editEnvironment(env),
+      open: () => navigateWorkspace('environments', 'recipe/' + env.id),
     }));
   if (section === 'actors')
     return data.environments.flatMap((env) =>
@@ -188,6 +191,9 @@ function setupPanel(
   let plans: DeploymentPlan[] = [];
   const installations = new Set<string>();
   const setupError = alertBox();
+  let faultRules: Setup['faults'];
+  let faultDraft = '';
+  let faultError = '';
   let planEditors: Array<{ args: ReturnType<typeof argumentsFor> } | null> = [];
 
   function captureEditors(skip = -1) {
@@ -233,9 +239,11 @@ function setupPanel(
       constructorArgs: first.constructorArgs,
       deployments: structuredClone(plans),
       installations: [...installations],
+      ...(faultRules?.length ? { faults: faultRules } : {}),
     };
   }
   function withSetup(action: (setup: Setup) => void) {
+    if (faultError) return warn(setupError, Error(faultError));
     if (!captureEditors()) return;
     try {
       action(setupData());
@@ -267,6 +275,12 @@ function setupPanel(
       ),
     );
 
+    if (e.recipe) {
+      config.append(box('lab-row',
+        create('p', 'Manual setup. Your saved startup plan has ' + e.recipe.deployments.length +
+          ' deployments and ' + e.recipe.initialSteps.length + ' startup steps.'),
+        btn('Open saved plan', () => navigateWorkspace('environments', 'recipe/' + e.id))));
+    }
     plans.forEach((plan, index) => {
       const artifact = artifactById(plan.artifactId) ?? available[0]!;
       const aliasInput = input(plan.alias, 'Alias · Add');
@@ -439,11 +453,43 @@ function setupPanel(
           }),
         ),
       );
+    const faultsArea = create('textarea');
+    faultsArea.rows = 2;
+    faultsArea.value = faultDraft;
+    faultsArea.placeholder =
+      '[{"id":"slow-read","method":"getLedgerEntries","ordinal":2,"action":"latency","delayMs":250}]';
+    faultsArea.setAttribute('aria-label', 'Relay fault rules JSON');
+    faultsArea.oninput = () => {
+      faultDraft = faultsArea.value;
+      faultError = '';
+      const text = faultDraft.trim();
+      if (!text) {
+        faultRules = undefined;
+        setupError.textContent = '';
+        return;
+      }
+      try {
+        const parsed = JSON.parse(text) as unknown;
+        if (!Array.isArray(parsed)) throw Error('Fault rules must be a JSON array.');
+        faultRules = parsed as Setup['faults'];
+        setupError.textContent = '';
+      } catch (err) {
+        faultRules = undefined;
+        faultError = 'Fault rules · ' + (err as Error).message;
+        setupError.textContent = faultError;
+      }
+    };
+    const faultField = field(
+      'Private relay faults (optional, bounded JSON)',
+      faultsArea,
+      'Allowlisted read methods only (getNetwork, getLatestLedger, getLedgers, getLedgerEntries) with ordinal, action (latency, timeout, dropped-read, unavailable), delayMs, repetitions or durationMs. Confined to this worker; no destinations or host changes.',
+    );
     config.append(
       create(
         'p',
         'Start funds the actors and keeps one private worker for all deployments. Sessions expire after 15 idle minutes.',
       ),
+      faultField,
       actions(
         btn(
           'Start worker',
@@ -452,6 +498,12 @@ function setupPanel(
           'primary',
         ),
         btn('Build scenario', () => withSetup(edit)),
+        btn('Save setup as environment', () => withSetup((setup) => {
+          editRecipe({ ...e, id:'', name:(e.name+' copy').slice(0,64) }, {
+            version:1, deployments:setup.deployments!, installations:setup.installations,
+            faults:setup.faults, initialSteps:[],
+          });
+        })),
       ),
       setupError,
       extra,
@@ -465,6 +517,9 @@ function setupPanel(
       return;
     }
     previousEnvironment = env.value;
+    installations.clear();
+    faultDraft = faultError = '';
+    faultRules = undefined;
     plans = [];
     draw();
   };
@@ -565,6 +620,14 @@ function evidence(entry: Entry, n: number) {
   }
   if (entry.skipped) return d;
   if (entry.storage?.length) d.append(writeEvidence(entry));
+  if (entry.evidence?.trace === 'unavailable')
+    d.append(
+      create(
+        'code',
+        'Trace availability · unavailable — ' +
+          (entry.evidence.traceReason ?? 'backend did not supply nested call trace identifiers'),
+      ),
+    );
   for (const item of entry.debug ?? []) {
     const pretty = create('code', item.decoded);
     pretty.className = 'decoded-xdr';
@@ -643,7 +706,7 @@ function results(run: LabRun, compact = false) {
       : (last.error ??
         (last.rejected
           ? 'Rejected as expected'
-          : last.step.kind === 'advance'
+          : last.step.kind === 'advance' || last.step.kind === 'override'
             ? stepSummary(last.step)
             : display(last.result)));
     if (compact)
@@ -772,7 +835,7 @@ function consoleView(
     navigate(environment.value ? 'run/' + environment.value : 'environment/' + run.setup.environment.id);
   const status = box(
     'bench-status running',
-    create('b', run.setup.environment.signed ? 'Running · Signed' : 'Running · Trusted'),
+    create('b', run.origin?.historyHash ? 'Offline · ' + run.origin.ledger : run.setup.environment.cosigned ? 'Running · Two of two' : run.setup.environment.signed ? 'Running · Signed' : 'Running · Trusted'),
     create('small', 'Until ' + time(run.expires)),
   );
   const context = box(
@@ -840,7 +903,9 @@ function consoleView(
         'Move this worker forward only. This clears the current simulation. Save as scenario includes this advance as a replayable step.',
       );
       const ledgers = input('1'),
-        seconds = input('5');
+        seconds = input('5'),
+        targetSequence = input('', 'optional guarded target'),
+        targetTimestamp = input('', 'optional Unix seconds');
       for (const [control, max] of [
         [ledgers, 1000000],
         [seconds, 31536000],
@@ -850,20 +915,38 @@ function consoleView(
         control.max = String(max);
         control.required = true;
       }
+      targetSequence.type = 'number';
+      targetSequence.min = '1';
+      targetTimestamp.inputMode = 'numeric';
       form.append(
         field('Ledgers to close', ledgers),
         field('Total seconds to advance', seconds),
+        field('Guarded forward target ledger (optional, requires target timestamp)', targetSequence),
+        field('Guarded forward target Unix time (optional)', targetTimestamp),
         actions(
           btn('Cancel', () => panel.close()),
           btn(
             'Advance worker clock',
             () => {
-              if (!ledgers.reportValidity() || !seconds.reportValidity()) return;
+              const useTarget = Boolean(targetSequence.value || targetTimestamp.value);
+              if (useTarget) {
+                if (!targetSequence.value || !targetTimestamp.value) {
+                  warn(form, Error('Provide both a target ledger and target timestamp for a guarded forward target.'));
+                  return;
+                }
+              } else if (!ledgers.reportValidity() || !seconds.reportValidity()) return;
               panel.close();
               perform('advance', {
                 ...ref(run),
-                ledgers: ledgers.valueAsNumber,
-                seconds: seconds.valueAsNumber,
+                ...(useTarget
+                  ? {
+                      targetSequence: Number(targetSequence.value),
+                      targetTimestamp: targetTimestamp.value.trim(),
+                    }
+                  : {
+                      ledgers: ledgers.valueAsNumber,
+                      seconds: seconds.valueAsNumber,
+                    }),
               });
             },
             'primary',
@@ -975,9 +1058,11 @@ function consoleView(
     const unsigned = create('input');
     unsigned.type = 'checkbox';
     unsigned.checked = !!(same && last?.step.omitSignature);
-    const unsignedOption = field('Test a missing signature', unsigned);
+    const unsignedOption = field(run.setup.environment.cosigned ? 'Omit the second signature' : 'Test a missing signature', unsigned);
     unsignedOption.className = 'expect-rejection';
     unsignedOption.hidden = !reject.checked;
+    const credentials = callSigners(run.setup.environment,actor,same ? last?.step : undefined);
+    credentials.el.onchange=invalidate;
     unsigned.onchange = invalidate;
     reject.onchange = () => {
       unsignedOption.hidden = !reject.checked;
@@ -1009,6 +1094,7 @@ function consoleView(
             fn: fn.value,
             deployment: target.value,
             args: args.read(),
+            ...(action === 'simulate' && reject.checked && unsigned.checked ? {} : credentials.read()),
             ...(action === 'simulate'
               ? reject.checked
                 ? {
@@ -1031,6 +1117,7 @@ function consoleView(
       ...(method.inputs.length ? [] : [create('p', 'No arguments required.')]),
       args.el,
       rejection,
+      credentials.el,
       ...(run.setup.environment.signed ? [unsignedOption] : []),
       inputError,
       actions(
@@ -1099,6 +1186,9 @@ function about(run: LabRun) {
       create('small', run.finished ? 'Cleanup · ' + run.cleanup : 'Auto-stop · ' + time(run.expires)),
     ),
   );
+  if (run.stateMode === 'captured-observations')
+    card.append(create('p', run.origin?.historyHash ? 'Recorded ledger ' + run.origin.ledger + ' · upstream disabled' : 'Captured offline fixture · upstream disabled' +
+      (run.branch?.rebound ? ' · fresh test signers' : '')));
   if (run.error) card.append(box('lab-error', run.error));
   const meta = details(
     'Runtime, authorization and receipts',
@@ -1106,7 +1196,7 @@ function about(run: LabRun) {
     create('code', 'Worker · ' + (run.worker ?? 'Starting')),
     create(
       'code',
-      run.setup.environment.signed
+      run.setup.environment.cosigned ? 'Authorization · Source and worker cosigner' : run.setup.environment.signed
         ? 'Authorization · Verified source signatures and Soroban enforcement'
         : 'Authorization · trusted-local (signatures not verified)',
     ),
@@ -1125,6 +1215,44 @@ function about(run: LabRun) {
               run.lastAdvance.sequence +
               ' · Unix time ' +
               run.lastAdvance.timestamp,
+          ),
+        ]
+      : []),
+    ...(run.stateMode || run.origin
+      ? [
+          create(
+            'code',
+            'State mode · ' +
+              (run.stateMode ?? 'live-lazy-reads') +
+              ' · Origin · ' +
+              (run.origin?.source ?? 'unknown') +
+              (run.origin?.mixedLedger ? ' · mixed-ledger capture (range exposed)' : '') +
+              (run.origin?.liveSourceReachable === false ? ' · upstream disabled' : ''),
+          ),
+        ]
+      : []),
+    ...(run.transport
+      ? [
+          create(
+            'code',
+            'Transport · ' +
+              run.transport.mode +
+              ' · upstream attempts ' +
+              run.transport.upstreamAttempts +
+              (run.transport.matched !== undefined ? ' · matched ' + run.transport.matched : '') +
+              (run.transport.misses ? ' · misses ' + run.transport.misses : ''),
+          ),
+        ]
+      : []),
+    ...(run.branch
+      ? [
+          create(
+            'code',
+            'Branch · parent checkpoint ' +
+              (run.branch.parentCheckpointId ?? 'none') +
+              ' · parent run ' +
+              (run.branch.parentRunId ?? 'none') +
+              (run.branch.rebound ? ' · signer rebinding (separately identified)' : ''),
           ),
         ]
       : []),
@@ -1395,12 +1523,17 @@ export function playground(upload: () => void, heading: HTMLElement) {
     }
   }
   const launch = (s: Scenario, all: boolean) =>
-    reviewScenario(s, all, () => perform('replay', { id: s.id, version: s.version, all }));
+    reviewScenario(s, all, () =>
+      perform('replay', { id: s.id, version: s.version, all, capture: true }),
+    );
 
   function artifactPairsForSetup(setup: Setup) {
     return plansOf(setup).map((plan) => ({ plan, artifact: artifactById(plan.artifactId) }));
   }
   function editor(setup: Setup, source?: Scenario, recorded?: Step[], presetName?: string) {
+    // A recorded run already includes all applied environment steps in order.
+    recorded ??= setup.initialSteps;
+    setup = { ...setup, initialSteps: undefined };
     const pairs = artifactPairsForSetup(setup);
     const missing = pairs.find((pair) => !pair.artifact || !pair.artifact.deployment.ready);
     if (missing || !pairs.length)
@@ -1429,8 +1562,11 @@ export function playground(upload: () => void, heading: HTMLElement) {
     let bench: HTMLElement | undefined;
     const logs = details('Test logs · ' + run.logs.length, ...run.logs.map((l) => create('code', l)));
     if (live) {
-      controls.append(btn('Stop & clean up', () => perform('stop', ref(run))));
-      if (!run.busy && !run.scenario && ['ready', 'active'].includes(run.state))
+      controls.append(
+        btn('Environment controls', () => navigateWorkspace('environments', 'run/' + run.id)),
+        btn('Stop & clean up', () => perform('stop', ref(run))),
+      );
+      if (!run.busy && !run.scenario && !run.origin?.historyHash && ['ready', 'active'].includes(run.state))
         controls.append(
           btn('Reset', () =>
             confirmPrivate(
@@ -1442,8 +1578,12 @@ export function playground(upload: () => void, heading: HTMLElement) {
             ),
           ),
         );
-      if (!run.busy && !run.scenario && run.state === 'active')
+      if (!run.busy && !run.scenario && !run.origin?.historyHash && run.state === 'active') {
         controls.append(btn('Add deployment', () => addDeploymentDialog(run, perform)));
+        controls.append(
+          btn('State overrides', () => stateOverrideDialog(run, () => navigate('run/' + run.id))),
+        );
+      }
       if (run.scenario && !run.busy && run.state === 'active' && run.deployments?.length) {
         const target = select(run.deployments.map((dep) => [dep.alias, dep.alias]));
         target.setAttribute('aria-label', 'Deployment to verify');
@@ -1452,6 +1592,158 @@ export function playground(upload: () => void, heading: HTMLElement) {
           btn('Verify code identity', () => perform('verifyCode', { ...ref(run), alias: target.value })),
         );
       }
+    }
+    if (!run.origin?.historyHash) controls.append(
+      btn('Durable checkpoints', () => {
+        const form = dialog(
+          'Durable checkpoints and branches',
+          'Checkpoints persist complete worker state in SQLite, survive backend restarts, and restore into a fresh worker before switching. Saved reports stay immutable.',
+        );
+        const error = alertBox();
+        const checkpoints = data.checkpoints ?? [];
+        if (run.scenario && !live && run.stateMode === 'live-lazy-reads') {
+          const saveFixture = btn('Save offline fixture', async () => {
+            saveFixture.disabled = true;
+            try {
+              const result = await send('saveFixture', { id: run.id });
+              const fixture = result.fixture as { id: string; contentHash: string; name: string };
+              const download = btn('Download fixture JSON', () => {
+                const blob = new Blob([JSON.stringify(result.fixture, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = (fixture.name || 'fixture').replace(/[^a-zA-Z0-9._-]+/g, '-') + '.sorobox.json';
+                document.body.append(anchor);
+                anchor.click();
+                anchor.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+              });
+              form.append(
+                box(
+                  'lab-card',
+                  create('b', 'Offline fixture saved'),
+                  create('code', fixture.id + ' · ' + fixture.contentHash.slice(0, 16) + '…'),
+                  create('pre', JSON.stringify(result.inspection, null, 2)),
+                  actions(download),
+                ),
+              );
+            } catch (failure) {
+              warn(error, failure);
+            } finally {
+              saveFixture.disabled = false;
+            }
+          });
+          form.append(
+            box(
+              'lab-card',
+              create('p', 'This run recorded upstream reads. Export a portable fixture to replay it with upstream access disabled.'),
+              actions(saveFixture),
+            ),
+          );
+        }
+        if (live && !run.busy && !['starting', 'stopping', 'failed', 'stopped', 'expired'].includes(run.state)) {
+          const name = input('Checkpoint ' + (checkpoints.length + 1));
+          name.maxLength = 60;
+          const saveCheckpoint = btn('Save durable checkpoint', async () => {
+            saveCheckpoint.disabled = true;
+            try {
+              await send('saveCheckpoint', { ...ref(run), name: name.value });
+              panel.close();
+              notify('Saved durable checkpoint.');
+            } catch (failure) {
+              warn(error, failure);
+            } finally {
+              saveCheckpoint.disabled = false;
+            }
+          });
+          form.append(field('Checkpoint name', name), actions(saveCheckpoint));
+        }
+        if (!checkpoints.length) form.append(create('p', 'No durable checkpoints in this project yet.'));
+        for (const point of checkpoints) {
+          const branch = async () => {
+            const signed = point.signed;
+            if (signed && !confirm('This checkpoint came from a signed run. Temporary keys are not stored. Restore creates a separately identified rebound branch with fresh test identities. Continue?'))
+              return;
+            try {
+              const result = await send('branchCheckpoint', {
+                checkpointId: point.id,
+                name: point.name + (signed ? ' rebound branch' : ' branch'),
+                rebind: signed,
+              });
+              panel.close();
+              navigate('run/' + result.run!.id);
+            } catch (failure) {
+              warn(error, failure);
+            }
+          };
+          form.append(
+            box(
+              'lab-card',
+              create('b', point.name),
+              create(
+                'p',
+                'Created ' +
+                  new Date(point.createdAt).toLocaleString() +
+                  ' · fork point ledger ' +
+                  point.sequence +
+                  ' @ ' +
+                  point.timestamp +
+                  ' · ' +
+                  point.steps +
+                  ' steps · ' +
+                  point.sizeBytes +
+                  ' bytes · schema v' +
+                  point.schemaVersion +
+                  ' · Protocol ' +
+                  point.protocol +
+                  (point.parentCheckpointId ? ' · parent ' + point.parentCheckpointId.slice(0, 11) + '…' : '') +
+                  ' · uncached reads can ' +
+                  (point.uncachedReadsReachable ? 'reach the live source' : 'only use frozen captured observations'),
+              ),
+              actions(
+                btn('Branch / restore into fresh worker', branch),
+                btn('Delete', async () => {
+                  try {
+                    await send('deleteCheckpoint', { checkpointId: point.id });
+                    panel.close();
+                    notify('Deleted checkpoint.');
+                  } catch (failure) {
+                    warn(error, failure);
+                  }
+                }),
+              ),
+            ),
+          );
+        }
+        form.append(error);
+      }),
+    );
+    if (!live && !run.busy && data.history.length > 1) {
+      controls.append(
+        btn('Compare with report', () => {
+          const form = dialog(
+            'Compare run with a baseline',
+            'Comparison matches stable step bindings and reports inputs, actor, clock, output, assertions, state and resource deltas. Fees and CPU/memory are simulation estimates.',
+          );
+          const error = alertBox();
+          const choices: [string, string][] = data.history.filter((h) => h.id !== run.id).map((h) => [h.id, h.name + ' · ' + h.state]);
+          if (!choices.length) {
+            form.append(create('p', 'No other saved report to compare.'));
+            return;
+          }
+          const baseline = select(choices);
+          const compare = btn('Compare', async () => {
+            error.textContent = '';
+            try {
+              const result = await send('compare', { baselineId: baseline.value, branchId: run.id });
+              form.append(create('pre', JSON.stringify(result.comparison, null, 2)));
+            } catch (failure) {
+              warn(error, failure);
+            }
+          });
+          form.append(field('Baseline report', baseline), actions(compare), error);
+        }),
+      );
     }
     if (!run.busy && ['ready', 'active'].includes(run.state) && pendingPlans.length) {
       const deployCard = box('lab-card', create('h2', 'Review deployment'));
@@ -1496,7 +1788,7 @@ export function playground(upload: () => void, heading: HTMLElement) {
             : step.kind === 'assert'
               ? '✓ ' + display(result.result)
               : '✓ ' +
-                (step.kind === 'advance' ? 'Advanced' : step.kind === 'apply' ? 'Applied' : 'Simulated');
+                (step.kind === 'advance' ? 'Advanced' : step.kind === 'override' ? 'State updated' : step.kind === 'apply' ? 'Applied' : step.kind === 'read' ? 'Read' : 'Simulated');
           const status = create('span', outcome);
           if (result.rejected) status.className = 'caught';
           row.append(
@@ -1535,7 +1827,9 @@ export function playground(upload: () => void, heading: HTMLElement) {
               'p',
               next.kind === 'advance'
                 ? 'This step advances the private ledger and time.'
-                : next.kind === 'apply'
+                : next.kind === 'override'
+                  ? 'This step changes the private worker state. ' + stepSummary(next)
+                  : next.kind === 'apply'
                   ? 'This step simulates and applies a private write.'
                   : 'This step leaves stored state unchanged.',
             ),
@@ -1572,11 +1866,17 @@ export function playground(upload: () => void, heading: HTMLElement) {
     }
     if (
       !run.scenario &&
+      !run.origin?.historyHash &&
       run.entries.length &&
       plans.every((plan) => artifactById(plan.artifactId)?.deployment.ready)
     ) {
       controls.append(
-        btn('Save as scenario', () =>
+        btn('Save as scenario', () => {
+          if ((run.overrides?.length ?? 0) !== run.entries.filter(e =>
+            e.step.kind === 'override' && !e.error && !e.skipped).length) {
+            warn(error, Error('This older run has state changes without replay inputs. Restore its checkpoint or record the changes again.'));
+            return;
+          }
           editor(
             run.setup,
             undefined,
@@ -1593,8 +1893,8 @@ export function playground(upload: () => void, heading: HTMLElement) {
                   return { ...e.step, expectedCode: e.codeIdentity };
                 return e.step;
               }),
-          ),
-        ),
+          );
+        }),
       );
     }
     if (bench) {

@@ -63,6 +63,8 @@ export default defineConfig(({ mode }) => {
           : undefined,
     build: { outDir: '../dist/web', emptyOutDir: true },
     server: {
+      // Long-running worker tests must keep the same server and project lifetime.
+      ...(process.env.SOROBOX_E2E === '1' ? { watch: null } : {}),
       host: '127.0.0.1',
       headers: localHeaders,
       cors: false,

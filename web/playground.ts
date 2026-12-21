@@ -544,6 +544,20 @@ export function handlePlaygroundFile(file: File, onUploaded?: (artifact: Playgro
   save.focus();
 }
 
+async function validWasmHeader(file: File) {
+  const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  return /\.wasm$/i.test(file.name) && [0, 97, 115, 109, 1, 0, 0, 0].every((n, i) => header[i] === n);
+}
+
+// For forms that already show a local-save action and need to keep the draft open.
+export async function registerProjectWasm(file: File) {
+  if (!file.size || file.size > state.maxBytes || !(await validWasmHeader(file)))
+    throw Error('Choose a compiled .wasm file up to 1 MiB.');
+  const {artifact} = await uploadFileBytes(file);
+  upsertArtifact(artifact);
+  return artifact;
+}
+
 async function performUpload(file: File, onUploaded?: (artifact: PlaygroundArtifact) => void): Promise<void> {
   const loadingTitle = 'Inspecting WASM…';
   openPanel(
@@ -551,8 +565,7 @@ async function performUpload(file: File, onUploaded?: (artifact: PlaygroundArtif
     'Saving the original bytes and verifying the Soroban protocol and interface on the local server.',
   );
   try {
-    const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-    if (!/\.wasm$/i.test(file.name) || ![0, 97, 115, 109, 1, 0, 0, 0].every((n, i) => header[i] === n)) {
+    if (!(await validWasmHeader(file))) {
       if (panel.open && panel.getAttribute('aria-label') === loadingTitle)
         openPanel(
           'Upload rejected · Invalid WASM',
