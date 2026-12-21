@@ -28,6 +28,7 @@
     "desktop": "npm run build && npm --prefix desktop start",
     "desktop:smoke": "npm run build && node --test desktop/backend.test.mjs && node desktop/smoke.mjs",
     "desktop:package": "npm run build && node ops/package-desktop.mjs --channel beta",
+    "desktop:dist": "npm run build && node ops/package-desktop.mjs --platform all",
     "desktop:package:smoke": "node ops/desktop-package-smoke.mjs",
     "release:sign": "node ops/release-sign.mjs",
     "smoke:sandbox": "bash ops/checkpoint1.sh",

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SoroBox
+Comment=Test Soroban contracts in a private workspace
+Exec=sorobox-desktop
+Icon=sorobox
+Categories=Development;
+Terminal=false
+StartupNotify=true

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Docker cannot bind mount files through the user's private FUSE mount.
+# Stage the backend in a private, short-lived directory on the host.
+set -eu
+root=$(dirname -- "$(readlink -f -- "$0")")
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/sorobox"
+mkdir -p "$cache"
+tmp=$(mktemp -d "$cache/appimage.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+cp -a "$root/app" "$tmp/app"
+"$root/electron/electron" "$tmp/app" "$@"
