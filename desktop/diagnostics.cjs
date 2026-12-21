@@ -199,21 +199,23 @@ async function collectDiagnostics(options = {}) {
   const forkBinary = env.SOROBOX_PLAYGROUND_FORK_BIN
     ? resolve(env.SOROBOX_PLAYGROUND_FORK_BIN)
     : join(root, '.cache', 'fork30', 'target', 'debug', 'soroban-fork');
-  const forkPresent = existsSync(forkBinary);
+  const forkPresent = platform === 'linux' && existsSync(forkBinary);
   add({
     id: 'worker-build',
     label: 'Pinned Protocol 30 worker build',
     required: false,
     status: forkPresent ? 'ok' : 'warn',
-    detail: forkPresent ? 'present' : 'not found in this profile checkout',
+    detail: platform === 'win32' ? 'Private workers run inside WSL2' : forkPresent ? 'present' : 'worker binary missing',
     ...(forkPresent
       ? {}
-      : { repair: 'Run npm run setup in the Linux backend checkout to build the pinned worker. The workspace remains usable offline without it.' }),
+      : { repair: platform === 'win32'
+            ? 'Close this window and launch SoroBox (WSL2) with Docker integration enabled. Export your project first to transfer it to the separate Linux workspace.'
+            : 'Run npm run setup in the Linux backend checkout to build the pinned worker. The workspace remains usable offline without it.' }),
   });
 
   const stellar = options.skipCommands
     ? { ok: false, detail: 'not probed' }
-    : runVersion(env.STELLAR_BIN || 'stellar', ['version']);
+    : runVersion(env.SOROBOX_STELLAR_BIN || env.STELLAR_BIN || 'stellar', ['version']);
   add({
     id: 'stellar-cli',
     label: 'Stellar CLI (optional developer tool)',

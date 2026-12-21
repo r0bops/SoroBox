@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { createInterface } from 'node:readline';
 import { readFile, mkdir, readFile as readText, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, extname, join, resolve } from 'node:path';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import diagnosticsModule from './diagnostics.cjs';
@@ -17,12 +17,16 @@ import { existsSync, readdirSync } from 'node:fs';
 import { workspaceRoute } from '../web/routes.ts';
 import { guides } from '../web/docs-content.ts';
 
+const moduleRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const runtime = join(moduleRoot, 'runtime');
+const stellar = join(runtime, process.platform === 'win32' ? 'stellar.exe' : 'stellar');
+if (existsSync(stellar)) process.env.SOROBOX_STELLAR_BIN ||= stellar;
 process.env.PATH = [
+  runtime,
   join(homedir(), '.cargo', 'bin'),
   join(homedir(), '.local', 'bin'),
   process.env.PATH,
-].join(':');
-const moduleRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+].join(delimiter);
 const root = resolve(moduleRoot, 'dist/web');
 const pages = new Set([
   '/',
@@ -51,7 +55,9 @@ const [token] = await once(lines, 'line');
 if (!/^[a-f0-9]{64}$/.test(token)) throw Error('Launch through the desktop app.');
 const dataDir =
   process.env.SOROBOX_DESKTOP_DATA ||
-  join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'sorobox', 'workspace');
+  (process.platform === 'win32'
+    ? join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'SoroBox', 'workspace')
+    : join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'sorobox', 'workspace'));
 const index = await readFile(join(root, 'index.html'));
 
 // Enforce a single writer for each profile directory. Stale locks are only

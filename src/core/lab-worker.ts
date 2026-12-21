@@ -78,6 +78,8 @@ export class LabWorker {
   }
 
   async start() {
+    if (process.platform === 'win32')
+      throw Error('Private workers need Linux. Export your project and reopen SoroBox (WSL2) with Docker integration enabled.');
     const env = process.env;
     const offline = this.options.offlineFixture;
     const captureFile = this.options.captureFile;

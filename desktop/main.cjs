@@ -51,9 +51,14 @@ let child,
   stopping = false,
   registered = false;
 app.setName('SoroBox');
+const appRoot = resolve(__dirname, '..');
+const bundled = require('node:fs').existsSync(join(appRoot, 'runtime', process.platform === 'win32' ? 'node.exe' : 'node'));
+const useWsl = process.platform === 'win32' && (process.argv.includes('--wsl') ||
+  process.env.SOROBOX_USE_WSL === '1' || !!process.env.SOROBOX_WSL_ROOT);
+if (process.platform === 'win32') app.setAppUserModelId('SoroBox.Desktop');
 if (smoke) {
   if (
-    process.platform !== 'linux' ||
+    useWsl ||
     !process.env.SOROBOX_DESKTOP_DATA ||
     !process.env.SOROBOX_SMOKE_PROFILE
   ) {
@@ -334,7 +339,7 @@ function registerIpc() {
   });
 }
 async function start() {
-  const spec = backend(process.platform, process.env, resolve(__dirname, '..'));
+  const spec = backend(process.platform, useWsl ? { ...process.env, SOROBOX_USE_WSL: '1' } : process.env, appRoot, bundled);
   child = spawn(spec.command, spec.args, {
     cwd: spec.cwd,
     windowsHide: true,
@@ -350,7 +355,9 @@ async function start() {
       child = null;
       if (stopping) app.exit(process.exitCode || 0);
       else if (window) fail('The local backend stopped unexpectedly.');
-      else reject(Error('Check the local build, Node version and port 5194.'));
+      else reject(Error(useWsl
+        ? 'Check WSL2, the selected distribution and port 5194. Open the regular SoroBox shortcut for offline use.'
+        : 'Check port 5194 and workspace permissions. Reinstall if runtime files are missing.'));
     });
     lines.on('line', (line) => {
       if (line === 'SOROBOX_READY') {
@@ -361,7 +368,7 @@ async function start() {
     child.stdin.write(token + '\n');
   });
   await ready;
-  const profile = session.fromPartition('persist:sorobox');
+  const profile = session.fromPartition(useWsl && bundled ? 'persist:sorobox-wsl' : 'persist:sorobox');
   profile.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   profile.setPermissionCheckHandler(() => false);
   profile.webRequest.onBeforeSendHeaders({ urls: [origin + '/*'] }, (details, done) => {
@@ -369,6 +376,7 @@ async function start() {
     done({ requestHeaders: details.requestHeaders });
   });
   window = new BrowserWindow({
+    icon: join(appRoot, 'dist', 'web', 'sorobox-dark.png'),
     width: 1440,
     height: 940,
     minWidth: 760,
@@ -457,6 +465,8 @@ async function start() {
   )
     throw Error('Desktop startup check failed: ' + JSON.stringify(status));
   profile.flushStorageData();
+  if (process.platform === 'win32')
+    await writeFile(join(app.getPath('userData'), restoring ? 'restore.json' : 'create.json'), JSON.stringify(status));
   console.log(restoring ? 'SoroBox desktop restored' : 'SoroBox desktop ready', status);
   app.quit();
 }

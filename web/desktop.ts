@@ -112,9 +112,14 @@ export function desktopReadinessCard(options: { compact?: boolean } = {}) {
     actions.replaceChildren();
     try {
       const diag = await bridge.getDiagnostics();
-      summary.textContent = diag.ready
-        ? `Required pieces are ready. Offline workspace: available. Private workers: ${diag.workersAvailable ? 'available' : 'unavailable (workspace still works offline)'}.`
-        : 'A required runtime piece is missing. Review the checks and repair steps below.';
+      const nativeWindows = diag.platform.os === 'win32';
+      summary.textContent = !diag.ready
+        ? 'A required component is missing. Review the checks below.'
+        : nativeWindows
+          ? 'Windows workspace ready. Open SoroBox (WSL2) to run private workers.'
+          : diag.workersAvailable
+            ? 'The workspace and private worker tools are ready.'
+            : 'Offline workspace ready. Check the optional tools below before starting a worker.';
       for (const check of diag.checks) {
         const item = create('li');
         item.className = 'desktop-check ' + check.status;
@@ -151,7 +156,9 @@ export function desktopReadinessCard(options: { compact?: boolean } = {}) {
       };
       actions.append(retry, copy, show);
       if (!diag.workersAvailable) {
-        const note = create('p', 'You can continue in the offline workspace: files, calculations, saved projects and reports stay usable. Start a worker later after repairing Docker, Stellar CLI or the pinned worker build.');
+        const note = create('p', nativeWindows
+          ? 'To move a project to the Linux workspace, export it, close this window and open SoroBox (WSL2) from Start. Import your project there. The portable app accepts --wsl.'
+          : 'Files, calculations, saved projects and reports stay available offline. Retry diagnostics after fixing the worker prerequisites.');
         note.className = 'desktop-note';
         card.append(note);
       }

@@ -1,4 +1,4 @@
-const { win32 } = require('node:path');
+const { win32, posix } = require('node:path');
 
 function validateWslRoot(root) {
   if (typeof root !== 'string' || !root.startsWith('/'))
@@ -34,13 +34,22 @@ function validateDistro(distro) {
   return distro;
 }
 
-exports.backend = (platform, env, root) => {
+exports.backend = (platform, env, root, packaged = false) => {
+  const bundled = packaged && !env.SOROBOX_WSL_ROOT;
+  if (platform === 'win32' && bundled && env.SOROBOX_USE_WSL !== '1')
+    return {
+      command: env.SOROBOX_NODE || win32.join(root, 'runtime', 'node.exe'),
+      args: ['desktop/server.mjs'],
+      cwd: root,
+    };
   if (platform === 'linux')
-    return { command: env.SOROBOX_NODE || 'node', args: ['desktop/server.mjs'], cwd: root };
+    return { command: env.SOROBOX_NODE || (packaged ? posix.join(root, 'runtime/node') : 'node'), args: ['desktop/server.mjs'], cwd: root };
   if (platform !== 'win32') throw Error('Supported development hosts are Linux and Windows with WSL2.');
-  const path = validateWslRoot(env.SOROBOX_WSL_ROOT);
+  // WSL translates an absolute Windows --cd path. Keep it a single argument.
+  if (bundled && !/^[a-z]:\\/i.test(root)) throw Error('Install SoroBox on a local Windows drive for WSL2.');
+  const path = bundled ? root : validateWslRoot(env.SOROBOX_WSL_ROOT);
   const distro = validateDistro(env.SOROBOX_WSL_DISTRO);
-  const node = validateWslNode(env.SOROBOX_WSL_NODE);
+  const node = bundled && !env.SOROBOX_WSL_NODE ? './runtime/node' : validateWslNode(env.SOROBOX_WSL_NODE);
   const args = distro ? ['--distribution', distro] : [];
   return {
     command: win32.join(env.SystemRoot || 'C:\\Windows', 'System32', 'wsl.exe'),

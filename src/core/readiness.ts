@@ -48,7 +48,7 @@ export function checkReadiness(options: ReadinessProbeOptions = {}): ReadinessSu
     required: true,
     detail: 'Loopback API is responding.',
   });
-  const workerPresent = existsSync(forkBinary);
+  const workerPresent = platform !== 'win32' && existsSync(forkBinary);
   checks.push({
     id: 'worker',
     label: 'Pinned private worker binary',
@@ -56,7 +56,8 @@ export function checkReadiness(options: ReadinessProbeOptions = {}): ReadinessSu
     required: true,
     detail: workerPresent
       ? `Found ${forkBinary}`
-      : 'Pinned Fork 0.9.5 worker binary is missing from this checkout.',
+      : platform === 'win32' ? 'Private workers require a Linux backend in WSL2.'
+        : 'Pinned Fork 0.9.5 worker binary is missing from this checkout.',
     repair: {
       linux: 'Run npm run setup to build the pinned Soroban Fork worker.',
       macos: 'Run npm run setup inside the supported Linux environment or use Docker.',
