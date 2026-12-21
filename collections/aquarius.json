@@ -1,0 +1,122 @@
+{
+  "format": "sorobox-collection",
+  "version": 1,
+  "network": {
+    "name": "Stellar testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org"
+  },
+  "id": "aquarius",
+  "name": "Aquarius",
+  "collectionVersion": "1.0.0",
+  "attribution": {
+    "source": "SoroBox synthetic local fixture modelling the Aquarius workflow",
+    "license": "Apache-2.0 (SoroBox synthetic fixture); protocol names and interfaces belong to their upstream projects",
+    "upstream": "https://github.com/AquaToken/soroban-amm"
+  },
+  "description": "Synthetic local pool fixture (deposit, swap limit, invalid withdrawal rejection, proportional withdrawal). Upstream Aquarius pool bytecode is not qualified here and is not advertised as verified.",
+  "modes": [
+    "private-fixture",
+    "public-testnet-disabled"
+  ],
+  "artifacts": [
+    {
+      "id": "pool",
+      "fileName": "sorobox_pool.wasm",
+      "sha256": "f8410db5ef0feda7cca9c2abea881ebe7054a742abbf19a224332bb0ce4e8239",
+      "protocol": 25,
+      "kind": "local-fixture"
+    }
+  ],
+  "abi": [
+    {
+      "artifact": "pool",
+      "functions": [
+        "initialize",
+        "add_liquidity",
+        "quote_a_for_b",
+        "swap_a_for_b",
+        "remove_liquidity",
+        "reserve_a",
+        "reserve_b",
+        "shares_of"
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "id": "swapAmount",
+      "label": "Swap amount in (A)",
+      "type": "u64",
+      "default": "250",
+      "min": "1",
+      "max": "100000",
+      "description": "Exact integer amount swapped from reserve A to B."
+    },
+    {
+      "id": "withdrawShares",
+      "label": "Pool shares to withdraw",
+      "type": "u64",
+      "default": "1000",
+      "min": "1",
+      "max": "5000",
+      "description": "Pool shares removed after the swap."
+    }
+  ],
+  "actors": [
+    {
+      "id": "admin",
+      "name": "Admin",
+      "role": "Pool creator",
+      "xlm": "1000"
+    },
+    {
+      "id": "bob",
+      "name": "Bob",
+      "role": "Liquidity provider",
+      "xlm": "1000"
+    },
+    {
+      "id": "carol",
+      "name": "Carol",
+      "role": "Trader",
+      "xlm": "1000"
+    }
+  ],
+  "dependencies": [],
+  "operations": [
+    "contract.deploy",
+    "contract.apply",
+    "contract.read",
+    "contract.assert",
+    "expect.rejection"
+  ],
+  "scenarios": [
+    {
+      "id": "aquarius-pool",
+      "name": "Aquarius local pool",
+      "presetRef": "aquarius-pool",
+      "variables": [
+        "swapAmount",
+        "withdrawShares"
+      ],
+      "assertions": [
+        {
+          "step": "reject_excess_slippage",
+          "operator": "eq",
+          "value": 1
+        },
+        {
+          "step": "reject_invalid_withdrawal",
+          "operator": "eq",
+          "value": 2
+        },
+        {
+          "step": "shares_final",
+          "operator": "eq",
+          "value": "4000"
+        }
+      ]
+    }
+  ]
+}

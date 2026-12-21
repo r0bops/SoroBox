@@ -1,0 +1,95 @@
+{
+  "format": "sorobox-collection",
+  "version": 1,
+  "id": "trustless-work",
+  "name": "Trustless Work",
+  "collectionVersion": "1.0.1",
+  "attribution": {
+    "source": "Trustless Work single-release escrow model",
+    "license": "Apache-2.0 (SoroBox local fixture); Trustless Work API and contracts are upstream",
+    "upstream": "https://github.com/Trustless-Work"
+  },
+  "description": "Local single-release escrow regression fixture with role checks. The public testnet integration is disabled by default and requires explicit credentials, dedicated identities and approval.",
+  "network": {
+    "name": "Stellar testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org"
+  },
+  "modes": ["private-fixture", "public-testnet-disabled"],
+  "artifacts": [
+    {
+      "id": "escrow",
+      "fileName": "sorobox_escrow.wasm",
+      "sha256": "750c2ad89ee54463404ac9c194939024f24e7951904a4462520c853919b18a18",
+      "protocol": 25,
+      "kind": "local-fixture"
+    },
+    {
+      "id": "token",
+      "fileName": "04a-RUN-core-soroban-token-contract_v0.0.6.wasm",
+      "sha256": "2d2fd6219a54e1eae76ab85e0b6ea85443811730fbb11ae3b73f18fd2c614aa0",
+      "protocol": 20,
+      "kind": "original"
+    }
+  ],
+  "abi": [
+    { "artifact": "escrow", "functions": ["initialize_escrow", "fund_escrow", "approve_milestone", "release_funds"] },
+    { "artifact": "token", "functions": ["initialize", "mint", "balance", "transfer", "approve", "transfer_from", "burn"] }
+  ],
+  "variables": [
+    {
+      "id": "escrowAmount",
+      "label": "Escrow amount (base units)",
+      "type": "i128",
+      "default": "10000000000",
+      "min": "1",
+      "description": "Test USDC base units funded into escrow (7 decimals; 1000 USDC example is 10000000000)."
+    },
+    {
+      "id": "platformFeeBps",
+      "label": "Platform fee basis points",
+      "type": "bps",
+      "default": "250",
+      "min": "0",
+      "max": "10000",
+      "description": "Platform fee in basis points; 250 bps pays 25 of 1000 USDC."
+    }
+  ],
+  "actors": [
+    { "id": "client", "name": "Client", "role": "Approver", "xlm": "1000" },
+    { "id": "freelancer", "name": "Freelancer", "role": "Service Provider", "xlm": "1000" },
+    { "id": "release", "name": "ReleaseSigner", "role": "Release signer", "xlm": "1000" },
+    { "id": "platform", "name": "Platform", "role": "Token admin and fee recipient", "xlm": "1000" }
+  ],
+  "dependencies": [
+    { "id": "token-04a", "kind": "artifact", "sha256": "2d2fd6219a54e1eae76ab85e0b6ea85443811730fbb11ae3b73f18fd2c614aa0", "note": "SEP-41 test token with 7 decimals." }
+  ],
+  "operations": [
+    "contract.deploy",
+    "contract.apply",
+    "contract.read",
+    "contract.assert",
+    "contract.simulate",
+    "escrow.initialize",
+    "escrow.fund",
+    "escrow.mark-complete",
+    "escrow.approve",
+    "escrow.release",
+    "escrow.assert-balance",
+    "expect.rejection"
+  ],
+  "scenarios": [
+    {
+      "id": "trustless-work-escrow",
+      "name": "Trustless Work Escrow",
+      "presetRef": "trustless-work-escrow",
+      "variables": ["escrowAmount", "platformFeeBps"],
+      "assertions": [
+        { "step": "early", "operator": "eq", "value": "contract error 1" },
+        { "step": "wrong_signer", "operator": "eq", "value": "contract error 2" },
+        { "step": "payout", "operator": "eq", "value": "9750000000" },
+        { "step": "fee", "operator": "eq", "value": "250000000" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "format": "sorobox-collection",
+  "version": 1,
+  "id": "reflector",
+  "name": "Reflector",
+  "collectionVersion": "1.0.1",
+  "attribution": {
+    "source": "Reflector external-exchanges oracle observation",
+    "license": "Apache-2.0 (SoroBox fixtures); upstream protocol SEP-40",
+    "upstream": "https://github.com/reflector-network"
+  },
+  "description": "Captured BTC/USD observation (ledger 6,147,617) with a local SEP-40 test oracle and consumer fixture. Live capture is read-only and qualified separately.",
+  "network": {
+    "name": "Stellar testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org"
+  },
+  "modes": ["private-fixture", "read-only-testnet"],
+  "artifacts": [
+    {
+      "id": "oracle",
+      "fileName": "sorobox_oracle.wasm",
+      "sha256": "cf74918c0bcf1a3e3bfc89f3379d2b5ca74673730ff138a0b58dd9a541e26771",
+      "protocol": 25,
+      "kind": "local-fixture"
+    },
+    {
+      "id": "consumer",
+      "fileName": "sorobox_consumer.wasm",
+      "sha256": "03e2c936f1a63b5d6b89a6895117373ea156a8fb151fbe304df176337308a543",
+      "protocol": 25,
+      "kind": "local-fixture"
+    }
+  ],
+  "abi": [
+    { "artifact": "oracle", "functions": ["decimals", "lastprice", "put", "put_age"] },
+    { "artifact": "consumer", "functions": ["eligible"] }
+  ],
+  "variables": [
+    {
+      "id": "thresholdBps",
+      "label": "Threshold basis points",
+      "type": "bps",
+      "default": "9000",
+      "min": "1",
+      "max": "10000",
+      "description": "Baseline threshold as basis points of the captured price (default 90%)."
+    },
+    {
+      "id": "shockBps",
+      "label": "Shock price basis points",
+      "type": "bps",
+      "default": "7000",
+      "min": "1",
+      "max": "10000",
+      "description": "Shocked price relative to the captured baseline (default 70%)."
+    },
+    {
+      "id": "maxAgeSeconds",
+      "label": "Maximum quote age",
+      "type": "u64",
+      "default": "900",
+      "min": "1",
+      "max": "31536000",
+      "description": "Maximum age of a synthetic quote in seconds."
+    }
+  ],
+  "actors": [
+    { "id": "admin", "name": "Admin", "role": "Local feed operator", "xlm": "1000" }
+  ],
+  "dependencies": [],
+  "operations": [
+    "contract.deploy",
+    "contract.apply",
+    "contract.read",
+    "contract.assert",
+    "oracle.put",
+    "consumer.eligible",
+    "expect.rejection"
+  ],
+  "scenarios": [
+    {
+      "id": "reflector-oracle",
+      "name": "Reflector Oracle",
+      "presetRef": "reflector-oracle",
+      "variables": ["thresholdBps", "shockBps", "maxAgeSeconds"],
+      "assertions": [
+        { "step": "fresh", "operator": "eq", "value": true },
+        { "step": "below_limit", "operator": "eq", "value": false },
+        { "step": "stale", "operator": "eq", "value": false }
+      ]
+    }
+  ]
+}

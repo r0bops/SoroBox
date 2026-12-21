@@ -1,0 +1,114 @@
+{
+  "format": "sorobox-collection",
+  "version": 1,
+  "network": {
+    "name": "Stellar testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org"
+  },
+  "id": "blend",
+  "name": "Blend",
+  "collectionVersion": "1.0.0",
+  "attribution": {
+    "source": "SoroBox synthetic local fixture modelling the Blend workflow",
+    "license": "Apache-2.0 (SoroBox synthetic fixture); protocol names and interfaces belong to their upstream projects",
+    "upstream": "https://github.com/blend-capital/blend-contracts-v2"
+  },
+  "description": "Synthetic local lending market fixture (supply, borrow, oracle price change, liquidation). Upstream Blend pool/factory artifacts remain unavailable for executable private flows on the pinned backend and are not advertised as verified.",
+  "modes": [
+    "private-fixture",
+    "public-testnet-disabled"
+  ],
+  "artifacts": [
+    {
+      "id": "lending",
+      "fileName": "sorobox_lending.wasm",
+      "sha256": "809491a1c9931f66df440c59c6459b3cc59acea9eed055382af59fac01f82293",
+      "protocol": 25,
+      "kind": "local-fixture"
+    }
+  ],
+  "abi": [
+    {
+      "artifact": "lending",
+      "functions": [
+        "initialize",
+        "set_price",
+        "supply",
+        "borrow",
+        "repay",
+        "liquidate",
+        "price",
+        "collateral_of",
+        "debt_of",
+        "health"
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "id": "priceAfter",
+      "label": "Oracle price after change (scaled 1000)",
+      "type": "i128",
+      "default": "400",
+      "min": "1",
+      "max": "100000",
+      "description": "Price used for the post-drop health check and liquidation (initial price is 1000, debt 500, collateral 1000)."
+    }
+  ],
+  "actors": [
+    {
+      "id": "admin",
+      "name": "Admin",
+      "role": "Market admin",
+      "xlm": "1000"
+    },
+    {
+      "id": "alice",
+      "name": "Alice",
+      "role": "Borrower",
+      "xlm": "1000"
+    },
+    {
+      "id": "bob",
+      "name": "Bob",
+      "role": "Liquidator",
+      "xlm": "1000"
+    }
+  ],
+  "dependencies": [],
+  "operations": [
+    "contract.deploy",
+    "contract.apply",
+    "contract.read",
+    "contract.assert",
+    "expect.rejection"
+  ],
+  "scenarios": [
+    {
+      "id": "blend-market",
+      "name": "Blend local lending market",
+      "presetRef": "blend-market",
+      "variables": [
+        "priceAfter"
+      ],
+      "assertions": [
+        {
+          "step": "reject_unsafe_borrow",
+          "operator": "eq",
+          "value": 1
+        },
+        {
+          "step": "reject_premature_liquidation",
+          "operator": "eq",
+          "value": 2
+        },
+        {
+          "step": "debt_cleared",
+          "operator": "eq",
+          "value": "0"
+        }
+      ]
+    }
+  ]
+}

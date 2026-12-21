@@ -1,0 +1,128 @@
+{
+  "format": "sorobox-collection",
+  "version": 1,
+  "network": {
+    "name": "Stellar testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org"
+  },
+  "id": "openzeppelin",
+  "name": "OpenZeppelin",
+  "collectionVersion": "1.0.0",
+  "attribution": {
+    "source": "SoroBox synthetic local fixture modelling the OpenZeppelin Stellar Contracts upgradeable flow workflow",
+    "license": "Apache-2.0 (SoroBox synthetic fixture); protocol names and interfaces belong to their upstream projects",
+    "upstream": "https://github.com/OpenZeppelin/stellar-contracts"
+  },
+  "description": "Upgrade a contract while preserving state and rejecting unauthorized operators. After installation, open Manage to draft signed wallet tests with delegated multisig (07d) or a temporary test authenticator (07e).",
+  "modes": [
+    "private-fixture",
+    "public-testnet-disabled"
+  ],
+  "artifacts": [
+    {
+      "id": "upgradeable-v1",
+      "fileName": "sorobox_upgradeable.wasm",
+      "sha256": "f1c6fe39195beb2d8228c0949d4ab5d09b2eaaddbd12cbd238972d694229215a",
+      "protocol": 25,
+      "kind": "local-fixture"
+    },
+    {
+      "id": "upgradeable-v2",
+      "fileName": "sorobox_upgradeable_v2.wasm",
+      "sha256": "d88cafab668627f7a0bfc61cfd09faf80773ee603d8570814c0c937ffdaf8042",
+      "protocol": 25,
+      "kind": "local-fixture"
+    }
+  ],
+  "abi": [
+    {
+      "artifact": "upgradeable-v1",
+      "functions": [
+        "get",
+        "version",
+        "set",
+        "upgrade",
+        "migrate"
+      ]
+    },
+    {
+      "artifact": "upgradeable-v2",
+      "functions": [
+        "get",
+        "version",
+        "set",
+        "upgrade",
+        "migrate"
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "id": "expectedVersion",
+      "label": "Expected executable version",
+      "type": "u32",
+      "default": "2",
+      "min": "1",
+      "max": "1000",
+      "description": "Version read back from the same contract address after the upgrade."
+    }
+  ],
+  "actors": [
+    {
+      "id": "admin",
+      "name": "Admin",
+      "role": "Upgrade administrator",
+      "xlm": "1000"
+    },
+    {
+      "id": "other",
+      "name": "Other",
+      "role": "Unauthorized operator",
+      "xlm": "1000"
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "upgradeable-v2",
+      "kind": "artifact",
+      "sha256": "d88cafab668627f7a0bfc61cfd09faf80773ee603d8570814c0c937ffdaf8042",
+      "note": "Candidate executable installed before the in-place upgrade."
+    }
+  ],
+  "operations": [
+    "contract.deploy",
+    "contract.apply",
+    "contract.read",
+    "contract.assert",
+    "expect.rejection"
+  ],
+  "scenarios": [
+    {
+      "id": "upgradeable-fixture",
+      "name": "Upgradeable contract fixture",
+      "presetRef": "upgradeable-fixture",
+      "variables": [
+        "expectedVersion"
+      ],
+      "assertions": [
+        {
+          "step": "reject_unauthorized_upgrade",
+          "operator": "eq",
+          "value": 1
+        },
+        {
+          "step": "version_after_upgrade",
+          "operator": "eq",
+          "value": "2"
+        },
+        {
+          "step": "state_preserved",
+          "operator": "eq",
+          "value": "5"
+        }
+      ],
+      "requiresApproval": true
+    }
+  ]
+}

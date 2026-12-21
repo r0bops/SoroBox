@@ -1,0 +1,76 @@
+{
+  "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+  "version": 1,
+  "name": "Deposit and read",
+  "setup": {
+    "environment": {
+      "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+      "name": "Deposit matrix",
+      "actors": [
+        {
+          "name": "Alice",
+          "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+          "xlm": "1000",
+          "role": "Account holder"
+        }
+      ]
+    },
+    "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+    "file": "sorobox_deposit.wasm",
+    "deployer": "Alice",
+    "constructorArgs": [
+      {
+        "type": "i128",
+        "value": "100"
+      }
+    ],
+    "deployments": [
+      {
+        "alias": "vault",
+        "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+        "file": "sorobox_deposit.wasm",
+        "deployer": "Alice",
+        "constructorArgs": [
+          {
+            "type": "i128",
+            "value": "100"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "deposit",
+      "kind": "apply",
+      "actor": "Alice",
+      "deployment": "vault",
+      "fn": "deposit",
+      "args": [
+        {
+          "type": "i128",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "id": "balance",
+      "kind": "read",
+      "actor": "Alice",
+      "deployment": "vault",
+      "fn": "account_balance",
+      "args": []
+    },
+    {
+      "id": "vault",
+      "kind": "read",
+      "actor": "Alice",
+      "deployment": "vault",
+      "fn": "vault_balance",
+      "args": []
+    }
+  ],
+  "requiredCapabilities": [
+    "state.private-overlay"
+  ]
+}

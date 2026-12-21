@@ -32,3 +32,7 @@ artifacts/playground/balances.wasm
 ```
 
 Statebox hashes are recorded in the Checkpoint 1 validation log. `sorobox_statebox_protocol28.wasm` is generated from the Statebox module by rewriting its `contractenvmetav0` interface version with `ops/make-incompatible.mjs`. The remaining fixtures are copied from the locked workspace build.
+
+## Lifetimes
+
+Build the worker boundary fixture with `cargo build --locked --manifest-path contracts/Cargo.toml -p sorobox-lifetimes --target wasm32v1-none --release`. Copy `contracts/target/wasm32v1-none/release/sorobox_lifetimes.wasm` to `contracts/wasm/`. The private probe in `ops/environment-smoke.mjs` uses both storage classes, a TTL-only host extension, and manual code and instance restoration.

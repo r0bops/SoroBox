@@ -1,0 +1,116 @@
+{
+  "format": "sorobox-collection",
+  "version": 1,
+  "network": {
+    "name": "Stellar testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org"
+  },
+  "id": "soroswap",
+  "name": "Soroswap",
+  "collectionVersion": "1.0.0",
+  "attribution": {
+    "source": "SoroBox synthetic local fixture modelling the Soroswap workflow",
+    "license": "Apache-2.0 (SoroBox synthetic fixture); protocol names and interfaces belong to their upstream projects",
+    "upstream": "https://github.com/soroswap/core"
+  },
+  "description": "Synthetic local constant-product pool fixture (add liquidity, quote, slippage rejection, swap, remove liquidity). Upstream Soroswap router/factory artifacts are not executable on the pinned backend and are not advertised as verified.",
+  "modes": [
+    "private-fixture",
+    "public-testnet-disabled"
+  ],
+  "artifacts": [
+    {
+      "id": "pool",
+      "fileName": "sorobox_pool.wasm",
+      "sha256": "f8410db5ef0feda7cca9c2abea881ebe7054a742abbf19a224332bb0ce4e8239",
+      "protocol": 25,
+      "kind": "local-fixture"
+    }
+  ],
+  "abi": [
+    {
+      "artifact": "pool",
+      "functions": [
+        "initialize",
+        "add_liquidity",
+        "quote_a_for_b",
+        "swap_a_for_b",
+        "remove_liquidity",
+        "reserve_a",
+        "reserve_b",
+        "shares_of"
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "id": "swapAmount",
+      "label": "Swap amount in (A)",
+      "type": "u64",
+      "default": "100",
+      "min": "1",
+      "max": "100000",
+      "description": "Exact integer amount swapped from reserve A to B."
+    },
+    {
+      "id": "withdrawShares",
+      "label": "LP shares to remove",
+      "type": "u64",
+      "default": "500",
+      "min": "1",
+      "max": "2000",
+      "description": "LP shares removed after the swap."
+    }
+  ],
+  "actors": [
+    {
+      "id": "admin",
+      "name": "Admin",
+      "role": "Pool creator",
+      "xlm": "1000"
+    },
+    {
+      "id": "alice",
+      "name": "Alice",
+      "role": "Liquidity provider and trader",
+      "xlm": "1000"
+    }
+  ],
+  "dependencies": [],
+  "operations": [
+    "contract.deploy",
+    "contract.apply",
+    "contract.read",
+    "contract.assert",
+    "expect.rejection"
+  ],
+  "scenarios": [
+    {
+      "id": "soroswap-pool",
+      "name": "Soroswap local pool",
+      "presetRef": "soroswap-pool",
+      "variables": [
+        "swapAmount",
+        "withdrawShares"
+      ],
+      "assertions": [
+        {
+          "step": "reject_slippage",
+          "operator": "eq",
+          "value": 1
+        },
+        {
+          "step": "reserve_b_after_swap",
+          "operator": "eq",
+          "value": "1905"
+        },
+        {
+          "step": "shares_final",
+          "operator": "eq",
+          "value": "1500"
+        }
+      ]
+    }
+  ]
+}

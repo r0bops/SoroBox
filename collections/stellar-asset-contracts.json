@@ -1,0 +1,128 @@
+{
+  "format": "sorobox-collection",
+  "version": 1,
+  "network": {
+    "name": "Stellar testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org"
+  },
+  "id": "stellar-asset-contracts",
+  "name": "Stellar Asset Contracts",
+  "collectionVersion": "1.0.0",
+  "attribution": {
+    "source": "SoroBox synthetic local fixture modelling the Stellar Asset Contract controls workflow",
+    "license": "Apache-2.0 (SoroBox synthetic fixture); protocol names and interfaces belong to their upstream projects",
+    "upstream": "https://developers.stellar.org/docs/tokens/stellar-asset-contract"
+  },
+  "description": "Synthetic local asset-control fixture (issuer trustlines, authorization, mint limit, transfers, revoked-account rejection). Not the network-native Stellar Asset Contract bytecode; public testnet issuance is disabled.",
+  "modes": [
+    "private-fixture",
+    "public-testnet-disabled"
+  ],
+  "artifacts": [
+    {
+      "id": "asset",
+      "fileName": "sorobox_asset.wasm",
+      "sha256": "3aba1bbc81386a19e980cea89329e7635afd732df8e3c6a57122a9c87e7898c2",
+      "protocol": 25,
+      "kind": "local-fixture"
+    }
+  ],
+  "abi": [
+    {
+      "artifact": "asset",
+      "functions": [
+        "initialize",
+        "set_trustline",
+        "set_authorized",
+        "mint",
+        "transfer",
+        "balance",
+        "trustline_limit",
+        "is_authorized_holder"
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "id": "aliceLimit",
+      "label": "Alice trustline limit",
+      "type": "u64",
+      "default": "1000",
+      "min": "400",
+      "max": "1000000",
+      "description": "Trustline limit set by the issuer for Alice."
+    },
+    {
+      "id": "transferAmount",
+      "label": "First transfer amount",
+      "type": "u64",
+      "default": "100",
+      "min": "1",
+      "max": "400",
+      "description": "Exact integer amount transferred from Alice to Bob."
+    }
+  ],
+  "actors": [
+    {
+      "id": "admin",
+      "name": "Admin",
+      "role": "Asset issuer",
+      "xlm": "1000"
+    },
+    {
+      "id": "alice",
+      "name": "Alice",
+      "role": "Authorized holder",
+      "xlm": "1000"
+    },
+    {
+      "id": "bob",
+      "name": "Bob",
+      "role": "Second holder",
+      "xlm": "1000"
+    },
+    {
+      "id": "carol",
+      "name": "Carol",
+      "role": "Holder without a trustline",
+      "xlm": "1000"
+    }
+  ],
+  "dependencies": [],
+  "operations": [
+    "contract.deploy",
+    "contract.apply",
+    "contract.read",
+    "contract.assert",
+    "expect.rejection"
+  ],
+  "scenarios": [
+    {
+      "id": "stellar-asset-controls",
+      "name": "Stellar asset controls",
+      "presetRef": "stellar-asset-controls",
+      "variables": [
+        "aliceLimit",
+        "transferAmount"
+      ],
+      "assertions": [
+        {
+          "step": "reject_missing_trustline_mint",
+          "operator": "eq",
+          "value": 1
+        },
+        {
+          "step": "reject_limit_exceeded",
+          "operator": "eq",
+          "value": 3
+        },
+        {
+          "step": "reject_unauthorized_transfer",
+          "operator": "eq",
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

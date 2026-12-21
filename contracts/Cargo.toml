@@ -1,5 +1,5 @@
 [workspace]
-members = ["statebox", "is_above", "playground_edge", "balances", "escrow", "oracle", "consumer"]
+members = ["statebox", "is_above", "playground_edge", "balances", "escrow", "oracle", "consumer", "deposit", "upgradeable", "upgradeable_v2", "lending", "pool", "vault", "asset", "lifetimes"]
 resolver = "2"
 
 [workspace.dependencies]

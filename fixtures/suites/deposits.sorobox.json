@@ -1,0 +1,301 @@
+{
+  "format": "sorobox",
+  "version": 1,
+  "name": "Deposit boundary suite",
+  "savedAt": "2026-12-20T21:11:57.157Z",
+  "local": {
+    "entries": [],
+    "metadata": [],
+    "scenarios": [],
+    "previews": []
+  },
+  "playground": {
+    "contracts": [
+      {
+        "fileName": "sorobox_deposit.wasm",
+        "sha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+        "wasm": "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CHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AADdCARuYW1lABUUc29yb2JveF9kZXBvc2l0Lndhc20BnggSAEpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3aGFzX2NvbnRyYWN0X2RhdGExN2gwODI3MDJlY2E3NDJlMzY5RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN2dldF9jb250cmFjdF9kYXRhMTdoNzI2YzdiZjM3MGRjNTRmYUUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdwdXRfY29udHJhY3RfZGF0YTE3aGUwOGQ4ZTZiZDViYjZkNDhFA0ZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfaGk2NDE3aDg1YTY4ZjE4NWFkODFmZTVFBEZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfbG82NDE3aGMyYTNkNmRkMjRjYmI4M2ZFBUpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDIwb2JqX2Zyb21faTEyOF9waWVjZXMxN2hlYjhiNmUzZTllMzY2ODk5RQY5X1pOMTFzb3JvYmFuX3NkazdzdG9yYWdlOEluc3RhbmNlM2dldDE3aDM4YTBkOWVkZWQzZThjNTBFB5ABX1pOMTA0XyRMVCRpMTI4JHUyMCRhcyR1MjAkc29yb2Jhbl9lbnZfY29tbW9uLi5jb252ZXJ0Li5UcnlGcm9tVmFsJExUJEUkQyRzb3JvYmFuX2Vudl9jb21tb24uLnZhbC4uVmFsJEdUJCRHVCQxMnRyeV9mcm9tX3ZhbDE3aDk5YjFkMWE5ZDcwY2VhNDBFCDlfWk4xMXNvcm9iYW5fc2RrN3N0b3JhZ2U4SW5zdGFuY2Uzc2V0MTdoNTBmNGYzNzdjZjBjNDY1MUUJXl9aTjYwXyRMVCRVJHUyMCRhcyR1MjAkc29yb2Jhbl9zZGsuLmVudi4uSW50b1ZhbCRMVCRFJEMkVCRHVCQkR1QkOGludG9fdmFsMTdoMGRjYWViN2I2NjkzMGM4MkUKLl9aTjE1c29yb2JveF9kZXBvc2l0NXZhdWx0MTdoMTIwYzc2N2M2MDk5NzJmZUULMF9aTjE1c29yb2JveF9kZXBvc2l0N2FjY291bnQxN2hlZWVkMzg5NTA4NWQ4NTRlRQwNX19jb25zdHJ1Y3Rvcg0pX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc1cGFuaWMOD2FjY291bnRfYmFsYW5jZQ8HZGVwb3NpdBANdmF1bHRfYmFsYW5jZREtX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc5cGFuaWNfZm10BxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEATQlwcm9kdWNlcnMCCGxhbmd1YWdlAQRSdXN0AAxwcm9jZXNzZWQtYnkBBXJ1c3RjHTEuOTUuMCAoNTk4MDc2MTZlIDIwMjYtMDQtMTQpACIPdGFyZ2V0X2ZlYXR1cmVzASsPbXV0YWJsZS1nbG9iYWxz"
+      }
+    ],
+    "environments": [
+      {
+        "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+        "name": "Deposit matrix",
+        "actors": [
+          {
+            "name": "Alice",
+            "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+            "xlm": "1000",
+            "role": "Account holder"
+          }
+        ]
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+        "version": 1,
+        "name": "Deposit and read",
+        "setup": {
+          "environment": {
+            "id": "8a1f3b64-2d5c-4e7a-9b6c-1f2e3d4c5b6a",
+            "name": "Deposit matrix",
+            "actors": [
+              {
+                "name": "Alice",
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                "xlm": "1000",
+                "role": "Account holder"
+              }
+            ]
+          },
+          "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+          "file": "sorobox_deposit.wasm",
+          "deployer": "Alice",
+          "constructorArgs": [
+            {
+              "type": "i128",
+              "value": "100"
+            }
+          ],
+          "deployments": [
+            {
+              "alias": "vault",
+              "artifactId": "art_2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823",
+              "file": "sorobox_deposit.wasm",
+              "deployer": "Alice",
+              "constructorArgs": [
+                {
+                  "type": "i128",
+                  "value": "100"
+                }
+              ]
+            }
+          ]
+        },
+        "steps": [
+          {
+            "id": "deposit",
+            "kind": "apply",
+            "actor": "Alice",
+            "deployment": "vault",
+            "fn": "deposit",
+            "args": [
+              {
+                "type": "i128",
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "id": "balance",
+            "kind": "read",
+            "actor": "Alice",
+            "deployment": "vault",
+            "fn": "account_balance",
+            "args": []
+          },
+          {
+            "id": "vault",
+            "kind": "read",
+            "actor": "Alice",
+            "deployment": "vault",
+            "fn": "vault_balance",
+            "args": []
+          }
+        ],
+        "requiredCapabilities": [
+          "state.private-overlay"
+        ]
+      }
+    ],
+    "reports": [],
+    "registry": {
+      "contracts": [],
+      "versions": [],
+      "suites": [
+        {
+          "format": "sorobox-suite",
+          "version": 1,
+          "id": "deposits",
+          "revision": 1,
+          "name": "Deposit boundaries",
+          "description": "Reference matrix: signed i128 deposit against an independently reset account balance of 100. Contract errors: 1 NegativeAmount, 2 ZeroAmount, 3 InsufficientBalance.",
+          "policy": {
+            "isolation": "fresh",
+            "parallelism": 1,
+            "failFast": false
+          },
+          "entries": [
+            {
+              "id": "deposit",
+              "scenario": {
+                "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+                "revision": 1
+              },
+              "bindings": [
+                {
+                  "name": "amount",
+                  "type": "i128",
+                  "stepId": "deposit",
+                  "path": [
+                    "args",
+                    0
+                  ]
+                }
+              ],
+              "cases": [
+                {
+                  "id": "negative-one",
+                  "values": {
+                    "amount": "-1"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "rejected",
+                      "domain": "contract",
+                      "code": 1
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "100"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "zero",
+                  "values": {
+                    "amount": "0"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "rejected",
+                      "domain": "contract",
+                      "code": 2
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "100"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "one",
+                  "values": {
+                    "amount": "1"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "applied"
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "99"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "1"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "hundred",
+                  "values": {
+                    "amount": "100"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "applied"
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "0"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "100"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "over-balance",
+                  "values": {
+                    "amount": "101"
+                  },
+                  "expect": [
+                    {
+                      "stepId": "deposit",
+                      "outcome": "rejected",
+                      "domain": "contract",
+                      "code": 3
+                    },
+                    {
+                      "stepId": "balance",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "100"
+                      }
+                    },
+                    {
+                      "stepId": "vault",
+                      "outcome": "returned",
+                      "equals": {
+                        "type": "i128",
+                        "value": "0"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

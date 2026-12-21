@@ -1623,6 +1623,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sorobox-asset"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "sorobox-balances"
 version = "0.1.0"
 dependencies = [
@@ -1631,6 +1638,13 @@ dependencies = [
 
 [[package]]
 name = "sorobox-consumer"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "sorobox-deposit"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
@@ -1651,6 +1665,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sorobox-lending"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "sorobox-lifetimes"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "sorobox-oracle"
 version = "0.1.0"
 dependencies = [
@@ -1665,7 +1693,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "sorobox-pool"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "sorobox-statebox"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "sorobox-upgradeable"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "sorobox-upgradeable-v2"
+version = "0.2.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "sorobox-vault"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",

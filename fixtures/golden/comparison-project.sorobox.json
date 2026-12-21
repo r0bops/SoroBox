@@ -1,0 +1,233 @@
+{
+  "format": "sorobox",
+  "version": 1,
+  "name": "Comparison demo",
+  "savedAt": "2026-12-20T21:36:16.576Z",
+  "local": {
+    "entries": [],
+    "metadata": [],
+    "scenarios": [],
+    "previews": []
+  },
+  "playground": {
+    "contracts": [
+      {
+        "fileName": "statebox.wasm",
+        "sha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+        "wasm": "AGFzbQEAAAABIwdgAX4BfmADfn5+AX5gAn5+AX5gAn9+AGABfgBgAAF+YAAAAh8FAWkBMAAAAWwBXwABAWwBMAACAWwBMQACAWkBXwAAAwsKAwQFAAUABgUABgUDAQAQBiEEfwFBgIDAAAt/AEGAgMAAC38AQYCAwAALfwBBgIDAAAsHOwcGbWVtb3J5AgADYWRkAAoDZ2V0AAwDc2V0AA0BXwMBCl9fZGF0YV9lbmQDAgtfX2hlYXBfYmFzZQMDCuQDCl0CAX8BfgJAAkAgAadB/wFxIgJBwABGDQACQCACQQZGDQBCASEDQoOQgICAASEBDAILIAFCCIghAUIAIQMMAQtCACEDIAEQgICAgAAhAQsgACADNwMAIAAgATcDCAsZABCHgICAACAAEIiAgIAAQgIQgYCAgAAaCwkAQo7U+ti5BwslAAJAIABC//////////8AVg0AIABCCIZCBoQPCyAAEISAgIAAC2gCAX8CfiOAgICAAEEQayIAJICAgIAAQgAhAQJAAkAQh4CAgAAiAkICEIKAgIAAQgFSDQAgACACQgIQg4CAgAAQhYCAgAAgACkDAEIBUQ0BIAApAwghAQsgAEEQaiSAgICAACABDwsAC24CAX8BfiOAgICAAEEQayIBJICAgIAAIAEgABCFgICAAAJAAkAgASkDAEIBUQ0AIAEpAwgQiYCAgAAiAnwiACACVA0BIAAQhoCAgAAgABCIgICAACEAIAFBEGokgICAgAAgAA8LAAsQi4CAgAAACwkAEI6AgIAAAAsOABCJgICAABCIgICAAAtFAQF/I4CAgIAAQRBrIgEkgICAgAAgASAAEIWAgIAAAkAgASkDAEIBUg0AAAsgASkDCBCGgICAACABQRBqJICAgIAAQgILAwAACwsJAQBBgIDAAAsAAIcBDmNvbnRyYWN0c3BlY3YwAAAAAAAAAAAAAAADYWRkAAAAAAEAAAAAAAAABWRlbHRhAAAAAAAABgAAAAEAAAAGAAAAAAAAAAAAAAADZ2V0AAAAAAAAAAABAAAABgAAAAAAAAAAAAAAA3NldAAAAAABAAAAAAAAAAV2YWx1ZQAAAAAAAAYAAAAAAB4RY29udHJhY3RlbnZtZXRhdjAAAAAAAAAAGQAAAAAAbw5jb250cmFjdG1ldGF2MAAAAAAAAAAFcnN2ZXIAAAAAAAAGMS45NS4wAAAAAAAAAAAACHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AAD8BwRuYW1lABYVc29yb2JveF9zdGF0ZWJveC53YXNtAbwHDwBAX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDNpbnQxMG9ial90b191NjQxN2g0MWRkOTAzYzk3ODRiMGE3RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN3B1dF9jb250cmFjdF9kYXRhMTdoZTA4ZDhlNmJkNWJiNmQ0OEUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdoYXNfY29udHJhY3RfZGF0YTE3aDA4MjcwMmVjYTc0MmUzNjlFA0pfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3Z2V0X2NvbnRyYWN0X2RhdGExN2g3MjZjN2JmMzcwZGM1NGZhRQRCX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDNpbnQxMm9ial9mcm9tX3U2NDE3aDc3MTZjYTdjNmI1NGJkNzBFBY8BX1pOMTAzXyRMVCR1NjQkdTIwJGFzJHUyMCRzb3JvYmFuX2Vudl9jb21tb24uLmNvbnZlcnQuLlRyeUZyb21WYWwkTFQkRSRDJHNvcm9iYW5fZW52X2NvbW1vbi4udmFsLi5WYWwkR1QkJEdUJDEydHJ5X2Zyb21fdmFsMTdoMTI3NGY1MWY3NmY1ZDA5NkUGOV9aTjExc29yb2Jhbl9zZGs3c3RvcmFnZThJbnN0YW5jZTNzZXQxN2hkNzQ5NjYyOGU5MGUxMzhkRQdeX1pONjBfJExUJFUkdTIwJGFzJHUyMCRzb3JvYmFuX3Nkay4uZW52Li5JbnRvVmFsJExUJEUkQyRUJEdUJCRHVCQ4aW50b192YWwxN2gzYmYzMTJjNTk0OWM0MjBiRQheX1pONjBfJExUJFUkdTIwJGFzJHUyMCRzb3JvYmFuX3Nkay4uZW52Li5JbnRvVmFsJExUJEUkQyRUJEdUJCRHVCQ4aW50b192YWwxN2hiN2VkODlhYWU3NWRlMDI4RQk2X1pOMTZzb3JvYm94X3N0YXRlYm94OFN0YXRlQm94M2dldDE3aDRmODk3MjJmZWZhYzExNmFFCgNhZGQLTF9STnZOdE50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmcxMXBhbmljX2NvbnN0MjRwYW5pY19jb25zdF9hZGRfb3ZlcmZsb3cMA2dldA0Dc2V0Di1fUk52TnRDczhjbTF1QTByODF6XzRjb3JlOXBhbmlja2luZzlwYW5pY19mbXQHEgEAD19fc3RhY2tfcG9pbnRlcgkKAQAHLnJvZGF0YQBNCXByb2R1Y2VycwIIbGFuZ3VhZ2UBBFJ1c3QADHByb2Nlc3NlZC1ieQEFcnVzdGMdMS45NS4wICg1OTgwNzYxNmUgMjAyNi0wNC0xNCkAIg90YXJnZXRfZmVhdHVyZXMBKw9tdXRhYmxlLWdsb2JhbHM="
+      }
+    ],
+    "environments": [
+      {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "name": "Comparison env",
+        "actors": [
+          {
+            "name": "Alice",
+            "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+            "xlm": "100"
+          }
+        ]
+      }
+    ],
+    "scenarios": [],
+    "reports": [
+      {
+        "id": "lab-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "launchId": "launch-a",
+        "revision": 1,
+        "name": "Box read a",
+        "state": "passed",
+        "started": "2026-12-20T10:00:00.000Z",
+        "expires": "2026-12-20T10:15:00.000Z",
+        "finished": "2026-12-20T10:00:02.000Z",
+        "cleanup": "Complete",
+        "protocol": 30,
+        "backend": "0.9.5",
+        "authorizationMode": "trusted-local",
+        "stateMode": "live-lazy-reads",
+        "setup": {
+          "environment": {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "name": "Comparison env",
+            "actors": [
+              {
+                "name": "Alice",
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                "xlm": "100"
+              }
+            ]
+          },
+          "artifactId": "art_aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+          "file": "statebox.wasm",
+          "deployer": "Alice",
+          "constructorArgs": [],
+          "deployments": [
+            {
+              "alias": "Box",
+              "artifactId": "art_aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+              "file": "statebox.wasm",
+              "deployer": "Alice",
+              "constructorArgs": []
+            }
+          ]
+        },
+        "deployments": [
+          {
+            "id": "dep-a",
+            "alias": "Box",
+            "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "upload": "u",
+            "deploy": "d",
+            "ledger": 100,
+            "artifactId": "art_aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+            "artifactSha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+            "verifiedCodeSha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+            "deployer": "Alice"
+          }
+        ],
+        "entries": [
+          {
+            "step": {
+              "id": "read-value",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "Box",
+              "fn": "get",
+              "args": []
+            },
+            "at": "2026-12-20T10:00:01.000Z",
+            "duration": 5,
+            "result": {
+              "type": "u64",
+              "value": "0"
+            },
+            "simulation": {
+              "fee": "100",
+              "ledger": 100,
+              "auth": 0,
+              "diagnostics": null,
+              "events": 0,
+              "resources": {
+                "cpuInsns": "1000",
+                "memBytes": "200"
+              }
+            },
+            "storage": [
+              {
+                "key": "value",
+                "before": "0",
+                "after": "0"
+              }
+            ],
+            "evidence": {
+              "trace": "unavailable",
+              "target": "Box"
+            }
+          }
+        ],
+        "logs": [
+          "read completed"
+        ]
+      },
+      {
+        "id": "lab-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "launchId": "launch-b",
+        "revision": 1,
+        "name": "Box read b",
+        "state": "passed",
+        "started": "2026-12-20T10:00:00.000Z",
+        "expires": "2026-12-20T10:15:00.000Z",
+        "finished": "2026-12-20T10:00:02.000Z",
+        "cleanup": "Complete",
+        "protocol": 30,
+        "backend": "0.9.5",
+        "authorizationMode": "trusted-local",
+        "stateMode": "live-lazy-reads",
+        "setup": {
+          "environment": {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "name": "Comparison env",
+            "actors": [
+              {
+                "name": "Alice",
+                "address": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+                "xlm": "100"
+              }
+            ]
+          },
+          "artifactId": "art_aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+          "file": "statebox.wasm",
+          "deployer": "Alice",
+          "constructorArgs": [],
+          "deployments": [
+            {
+              "alias": "Box",
+              "artifactId": "art_aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+              "file": "statebox.wasm",
+              "deployer": "Alice",
+              "constructorArgs": []
+            }
+          ]
+        },
+        "deployments": [
+          {
+            "id": "dep-b",
+            "alias": "Box",
+            "contract": "CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+            "upload": "u",
+            "deploy": "d",
+            "ledger": 100,
+            "artifactId": "art_aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+            "artifactSha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+            "verifiedCodeSha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+            "deployer": "Alice"
+          }
+        ],
+        "entries": [
+          {
+            "step": {
+              "id": "read-value",
+              "kind": "read",
+              "actor": "Alice",
+              "deployment": "Box",
+              "fn": "get",
+              "args": []
+            },
+            "at": "2026-12-20T10:00:01.000Z",
+            "duration": 5,
+            "result": {
+              "type": "u64",
+              "value": "1"
+            },
+            "simulation": {
+              "fee": "140",
+              "ledger": 100,
+              "auth": 0,
+              "diagnostics": null,
+              "events": 0,
+              "resources": {
+                "cpuInsns": "1000",
+                "memBytes": "200"
+              }
+            },
+            "storage": [
+              {
+                "key": "value",
+                "before": "0",
+                "after": "1"
+              }
+            ],
+            "evidence": {
+              "trace": "unavailable",
+              "target": "Box"
+            }
+          }
+        ],
+        "logs": [
+          "read completed"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+1b2f60e06b523f4b1543871c856a97131c18c5740fb2449717417f0db330390b  fixtures/examples/add-sum.fixture.json
+7668c685992e3e85407f833212af59d14dc9025ffc42dbfa9264089ee011fa76  fixtures/golden/project.v1.json
+5f387cd1c71616d0e1e08bb4c593ec874984e3fc26cfeb82e80d5b6e85eda2e9  fixtures/golden/legacy-report.v1.json

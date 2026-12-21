@@ -1,0 +1,118 @@
+{
+  "format": "sorobox-collection",
+  "version": 1,
+  "network": {
+    "name": "Stellar testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org"
+  },
+  "id": "defindex",
+  "name": "DeFindex",
+  "collectionVersion": "1.0.0",
+  "attribution": {
+    "source": "SoroBox synthetic local fixture modelling the DeFindex workflow",
+    "license": "Apache-2.0 (SoroBox synthetic fixture); protocol names and interfaces belong to their upstream projects",
+    "upstream": "https://github.com/paltalabs/defindex"
+  },
+  "description": "Synthetic local vault fixture (deposit, manager-only strategy allocation, reported loss, rounded redeem). Upstream DeFindex vault bytecode is not qualified here and is not advertised as verified.",
+  "modes": [
+    "private-fixture",
+    "public-testnet-disabled"
+  ],
+  "artifacts": [
+    {
+      "id": "vault",
+      "fileName": "sorobox_vault.wasm",
+      "sha256": "07afb97c428440757268d5b9cbd4c5a01355688c6a017c8de31aea441e35a60f",
+      "protocol": 25,
+      "kind": "local-fixture"
+    }
+  ],
+  "abi": [
+    {
+      "artifact": "vault",
+      "functions": [
+        "initialize",
+        "deposit",
+        "allocate",
+        "report",
+        "redeem",
+        "total_assets",
+        "total_shares",
+        "shares_of",
+        "assets_of",
+        "allocation_of"
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "id": "lossAmount",
+      "label": "Reported loss (assets)",
+      "type": "u64",
+      "default": "100",
+      "min": "1",
+      "max": "999",
+      "description": "Loss deducted from 1000 deposited assets before redemption."
+    },
+    {
+      "id": "redeemShares",
+      "label": "Shares redeemed",
+      "type": "u64",
+      "default": "500",
+      "min": "1",
+      "max": "999",
+      "description": "Shares burned at the post-loss exchange rate (floor rounding)."
+    }
+  ],
+  "actors": [
+    {
+      "id": "admin",
+      "name": "Admin",
+      "role": "Vault manager",
+      "xlm": "1000"
+    },
+    {
+      "id": "alice",
+      "name": "Alice",
+      "role": "Depositor",
+      "xlm": "1000"
+    }
+  ],
+  "dependencies": [],
+  "operations": [
+    "contract.deploy",
+    "contract.apply",
+    "contract.read",
+    "contract.assert",
+    "expect.rejection"
+  ],
+  "scenarios": [
+    {
+      "id": "defindex-vault",
+      "name": "DeFindex local vault",
+      "presetRef": "defindex-vault",
+      "variables": [
+        "lossAmount",
+        "redeemShares"
+      ],
+      "assertions": [
+        {
+          "step": "reject_unauthorized_allocation",
+          "operator": "eq",
+          "value": 1
+        },
+        {
+          "step": "assets_after_redeem",
+          "operator": "eq",
+          "value": "450"
+        },
+        {
+          "step": "reject_excess_redeem",
+          "operator": "eq",
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

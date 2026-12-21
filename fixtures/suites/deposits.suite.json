@@ -1,0 +1,181 @@
+{
+  "format": "sorobox-suite",
+  "version": 1,
+  "id": "deposits",
+  "revision": 1,
+  "name": "Deposit boundaries",
+  "description": "Reference matrix: signed i128 deposit against an independently reset account balance of 100. Contract errors: 1 NegativeAmount, 2 ZeroAmount, 3 InsufficientBalance.",
+  "policy": {
+    "isolation": "fresh",
+    "parallelism": 1,
+    "failFast": false
+  },
+  "entries": [
+    {
+      "id": "deposit",
+      "scenario": {
+        "id": "7d0e6a52-6c17-4a1e-9a3e-6f2f5a9b1c01",
+        "revision": 1
+      },
+      "bindings": [
+        {
+          "name": "amount",
+          "type": "i128",
+          "stepId": "deposit",
+          "path": [
+            "args",
+            0
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "id": "negative-one",
+          "values": {
+            "amount": "-1"
+          },
+          "expect": [
+            {
+              "stepId": "deposit",
+              "outcome": "rejected",
+              "domain": "contract",
+              "code": 1
+            },
+            {
+              "stepId": "balance",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "100"
+              }
+            },
+            {
+              "stepId": "vault",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "0"
+              }
+            }
+          ]
+        },
+        {
+          "id": "zero",
+          "values": {
+            "amount": "0"
+          },
+          "expect": [
+            {
+              "stepId": "deposit",
+              "outcome": "rejected",
+              "domain": "contract",
+              "code": 2
+            },
+            {
+              "stepId": "balance",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "100"
+              }
+            },
+            {
+              "stepId": "vault",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "0"
+              }
+            }
+          ]
+        },
+        {
+          "id": "one",
+          "values": {
+            "amount": "1"
+          },
+          "expect": [
+            {
+              "stepId": "deposit",
+              "outcome": "applied"
+            },
+            {
+              "stepId": "balance",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "99"
+              }
+            },
+            {
+              "stepId": "vault",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "1"
+              }
+            }
+          ]
+        },
+        {
+          "id": "hundred",
+          "values": {
+            "amount": "100"
+          },
+          "expect": [
+            {
+              "stepId": "deposit",
+              "outcome": "applied"
+            },
+            {
+              "stepId": "balance",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "0"
+              }
+            },
+            {
+              "stepId": "vault",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "100"
+              }
+            }
+          ]
+        },
+        {
+          "id": "over-balance",
+          "values": {
+            "amount": "101"
+          },
+          "expect": [
+            {
+              "stepId": "deposit",
+              "outcome": "rejected",
+              "domain": "contract",
+              "code": 3
+            },
+            {
+              "stepId": "balance",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "100"
+              }
+            },
+            {
+              "stepId": "vault",
+              "outcome": "returned",
+              "equals": {
+                "type": "i128",
+                "value": "0"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

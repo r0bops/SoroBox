@@ -1,0 +1,57 @@
+{
+  "network": {
+    "name": "Stellar testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "networkId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "rpcUrl": "https://soroban-testnet.stellar.org"
+  },
+  "continuity": "contiguous",
+  "ledgers": [
+    {
+      "header": {
+        "sequence": 100,
+        "id": "local-100",
+        "closeTime": "1797000000",
+        "protocol": 30,
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "networkId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "entries": [
+        {
+          "key": "AAAABwEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB",
+          "entry": "AAAABwAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAANvbGQA"
+        }
+      ],
+      "provenance": {
+        "source": "local-qualification-dataset",
+        "observedAt": "2026-12-11T14:40:00.000Z",
+        "method": "local-fixture"
+      }
+    },
+    {
+      "header": {
+        "sequence": 101,
+        "id": "local-101",
+        "closeTime": "1797000005",
+        "protocol": 30,
+        "networkPassphrase": "Test SDF Network ; September 2015",
+        "networkId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "entries": [
+        {
+          "key": "AAAABwEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB",
+          "entry": "AAAABwAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAANuZXcA"
+        }
+      ],
+      "provenance": {
+        "source": "local-qualification-dataset",
+        "observedAt": "2026-12-11T14:40:05.000Z",
+        "method": "local-fixture"
+      }
+    }
+  ],
+  "format": "sorobox-history",
+  "version": 1,
+  "verification": "local-validated-dataset",
+  "contentHash": "72480f3b00a17b64c473259e8e7a957661a7ec25bfda98e25cfac76fcf470b0f"
+}

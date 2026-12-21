@@ -1,0 +1,110 @@
+{
+  "format": "sorobox-debug",
+  "version": 1,
+  "manifest": {
+    "format": "sorobox-debug",
+    "version": 1,
+    "id": "dbg-028da27f-0120-4e94-af9b-9280e3e9b4bc",
+    "name": "Evidence-only failure example",
+    "createdAt": "2026-12-20T21:36:17.260Z",
+    "mode": "evidence-only",
+    "backendRequirements": {
+      "capabilities": [],
+      "protocol": 30,
+      "authorizationMode": "trusted-local",
+      "signed": false,
+      "offline": false
+    },
+    "actorRequirements": [
+      {
+        "name": "Alice",
+        "signed": false,
+        "rebindRequired": false
+      }
+    ],
+    "expectedFailure": {
+      "stepId": "read-value",
+      "errorLayer": "assertion",
+      "domain": "assertion",
+      "code": "ASSERTION_FAILED",
+      "message": "Expected value 0, observed value 1.",
+      "statePredicates": [
+        {
+          "stepId": "read-value",
+          "field": "result",
+          "value": {
+            "type": "u64",
+            "value": "1"
+          }
+        }
+      ]
+    },
+    "omissions": [
+      "Evidence-only export: no fixture or signing keys are included.",
+      "No captured offline fixture is included; replay requires a fresh private worker or evidence-only review."
+    ],
+    "redactions": [],
+    "artifacts": [
+      {
+        "fileName": "statebox.wasm",
+        "sha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+        "requiredProtocol": 25
+      }
+    ],
+    "fields": [
+      "artifact:artifact-1",
+      "report:report",
+      "expected:expected"
+    ],
+    "refs": [
+      {
+        "id": "artifact-1",
+        "kind": "artifact",
+        "encoding": "base64",
+        "sha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+        "bytes": 2111
+      },
+      {
+        "id": "report",
+        "kind": "report",
+        "encoding": "json",
+        "sha256": "2d41f582e3297f6b6323a67d568b21347f61f8a633fb273db2fa84bfe41fd49e",
+        "bytes": 1733
+      },
+      {
+        "id": "expected",
+        "kind": "expected",
+        "encoding": "json",
+        "sha256": "7a771552ebea10f46344957b4eeea7dfb289f71e3be882adce5f76bc17f3c085",
+        "bytes": 239
+      }
+    ],
+    "contentHash": "c82ce627d05e429fce0bb0777f711ca82ed8836180aa1aa5652107329836cf37"
+  },
+  "records": [
+    {
+      "id": "artifact-1",
+      "kind": "artifact",
+      "encoding": "base64",
+      "sha256": "aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2",
+      "bytes": 2111,
+      "data": "AGFzbQEAAAABIwdgAX4BfmADfn5+AX5gAn5+AX5gAn9+AGABfgBgAAF+YAAAAh8FAWkBMAAAAWwBXwABAWwBMAACAWwBMQACAWkBXwAAAwsKAwQFAAUABgUABgUDAQAQBiEEfwFBgIDAAAt/AEGAgMAAC38AQYCAwAALfwBBgIDAAAsHOwcGbWVtb3J5AgADYWRkAAoDZ2V0AAwDc2V0AA0BXwMBCl9fZGF0YV9lbmQDAgtfX2hlYXBfYmFzZQMDCuQDCl0CAX8BfgJAAkAgAadB/wFxIgJBwABGDQACQCACQQZGDQBCASEDQoOQgICAASEBDAILIAFCCIghAUIAIQMMAQtCACEDIAEQgICAgAAhAQsgACADNwMAIAAgATcDCAsZABCHgICAACAAEIiAgIAAQgIQgYCAgAAaCwkAQo7U+ti5BwslAAJAIABC//////////8AVg0AIABCCIZCBoQPCyAAEISAgIAAC2gCAX8CfiOAgICAAEEQayIAJICAgIAAQgAhAQJAAkAQh4CAgAAiAkICEIKAgIAAQgFSDQAgACACQgIQg4CAgAAQhYCAgAAgACkDAEIBUQ0BIAApAwghAQsgAEEQaiSAgICAACABDwsAC24CAX8BfiOAgICAAEEQayIBJICAgIAAIAEgABCFgICAAAJAAkAgASkDAEIBUQ0AIAEpAwgQiYCAgAAiAnwiACACVA0BIAAQhoCAgAAgABCIgICAACEAIAFBEGokgICAgAAgAA8LAAsQi4CAgAAACwkAEI6AgIAAAAsOABCJgICAABCIgICAAAtFAQF/I4CAgIAAQRBrIgEkgICAgAAgASAAEIWAgIAAAkAgASkDAEIBUg0AAAsgASkDCBCGgICAACABQRBqJICAgIAAQgILAwAACwsJAQBBgIDAAAsAAIcBDmNvbnRyYWN0c3BlY3YwAAAAAAAAAAAAAAADYWRkAAAAAAEAAAAAAAAABWRlbHRhAAAAAAAABgAAAAEAAAAGAAAAAAAAAAAAAAADZ2V0AAAAAAAAAAABAAAABgAAAAAAAAAAAAAAA3NldAAAAAABAAAAAAAAAAV2YWx1ZQAAAAAAAAYAAAAAAB4RY29udHJhY3RlbnZtZXRhdjAAAAAAAAAAGQAAAAAAbw5jb250cmFjdG1ldGF2MAAAAAAAAAAFcnN2ZXIAAAAAAAAGMS45NS4wAAAAAAAAAAAACHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AAD8BwRuYW1lABYVc29yb2JveF9zdGF0ZWJveC53YXNtAbwHDwBAX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDNpbnQxMG9ial90b191NjQxN2g0MWRkOTAzYzk3ODRiMGE3RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN3B1dF9jb250cmFjdF9kYXRhMTdoZTA4ZDhlNmJkNWJiNmQ0OEUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdoYXNfY29udHJhY3RfZGF0YTE3aDA4MjcwMmVjYTc0MmUzNjlFA0pfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3Z2V0X2NvbnRyYWN0X2RhdGExN2g3MjZjN2JmMzcwZGM1NGZhRQRCX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDNpbnQxMm9ial9mcm9tX3U2NDE3aDc3MTZjYTdjNmI1NGJkNzBFBY8BX1pOMTAzXyRMVCR1NjQkdTIwJGFzJHUyMCRzb3JvYmFuX2Vudl9jb21tb24uLmNvbnZlcnQuLlRyeUZyb21WYWwkTFQkRSRDJHNvcm9iYW5fZW52X2NvbW1vbi4udmFsLi5WYWwkR1QkJEdUJDEydHJ5X2Zyb21fdmFsMTdoMTI3NGY1MWY3NmY1ZDA5NkUGOV9aTjExc29yb2Jhbl9zZGs3c3RvcmFnZThJbnN0YW5jZTNzZXQxN2hkNzQ5NjYyOGU5MGUxMzhkRQdeX1pONjBfJExUJFUkdTIwJGFzJHUyMCRzb3JvYmFuX3Nkay4uZW52Li5JbnRvVmFsJExUJEUkQyRUJEdUJCRHVCQ4aW50b192YWwxN2gzYmYzMTJjNTk0OWM0MjBiRQheX1pONjBfJExUJFUkdTIwJGFzJHUyMCRzb3JvYmFuX3Nkay4uZW52Li5JbnRvVmFsJExUJEUkQyRUJEdUJCRHVCQ4aW50b192YWwxN2hiN2VkODlhYWU3NWRlMDI4RQk2X1pOMTZzb3JvYm94X3N0YXRlYm94OFN0YXRlQm94M2dldDE3aDRmODk3MjJmZWZhYzExNmFFCgNhZGQLTF9STnZOdE50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmcxMXBhbmljX2NvbnN0MjRwYW5pY19jb25zdF9hZGRfb3ZlcmZsb3cMA2dldA0Dc2V0Di1fUk52TnRDczhjbTF1QTByODF6XzRjb3JlOXBhbmlja2luZzlwYW5pY19mbXQHEgEAD19fc3RhY2tfcG9pbnRlcgkKAQAHLnJvZGF0YQBNCXByb2R1Y2VycwIIbGFuZ3VhZ2UBBFJ1c3QADHByb2Nlc3NlZC1ieQEFcnVzdGMdMS45NS4wICg1OTgwNzYxNmUgMjAyNi0wNC0xNCkAIg90YXJnZXRfZmVhdHVyZXMBKw9tdXRhYmxlLWdsb2JhbHM="
+    },
+    {
+      "id": "report",
+      "kind": "report",
+      "encoding": "json",
+      "sha256": "2d41f582e3297f6b6323a67d568b21347f61f8a633fb273db2fa84bfe41fd49e",
+      "bytes": 1733,
+      "data": "{\"authorizationMode\":\"trusted-local\",\"backend\":\"0.9.5\",\"cleanup\":\"Complete\",\"deployments\":[{\"alias\":\"Box\",\"artifactId\":\"art_aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2\",\"artifactSha256\":\"aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2\",\"contract\":\"CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\",\"deploy\":\"d\",\"deployer\":\"Alice\",\"id\":\"dep-c\",\"ledger\":100,\"upload\":\"u\",\"verifiedCodeSha256\":\"aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2\"}],\"entries\":[{\"at\":\"2026-12-20T10:00:01.000Z\",\"duration\":5,\"evidence\":{\"target\":\"Box\",\"trace\":\"unavailable\"},\"result\":{\"type\":\"u64\",\"value\":\"1\"},\"simulation\":{\"auth\":0,\"diagnostics\":null,\"events\":0,\"fee\":\"140\",\"ledger\":100,\"resources\":{\"cpuInsns\":\"1000\",\"memBytes\":\"200\"}},\"step\":{\"actor\":\"Alice\",\"args\":[],\"deployment\":\"Box\",\"fn\":\"get\",\"id\":\"read-value\",\"kind\":\"read\"},\"storage\":[{\"after\":\"1\",\"before\":\"0\",\"key\":\"value\"}]}],\"expires\":\"2026-12-20T10:15:00.000Z\",\"finished\":\"2026-12-20T10:00:02.000Z\",\"id\":\"lab-cccccccccccccccccccccccccccccccc\",\"logs\":[\"read completed\"],\"name\":\"Box read c\",\"protocol\":30,\"revision\":1,\"setup\":{\"artifactId\":\"art_aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2\",\"constructorArgs\":[],\"deployer\":\"Alice\",\"deployments\":[{\"alias\":\"Box\",\"artifactId\":\"art_aa41fcb44d42e440199645c4f593fe60d2874d9e31370dcaef36f44e0c4ec7f2\",\"constructorArgs\":[],\"deployer\":\"Alice\",\"file\":\"statebox.wasm\"}],\"environment\":{\"actors\":[{\"address\":\"GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7\",\"name\":\"Alice\",\"xlm\":\"100\"}],\"id\":\"33333333-3333-4333-8333-333333333333\",\"name\":\"Comparison env\"},\"file\":\"statebox.wasm\"},\"started\":\"2026-12-20T10:00:00.000Z\",\"state\":\"passed\",\"stateMode\":\"live-lazy-reads\"}"
+    },
+    {
+      "id": "expected",
+      "kind": "expected",
+      "encoding": "json",
+      "sha256": "7a771552ebea10f46344957b4eeea7dfb289f71e3be882adce5f76bc17f3c085",
+      "bytes": 239,
+      "data": "{\"code\":\"ASSERTION_FAILED\",\"domain\":\"assertion\",\"errorLayer\":\"assertion\",\"message\":\"Expected value 0, observed value 1.\",\"statePredicates\":[{\"field\":\"result\",\"stepId\":\"read-value\",\"value\":{\"type\":\"u64\",\"value\":\"1\"}}],\"stepId\":\"read-value\"}"
+    }
+  ]
+}
