@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { StrKey, TransactionBuilder } from '@stellar/stellar-sdk';
+import { readTestnetCode } from './testnet-import.js';
+import { contract as stellarContract, StrKey, TransactionBuilder } from '@stellar/stellar-sdk';
 import { DatabaseSync } from 'node:sqlite';
 import { PlaygroundError } from './playground-errors.js';
 
@@ -200,12 +201,13 @@ export function validatePreparedTransaction(envelopeXdr: string, intent: Trustle
   const tx = transaction as unknown as {
     source: string;
     sequence: string;
+    timeBounds?: { maxTime: string };
     fee: string;
     operations: Array<{
       type: string;
       source?: string;
       func?: { invokeContract?: { contractAddress?: () => { toString?: () => string }; functionName?: () => string } };
-      invokeContractFunction?: unknown;
+      auth?: unknown[];
     }>;
     signatures: Array<unknown>;
   };
@@ -223,10 +225,20 @@ export function validatePreparedTransaction(envelopeXdr: string, intent: Trustle
     return reject('OPERATION_SOURCE_OVERRIDE', 'Prepared transaction overrides an operation source.', 'Reject the payload; only the reviewed source may sign.');
   if (tx.signatures.length > 0)
     return reject('ALREADY_SIGNED', 'Prepared envelope already contains signatures.', 'Request an unsigned payload before applying the reviewed test signer.');
+  const deadline = tx.timeBounds?.maxTime;
+  if (!deadline || BigInt(deadline) <= BigInt(Math.floor(Date.now() / 1000)) ||
+      BigInt(deadline) > BigInt(intent.deadline))
+    return reject('INVALID_DEADLINE', 'The prepared transaction has an expired or unreviewed time limit.', 'Request a fresh bounded envelope.');
+  const authCount = tx.operations.reduce((count, op) => count + (op.auth?.length ?? 0), 0);
+  if (authCount !== (intent.authEntryCount ?? 0))
+    return reject('UNEXPECTED_AUTH', 'Authorization entry count differs from the reviewed intent.', 'Check the required signers.');
   for (let index = 0; index < tx.operations.length; index++) {
     const op = tx.operations[index]!;
     const expected = intent.operations[index]!;
-    if (expected.kind === 'deployer-api') continue;
+    if (expected.kind !== 'invoke-contract' || !expected.contract || !expected.function ||
+        (intent.contract && intent.contract !== expected.contract))
+      return reject('UNVERIFIED_OPERATION', 'The exact contract and function must be independently reviewed.',
+        'Do not sign opaque deployer payloads. Provide a concrete contract invocation.');
     if (op.type !== 'invokeHostFunction')
       return reject('UNEXPECTED_OPERATION', `Operation ${index} is ${op.type}, expected invokeHostFunction.`, 'Reject the payload and review the prepared action.');
     const invoke = (op as unknown as {
@@ -252,7 +264,7 @@ export function validatePreparedTransaction(envelopeXdr: string, intent: Trustle
       if (fn !== expected.function)
         return reject('WRONG_FUNCTION', `Operation ${index} calls ${fn}, not ${expected.function}.`, 'Reject the payload and rebuild intent.');
     }
-    if (expected.argsXdr.length) {
+    {
       const actual = (invoke.args ?? []).map((arg) => {
         const candidate = arg as { toXdr?: (format: string) => string };
         return typeof candidate.toXdr === 'function' ? candidate.toXdr('base64') : '';
@@ -696,4 +708,18 @@ export class TrustlessTestnetGate {
       throw new TrustlessApiError('REVIEW_REQUIRED', 'validation', 409, 'Prepared action does not match an explicitly approved review.', 'Require fresh review and approval after any change.');
     return validatePreparedTransaction(preparedXdr, intent);
   }
+}
+
+// Read-only comparison. The local teaching fixture and upstream release can
+// have different signatures. Never treat matching names as authorization.
+export async function escrowInterface(address: unknown, reader?: Parameters<typeof readTestnetCode>[1]) {
+  const { contract, bytes, digest, ledger } = await readTestnetCode(address, reader);
+  const spec = await stellarContract.Spec.fromWasm(bytes);
+  const functions = spec.funcs().map(fn => ({
+    name: fn.name.toString(),
+    inputs: fn.inputs.map(i => i.name.toString()),
+    signatureHash: createHash('sha256').update(fn.toXdr()).digest('hex'),
+  }));
+  const missing = ['fund_escrow','approve_milestone','release_funds'].filter(name => !functions.some(f => f.name === name));
+  return { contract, digest, ledger, functions, missing, writesEnabled: false as const };
 }

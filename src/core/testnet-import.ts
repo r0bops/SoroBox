@@ -27,8 +27,7 @@ export function executable(batch: Batch, key: string, address: string) {
 
 // Only the fixed testnet reader can supply executable bytes. Re-read the
 // instance alongside its code to catch an upgrade between the two reads.
-export async function importTestnet(
-  service: PlaygroundService,
+export async function readTestnetCode(
   contract: unknown,
   reader: Pick<PublicReadClient, 'call'> = new PublicReadClient({ url: DEFAULT_PUBLIC_RPC }),
 ) {
@@ -62,8 +61,7 @@ export async function importTestnet(
     );
     const bytes = Buffer.from(data.contractCode.code);
     check(createHash('sha256').update(bytes).digest('hex') === digest, 'Contract code digest mismatch.');
-    const { artifact } = await service.saveArtifact(bytes, 'testnet-' + contract.slice(0, 10) + '.wasm');
-    return { contract, artifactId: artifact.id, digest, ledger: batch.latestLedger };
+    return { contract, bytes, digest, ledger: batch.latestLedger };
   } catch (err) {
     if (err instanceof PlaygroundError) throw err;
     throw new PlaygroundError(
@@ -73,4 +71,10 @@ export async function importTestnet(
       'Check testnet access and try again.',
     );
   }
+}
+
+export async function importTestnet(service: PlaygroundService, address: unknown, reader?: Pick<PublicReadClient, 'call'>) {
+  const { contract, bytes, digest, ledger } = await readTestnetCode(address, reader);
+  const { artifact } = await service.saveArtifact(bytes, 'testnet-' + contract.slice(0, 10) + '.wasm');
+  return { contract, artifactId: artifact.id, digest, ledger };
 }

@@ -152,6 +152,12 @@ test('Trustless Work intent validation rejects extra operations, wrong source, f
     deadline: '1893456000',
   });
   assert.equal(validatePreparedTransaction(signed.toXDR(), signedIntent).valid, true);
+  assert.equal(validatePreparedTransaction(signed.toXDR(), intent).code, 'CHANGED_ARGUMENTS');
+  assert.equal(validatePreparedTransaction(signed.toXDR(), { ...signedIntent, deadline:'1' }).code, 'INVALID_DEADLINE');
+  assert.equal(validatePreparedTransaction(signed.toXDR(), { ...signedIntent, authEntryCount:1 }).code, 'UNEXPECTED_AUTH');
+  assert.equal(validatePreparedTransaction(signed.toXDR(), {
+    ...signedIntent, operations:[{kind:'deployer-api',argsXdr:[]}],
+  }).code, 'UNVERIFIED_OPERATION');
   const wrongSource = buildTrustlessIntent({
     operation: 'fund-escrow',
     source: other.publicKey(),

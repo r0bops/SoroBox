@@ -59,3 +59,24 @@ test('testnet import rejects substituted instances, mid-read upgrades and mismat
   assert.equal(calls, 6);
   assert.deepEqual(service.store.listArtifacts(), []);
 });
+
+test('read-only escrow comparison verifies deployed bytes and reports the interface without storing or sending', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { escrowInterface } = await import('./trustless-work.js');
+  const bytes = await readFile('contracts/target/wasm32v1-none/release/sorobox_escrow.wasm');
+  const digest = createHash('sha256').update(bytes).digest();
+  const code = xdr.LedgerEntryData.contractCode(new xdr.ContractCodeEntry({
+    ext: xdr.ContractCodeEntryExt.v0(), hash: digest, code: bytes,
+  })).toXdr('base64');
+  const report = await escrowInterface(address, {
+    async call<T>(method: string, params?: Record<string, unknown>) {
+      assert.equal(method, 'getLedgerEntries');
+      return {latestLedger: 420, entries: (params!.keys as string[]).map((key,i) =>
+        ({key, xdr: i ? code : instance(address,digest)}))} as T;
+    },
+  });
+  assert.equal(report.digest, digest.toString('hex'));
+  assert.equal(report.writesEnabled, false);
+  assert.deepEqual(report.missing, []);
+  assert.deepEqual(report.functions.find(f=>f.name==='release_funds')?.inputs, ['caller']);
+});

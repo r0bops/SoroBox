@@ -3830,6 +3830,10 @@ export class Lab {
       check(stored, 'Fixture not found.');
       return { fixture: JSON.parse(stored.body) };
     }
+    if (data.action === 'inspectEscrow') {
+      const { escrowInterface } = await import('./trustless-work.js');
+      return { escrowInterface: await escrowInterface(data.contract) };
+    }
     if (data.action === 'captureReflectorQuote') return this.captureReflectorLive();
     if (data.action === 'useSavedReflectorCapture') return this.useSavedReflectorCapture();
     if (data.action === 'getObservation') {

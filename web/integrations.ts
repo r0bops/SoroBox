@@ -437,6 +437,27 @@ function collectionDetails(
       );
     }
   }
+  if (def.id === 'trustless-work') {
+    const address = input('', 'C…');
+    const report = create('div');
+    report.setAttribute('role', 'status');
+    const inspect = task('Inspect testnet contract', error, async () => {
+      report.replaceChildren();
+      const { escrowInterface: result } = await send('inspectEscrow', { contract: address.value.trim() });
+      if (!result) throw Error('Testnet contract unavailable.');
+      report.append(create('p', 'Testnet ledger ' + result.ledger), create('code', result.digest),
+        create('p', result.missing.length ? 'Local example functions missing here · ' + result.missing.join(', ')
+          : 'All three local example call names are present. Review their arguments before adapting the scenario.'));
+      for (const fn of result.functions) {
+        const signature = create('code', fn.name + '(' + fn.inputs.join(', ') + ')');
+        signature.title = 'Spec SHA-256 · ' + fn.signatureHash;
+        report.append(box('collection-file', signature));
+      }
+    });
+    section('Compare a deployed escrow', create('p',
+      'Read the deployed WASM and compare its interface with the local example. No signing or submission.'),
+      field('Testnet contract address', address), inspect, report);
+  }
   section('Scenarios', ...def.scenarios.map((s) => create('p', s.name + ' · ' + s.presetRef)));
   if (def.variables.length) {
     const variables = create('dl');

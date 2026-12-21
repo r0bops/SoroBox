@@ -363,6 +363,10 @@ export type LedgerLifetimes = {
   }>;
 };
 export type LabResponse = {
+  escrowInterface?: {
+    contract: string; digest: string; ledger: number; writesEnabled: false; missing: string[];
+    functions: Array<{ name: string; inputs: string[]; signatureHash: string }>;
+  };
   lifetimes?: LedgerLifetimes;
   assetBalances?: Array<{
     actor: string;
