@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Offline release metadata signing tool. It never publishes or uploads.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey } from 'node:crypto';
 import {
   buildReleaseMetadata,
   generateDisposableSigningKey,
@@ -37,6 +37,9 @@ let keyId;
 if (process.env.SOROBOX_RELEASE_SIGNING_KEY) {
   privateKey = readFileSync(process.env.SOROBOX_RELEASE_SIGNING_KEY, 'utf8');
   keyId = process.env.SOROBOX_RELEASE_KEY_ID;
+  const publicKey = process.env.SOROBOX_RELEASE_PUBLIC_KEY;
+  if (!publicKey || !createPublicKey(privateKey).equals(createPublicKey(publicKey)))
+    throw Error('Signing key does not match the public key bundled with this release.');
   if (!keyId || keyId.startsWith('test-'))
     throw Error('Production signing requires SOROBOX_RELEASE_KEY_ID that is registered as a production publisher key (test- IDs are rejected).');
 } else if (args.includes('--generate-test-key')) {

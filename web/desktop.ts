@@ -53,6 +53,7 @@ interface DesktopBuildResult {
 }
 
 interface DesktopBridge {
+  installUpdate(): Promise<string>;
   platform: string;
   getDiagnostics(): Promise<DesktopDiagnostics>;
   importProject(): Promise<{ cancelled: boolean; project?: { id: string; name: string } }>;
@@ -184,6 +185,23 @@ export function desktopSettingsCard() {
   const bridge = desktopBridge();
   if (bridge) {
     host.append(desktopBackupCard());
+    const updates = create('section');
+    updates.className = 'lab-card';
+    const note = create('p', 'Keep the signed update JSON beside the matching package. SoroBox checks both before asking to install.');
+    note.setAttribute('role', 'status');
+    const install = create('button', 'Verify local update');
+    install.onclick = async () => {
+      install.disabled = true;
+      try { note.textContent = await bridge.installUpdate(); }
+      catch (error) { note.textContent = error instanceof Error ? error.message : 'Update verification failed.'; }
+      finally { install.disabled = false; }
+    };
+    const releases = create('a', 'GitHub Releases');
+    releases.href = 'https://github.com/r0bops/SoroBox/releases';
+    releases.target = '_blank';
+    releases.rel = 'noopener noreferrer';
+    updates.append(create('h2', 'Desktop updates'), note, install, releases);
+    host.append(updates);
     host.append(desktopRustProjectCard());
   }
   return host;

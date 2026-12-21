@@ -61,9 +61,9 @@ node dist/cli/main.js history inspect fixtures/examples/reflector-history.json
 node ops/history-smoke.mjs
 ```
 
-Connected archival history stays disabled until a provider with per-ledger
-integrity and continuity guarantees is qualified; the CLI output explains the
-remaining requirement. Mixed-height fixtures are rejected by
+For older ledgers, configure the [pinned archive](../connected-history.md)
+and run `sorobox history compare-archive reference.json LEDGER CONTRACT`
+against independently recorded inputs. Entries remain provider-attested. Mixed-height fixtures are rejected by
 `assertSingleLedgerHistory` with `MIXED_HEIGHT_INPUT`.
 
 ## State, clock and private overrides
@@ -76,9 +76,10 @@ node ops/ttl-smoke.mjs
 `ops/state-smoke.mjs` drives the real Statebox contract through balance 80,
 durable checkpoint, branch to 95, backend restart, restore of 80, a different
 branch change, native XLM and contract-storage overrides with restore points,
-and a guarded target ledger/time advance. TTL enforcement/extension/restoration
-remain metadata-only on the pinned Fork host; `ops/ttl-smoke.mjs` records the
-exact blocked gates without claiming a pass.
+and a guarded target ledger/time advance. Run
+`SOROBOX_ASSERT_RENT=1 node ops/environment-smoke.mjs` to verify expiry,
+extension, explicit restoration and rent estimates on the patched private worker.
+The TTL smoke checks conservative offline defaults without contacting testnet.
 
 ## Signing and integrations
 
@@ -104,7 +105,7 @@ node ops/release-sign.mjs --artifact artifacts/desktop/SoroBox-0.1.0-linux-x64.t
 ```
 
 Production signing requires `SOROBOX_RELEASE_SIGNING_KEY` (a protected key path)
-and `SOROBOX_RELEASE_KEY_ID`; no production key exists locally and the tool never
-publishes. Test trust roots use a `test-` key ID and are rejected by production
+with the matching `SOROBOX_RELEASE_PUBLIC_KEY` and `SOROBOX_RELEASE_KEY_ID`.
+The tool emits metadata locally and never publishes. Test trust roots use a `test-` key ID and are rejected by production
 verification. Native Windows packaging/testing is gated by
 `desktop/WINDOWS-TESTING.md`.

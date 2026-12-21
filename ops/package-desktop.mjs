@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createPublicKey } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
@@ -65,10 +66,22 @@ const sourceCommit = git('rev-parse', 'HEAD');
 const sourceDirty = Boolean(git('status', '--short'));
 const json = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
 
+const publisher = {};
+if (process.env.SOROBOX_RELEASE_PUBLIC_KEY || channel === 'stable') {
+  const id = process.env.SOROBOX_RELEASE_KEY_ID ?? '';
+  if (!/^[a-zA-Z0-9._-]{1,64}$/.test(id) || id.startsWith('test-') || id === '__proto__')
+    throw Error('Configure SOROBOX_RELEASE_KEY_ID for production update verification.');
+  const pem = process.env.SOROBOX_RELEASE_PUBLIC_KEY ?? '';
+  if (!pem.startsWith('-----BEGIN PUBLIC KEY-----') || createPublicKey(pem).asymmetricKeyType !== 'ed25519')
+    throw Error('Set SOROBOX_RELEASE_PUBLIC_KEY to the approved Ed25519 public PEM.');
+  publisher[id] = createPublicKey(pem).export({type: 'spki', format: 'pem'});
+}
+
 function fillApp(app) {
   const copy = (path, dest = path) => cpSync(path, join(app, dest), { recursive: true });
   for (const file of [
     'main.cjs',
+    'update.mjs',
     'preload.cjs',
     'backend.cjs',
     'diagnostics.cjs',
@@ -85,6 +98,7 @@ function fillApp(app) {
     private: true,
     type: 'module',
     main: 'desktop/main.cjs',
+    updates: { channel, publisher },
   });
   for (const file of [
     'web/routes.ts',

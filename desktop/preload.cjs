@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('soroboxDesktop', {
   platform: process.platform,
   sandboxed: process.sandboxed === true,
+  installUpdate: () => ipcRenderer.invoke('sorobox:install-update'),
   getDiagnostics: () => ipcRenderer.invoke('sorobox:diagnostics'),
   importProject: () => ipcRenderer.invoke('sorobox:import-project'),
   exportProject: (projectId, includeReports) =>

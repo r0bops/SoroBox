@@ -121,3 +121,11 @@ Use `npm run desktop:package` for Linux alone or `npm run desktop:package -- --p
 The Linux smoke uses a disposable profile outside the source tree. It checks the backend launch token, project round trip, single-writer lock, installation, renderer sandbox, restart, AppImage and uninstall. The optional `--worker` check deploys the bundled Statebox contract on Docker, simulates, applies and reads a value, and checks cleanup. The Windows runner exercises installation and profile persistence separately. Native WSL2 still needs its own manual acceptance run.
 
 A protected manual workflow can sign update metadata for the tested Linux archive. Package checksums, signing metadata, OS code signing and publication are separate operations. These commands never publish or enable automatic updates. See [migration and recovery](migration-recovery.md).
+
+## Local update verification
+
+The published beta has no publisher key. Use its manual download instructions above. For future trusted builds, place the matching package and signed metadata side by side and select **Settings → Verify local update**. Select the metadata JSON, review the package name, version and publisher key ID, then confirm. Stop workers and create a backup first.
+
+Linux archive updates run the verified archive installer and preserve the prior build for `rollback.sh`. In-place AppImage installation preserves the adjacent `.previous` file. Close SoroBox before renaming it back. Windows launches the verified Setup executable. Keep the prior installer for rollback. The portable ZIP remains a manual extraction. Rolling back application files leaves the workspace schema unchanged.
+
+Maintainers configure repository variables `RELEASE_PUBLIC_KEY_PEM` and `RELEASE_KEY_ID` with the approved Ed25519 public key and key ID. Keep `RELEASE_SIGNING_KEY_PEM` in the protected release environment only. The package builder accepts the corresponding `SOROBOX_RELEASE_PUBLIC_KEY` and `SOROBOX_RELEASE_KEY_ID`. The metadata signing job checks the signing key against the bundled publisher identity and emits one signed manifest per package. This signs update metadata. OS code signing, publication and native Windows acceptance remain separate release steps.

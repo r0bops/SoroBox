@@ -207,6 +207,8 @@ jobs:
       - name: Build Linux and Windows packages
         env:
           IMAGEMAGICK: convert
+          SOROBOX_RELEASE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY_PEM }}
+          SOROBOX_RELEASE_KEY_ID: ${{ vars.RELEASE_KEY_ID }}
         run: node ops/package-desktop.mjs --platform all ${{ inputs.approve_release && '--channel stable' || '--workspace-only' }}
       - name: Packaged bundle smoke outside the source tree
         run: |
@@ -297,13 +299,18 @@ jobs:
         with:
           name: sorobox-linux-package
           path: artifacts/desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: sorobox-windows-package
+          path: artifacts/desktop
       - name: Verify tested package checksum
         working-directory: artifacts/desktop
-        run: sha256sum -c SoroBox-*-linux-x64.tar.gz.sha256
+        run: for file in *.sha256; do sha256sum -c "$file" || exit 1; done
       - name: Sign update metadata with protected release key
         env:
           RELEASE_KEY_PEM: ${{ secrets.RELEASE_SIGNING_KEY_PEM }}
-          SOROBOX_RELEASE_KEY_ID: ${{ secrets.RELEASE_KEY_ID }}
+          SOROBOX_RELEASE_KEY_ID: ${{ vars.RELEASE_KEY_ID }}
+          SOROBOX_RELEASE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY_PEM }}
         run: |
           set -euo pipefail
           : "${RELEASE_KEY_PEM:?Configure the release signing key in the protected environment}"
@@ -313,10 +320,12 @@ jobs:
           printf '%s\n' "$RELEASE_KEY_PEM" > "$SOROBOX_RELEASE_SIGNING_KEY"
           unset RELEASE_KEY_PEM
           version=$(node -p 'require("./package.json").version')
-          node ops/release-sign.mjs --artifact "artifacts/desktop/SoroBox-$version-linux-x64.tar.gz" --version "$version" --channel stable --out artifacts/desktop/update.json
+          for suffix in linux-x64.tar.gz linux-x64.AppImage win32-x64-Setup.exe win32-x64.zip; do
+            node ops/release-sign.mjs --artifact "artifacts/desktop/SoroBox-$version-$suffix" --version "$version" --platform "${suffix%%-*}" --channel stable --out "artifacts/desktop/$suffix.update.json"
+          done
       - name: Upload signed metadata only
         uses: actions/upload-artifact@v4
         with:
           name: signed-update-metadata
-          path: artifacts/desktop/update.json
+          path: artifacts/desktop/*.update.json
           retention-days: 7

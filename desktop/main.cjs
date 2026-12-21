@@ -110,6 +110,35 @@ async function desktopRequest(path, options = {}) {
 function registerIpc() {
   if (registered) return;
   registered = true;
+  let updating = false;
+  ipcMain.handle('sorobox:install-update', async (event) => {
+    assertSender(event);
+    if (updating) throw Error('An update is already being reviewed.');
+    const pkg = require('../package.json');
+    const settings = pkg.updates;
+    if (!settings || !Object.keys(settings.publisher).length)
+      return 'This build has no trusted publisher key. Download updates manually from GitHub Releases.';
+    updating = true;
+    try {
+      const picked = await dialog.showOpenDialog(window, {
+        title: 'Open signed update metadata beside its package',
+        filters: [{name: 'Signed update', extensions: ['json']}], properties: ['openFile'],
+      });
+      if (picked.canceled || !picked.filePaths[0]) return 'Cancelled.';
+      const { reviewUpdate } = await import('./update.mjs');
+      const review = await reviewUpdate(picked.filePaths[0], {
+        currentPlatform: process.platform, currentArch: process.arch, currentVersion: pkg.version,
+        channel: settings.channel, trustedKeys: settings.publisher, supportedProtocol: 30,
+      }, process.env.APPIMAGE);
+      const choice = await dialog.showMessageBox(window, {
+        type: 'question', buttons: ['Cancel', 'Install update'], defaultId: 0, cancelId: 0,
+        message: 'Install SoroBox ' + review.version + '?',
+        detail: review.file + ' verified with ' + review.keyId + '. Stop workers and back up your projects first.',
+      });
+      if (choice.response !== 1) return 'Cancelled.';
+      return await review.install(join(app.getPath('userData'), 'updates'), file => shell.openPath(file));
+    } finally { updating = false; }
+  });
   ipcMain.handle('sorobox:diagnostics', async (event) => {
     assertSender(event);
     const response = await fetch(origin + '/api/desktop/diagnostics', {

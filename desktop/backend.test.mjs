@@ -500,3 +500,33 @@ test('Linux installer verifies upgrades, rolls back and preserves workspace data
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+test('native update checks both files, preserves the old AppImage and rejects tampering', async () => {
+  const {reviewUpdate} = await import('./update.mjs');
+  const {writeFile} = await import('node:fs/promises');
+  const {buildReleaseMetadata, generateDisposableSigningKey, signUpdateManifest} = await import('../dist/core/updates.js');
+  const folder = await mkdtemp(join(tmpdir(), 'sorobox-install-test-'));
+  try {
+    const key = generateDisposableSigningKey();
+    const options = {
+      currentVersion:'0.1.0', channel:'beta', currentPlatform:'linux', currentArch:'x64',
+      trustedKeys:{[key.keyId]: key.publicKeyPem}, allowTestTrustRoots:true,
+    };
+    const image = join(folder, 'Current.AppImage');
+    const artifactPath = join(folder,'SoroBox-0.2.0-linux-x64.AppImage');
+    const file = join(folder,'update.json');
+    await writeFile(image,'original');
+    await writeFile(artifactPath,'upgrade');
+    const metadata = buildReleaseMetadata({releaseVersion:'0.2.0',channel:'beta',platform:'linux',
+      arch:'x64',artifactPath,backendVersion:'0.2.0',maxProtocol:30,notes:''});
+    await writeFile(file, JSON.stringify(signUpdateManifest(metadata,key.privateKeyPem,key.keyId)));
+    await assert.rejects(reviewUpdate(file, {...options,allowTestTrustRoots:false},image),/disposable/);
+    const review = await reviewUpdate(file,options,image);
+    await writeFile(artifactPath,'changed');
+    await assert.rejects(reviewUpdate(file,options,image),/digest/);
+    assert.equal(await readFile(image,'utf8'),'original');
+    await review.install(folder, () => assert.fail('Unexpected installer launch'));
+    assert.equal(await readFile(image,'utf8'),'upgrade');
+    assert.equal(await readFile(image+'.previous','utf8'),'original');
+  } finally { await rm(folder,{recursive:true,force:true}); }
+});
