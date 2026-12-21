@@ -5,7 +5,8 @@
   "description": "SoroBox private sandbox desktop development shell",
   "main": "main.cjs",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node --test backend.test.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2"
