@@ -1,3 +1,4 @@
+import { standaloneCheck } from './standalone-check';
 import { assetBalances } from './asset-balances';
 import { storageExplorer } from './storage-explorer';
 import { editRecipe, setupForRecipe, startupSummary } from './environment-recipe';
@@ -599,6 +600,7 @@ export function environmentsView() {
       ),
       actions(
         btn('Refresh', () => void perform('Refreshing…', syncLab)),
+        btn('Standalone check', standaloneCheck),
         btn('New private environment', () => editEnvironment(undefined, saved), env ? '' : 'primary'),
       ),
     );

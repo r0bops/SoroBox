@@ -133,6 +133,7 @@ interface Session {
   restoring?: boolean;
 }
 interface Command {
+  standalone?: {fn:string; values:string[]; apply:boolean};
   resource: 'artifact' | 'environment' | 'scenario' | 'run' | 'checkpoint';
   snapshotId: string;
   name: string;
@@ -261,6 +262,7 @@ export class Lab {
   private warning?: string;
   private recovery: Promise<void>;
   private closing = false;
+  private standaloneBusy = false;
   private versions: Versions;
   // A fixture file supplied by an importer must never be able to claim a
   // locally recorded run. Only bind captures built from this lab's relay log.
@@ -268,7 +270,7 @@ export class Lab {
   private suiteControls = new Map<string, { cancel: boolean; activeRunId?: string }>();
   constructor(
     private artifacts: PlaygroundStore,
-    private workerCount = () => this.live.size,
+    private workerCount = () => this.liveCount,
     // Standalone test stores stay isolated. Projects enables discovery once
     // for the service root, including a custom SOROBOX_PLAYGROUND_DATA.
     discoverOrphans = resolve(artifacts.dataDir) === resolve('artifacts/playground'),
@@ -286,7 +288,7 @@ export class Lab {
     this.timer.unref();
   }
   get liveCount() {
-    return this.live.size;
+    return this.live.size + Number(this.standaloneBusy);
   }
   private async recover(discoverOrphans: boolean) {
     for (const run of this.store.abandoned()) {
@@ -335,7 +337,7 @@ export class Lab {
     await this.recovery;
     for (const control of this.suiteControls.values()) control.cancel = true;
     for (const s of this.live.values()) s.cancel = true;
-    while ([...this.live.values()].some((s) => s.busy))
+    while (this.standaloneBusy || [...this.live.values()].some((s) => s.busy))
       await new Promise((resolve) => setTimeout(resolve, 100));
     for (const s of this.live.values()) await this.finish(s, 'interrupted');
     this.store.close();
@@ -373,7 +375,7 @@ export class Lab {
         },
         {
           id: 'soroban-standalone-quickstart',
-          label: 'Standalone Quickstart (unqualified)',
+          label: 'Standalone Quickstart · full environment controls',
           qualified: StandaloneBackend.selectable(DEFAULT_STANDALONE_QUALIFICATION),
           reason: DEFAULT_STANDALONE_QUALIFICATION.reason,
           next: DEFAULT_STANDALONE_QUALIFICATION.next,
@@ -3829,6 +3831,22 @@ export class Lab {
       const stored = this.store.getFixture(String(data.fixtureId ?? data.id ?? ''));
       check(stored, 'Fixture not found.');
       return { fixture: JSON.parse(stored.body) };
+    }
+    if (data.action === 'standaloneCheck') {
+      check(process.platform === 'linux' && process.arch === 'x64', 'Quickstart requires Linux x64 with Docker.');
+      check(!this.standaloneBusy && this.workerCount() < WORKER_LIMIT, 'Wait for a free worker slot.');
+      const input = data.standalone;
+      check(input && typeof input.fn === 'string' && Array.isArray(input.values) &&
+        input.values.every(v => typeof v === 'string') && typeof input.apply === 'boolean', 'Invalid standalone check.');
+      const { artifact, bytes } = this.artifacts.getArtifactWithBytes(data.artifactId);
+      const method = artifact.functions.find(fn => fn.name === input.fn);
+      check(artifact.deployment.ready && !artifact.constructor.inputs.length && method &&
+        method.inputs.length === input.values.length, 'Use a deployable contract with no constructor arguments and match its function signature.');
+      this.standaloneBusy = true;
+      try {
+        const {checkStandalone} = await import('../backends/standalone/check.js');
+        return {standalone: await checkStandalone(bytes, input.fn, input.values, input.apply)};
+      } finally { this.standaloneBusy = false; }
     }
     if (data.action === 'inspectEscrow') {
       const { escrowInterface } = await import('./trustless-work.js');

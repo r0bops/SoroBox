@@ -1033,6 +1033,9 @@ New workflow commands:
       digest and exits 2; any manifest, lockfile or toolchain change requires
       a fresh approval. --register pins a new version only when bytes change
       and never moves current/baseline pointers automatically.
+  sorobox standalone <contract.wasm> <function> [i32:N|xdr:BASE64 ...] [--apply]
+      Deploy a zero-argument constructor on an isolated Quickstart ledger, simulate,
+      and optionally apply before removing the container. Requires the pinned image.
   sorobox history compare-archive <reference.json> <ledger> <contract>
       Compare all recorded keys with a pinned archive at one ledger.
   sorobox test [--offline] [--suite <id|path>] [--case <key>] [--root <dir>]

@@ -15,6 +15,7 @@
     "build": "tsc -p tsconfig.json && npm run build:web",
     "check": "tsc -p tsconfig.json --noEmit && tsc -p web",
     "fixtures:compatibility": "node ops/fixtures-prepare.mjs",
+    "test:standalone": "tsc -p tsconfig.json && node ops/quickstart-smoke.mjs",
     "test:presets": "tsc -p tsconfig.json && node ops/presets-smoke.mjs",
     "test:compatibility": "tsc -p tsconfig.json && node ops/fixtures-compatibility.mjs",
     "test": "node --test \"dist/**/*.test.js\" ops/fixtures/integrity.test.mjs",

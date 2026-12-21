@@ -885,3 +885,20 @@ test('the offline example opens in its own project with recorded inputs selected
     await expect(page.locator('.suite-job').first()).toContainText('passed 5');
   }
 });
+
+test('Quickstart deploys a private contract on an isolated standalone ledger', async ({page}) => {
+  test.skip(process.env.SOROBOX_QUICKSTART !== '1', 'Needs the pinned Linux Quickstart image');
+  test.setTimeout(220000);
+  const id = await createEmptyProject(page, 'Standalone check');
+  await uploadArtifact(page, id, 'artifacts/testing-rounds/01-Stellar-arithmetic/01a-RUN-rs-soroban-env-example_add_i32.wasm', 'addition.wasm');
+  await page.reload();
+  await nav(page,'Environments');
+  await page.locator('.studio-toolbar').getByRole('button', {name:'Standalone check'}).click();
+  const dialog = page.getByRole('dialog');
+  const fields = dialog.getByPlaceholder('0', {exact:true});
+  await fields.nth(0).fill('2');
+  await fields.nth(1).fill('3');
+  await dialog.getByRole('button', {name:'Simulate and apply'}).click();
+  await expect(dialog.getByText('Result XDR · AAAABAAAAAU=')).toBeVisible({timeout:180000});
+  await expect(dialog).toContainText('private ledger removed');
+});

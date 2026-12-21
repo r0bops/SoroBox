@@ -217,6 +217,11 @@ async function main(): Promise<void> {
     await runRoadmap(() => roadmap.runCompareCommand(argv.slice(1)));
     return;
   }
+  if (command === 'standalone') {
+    const { standalone } = await import('./standalone.js');
+    console.log(JSON.stringify(await standalone(argv.slice(1)), null, 2));
+    return;
+  }
   if (command === 'history' && argv[1] === 'compare-archive') {
     const { readFile, stat } = await import('node:fs/promises');
     const { HISTORY_LIMITS } = await import('../core/history.js');

@@ -1,3 +1,4 @@
+import { QuickstartRuntime } from './runtime.js';
 import { createHash } from 'node:crypto';
 
 export interface StandaloneQualification {
@@ -31,9 +32,9 @@ export const DEFAULT_STANDALONE_QUALIFICATION: StandaloneQualification = {
     admissionParity: false,
   },
   reason:
-    'No Stellar Quickstart standalone image has been qualified by immutable digest in this environment. The pinned Fork 0.9.5 worker (Protocol 30) remains the qualified private backend.',
+    'Quickstart supports a separate Protocol 30 standalone check. Saved environments and replay use the private Fork worker.',
   next:
-    'Evaluate an approved Quickstart image by immutable digest in a disposable isolated network, record startup/memory/finality/ledger controls/teardown and signature enforcement evidence, compare the same small contracts and fixtures against Fork, then re-run qualification. Until every required check passes this profile stays unselectable.',
+    'Use Standalone check for isolated calls on the pinned Linux x64 image. Snapshot and state overlays remain Fork features.',
 };
 
 export function qualifyStandalone(input: {
@@ -45,7 +46,8 @@ export function qualifyStandalone(input: {
     return { ...DEFAULT_STANDALONE_QUALIFICATION, reason: 'Image must be pinned by an immutable sha256 digest.', next: 'Pin the exact image digest from the registry manifest.' };
   if (!Number.isSafeInteger(input.hostProtocol) || input.hostProtocol < 1)
     return { ...DEFAULT_STANDALONE_QUALIFICATION, reason: 'Host protocol must be reported by the runtime handshake.', next: 'Read the effective protocol from the standalone runtime.' };
-  const failed = Object.entries(input.checks).filter(([, ok]) => ok !== true).map(([name]) => name);
+  const failed = (Object.keys(DEFAULT_STANDALONE_QUALIFICATION.checks) as (keyof StandaloneQualification['checks'])[])
+    .filter(key => input.checks?.[key] !== true);
   if (failed.length)
     return {
       status: 'unqualified',
@@ -76,12 +78,16 @@ export interface StandaloneOperations {
 }
 
 export class StandaloneBackend implements StandaloneOperations {
+  private runtime?: QuickstartRuntime;
   readonly qualification: StandaloneQualification;
   constructor(qualification: StandaloneQualification) {
-    this.qualification = qualification;
+    this.qualification = structuredClone(qualification);
   }
   static selectable(qualification = DEFAULT_STANDALONE_QUALIFICATION) {
-    return qualification.status === 'qualified' && Boolean(qualification.imageDigest);
+    return qualification.status === 'qualified' && qualifyStandalone({
+      imageDigest: qualification.imageDigest ?? '', hostProtocol: qualification.hostProtocol ?? 0,
+      checks: qualification.checks,
+    }).status === 'qualified';
   }
   private refuse(): never {
     throw Object.assign(
@@ -93,32 +99,38 @@ export class StandaloneBackend implements StandaloneOperations {
     if (!StandaloneBackend.selectable(this.qualification)) this.refuse();
     if (!this.qualification.imageDigest || !/^sha256:[a-f0-9]{64}$/.test(this.qualification.imageDigest)) this.refuse();
   }
-  async start(): Promise<{ containerId: string; imageDigest: string; hostProtocol: number }> {
+  private active() {
     this.assertQualified();
-    this.refuse();
+    if (!this.runtime) throw Error('Start a standalone worker first.');
+    return this.runtime;
   }
-  async fund(_address: string, _stroops: string): Promise<void> {
+  async start() {
     this.assertQualified();
-    this.refuse();
+    if (this.runtime) throw Error('Standalone worker already started.');
+    const runtime = new QuickstartRuntime(this.qualification.imageDigest!, this.qualification.hostProtocol!);
+    this.runtime = runtime;
+    try {
+      return await runtime.start();
+    } catch (error) {
+      this.runtime = undefined;
+      throw error;
+    }
   }
-  async deploy(_wasm: Buffer, _salt: Buffer): Promise<{ contractId: string; receipt: string }> {
+  async fund(address: string, stroops: string) { return this.active().fund(address, stroops); }
+  async deploy(wasm: Buffer, salt: Buffer) { return this.active().deploy(wasm, salt); }
+  async simulate(contractId: string, fn: string, argsXdr: string[]) {
+    return this.active().simulate(contractId, fn, argsXdr);
+  }
+  async apply(contractId: string, fn: string, argsXdr: string[]) {
+    return this.active().apply(contractId, fn, argsXdr);
+  }
+  async inspect() { return this.active().inspect(); }
+  async dispose() {
     this.assertQualified();
-    this.refuse();
-  }
-  async simulate(_contractId: string, _fn: string, _argsXdr: string[]): Promise<{ resultXdr: string; fee: string }> {
-    this.assertQualified();
-    this.refuse();
-  }
-  async apply(_contractId: string, _fn: string, _argsXdr: string[]): Promise<{ receipt: string; status: string }> {
-    this.assertQualified();
-    this.refuse();
-  }
-  async inspect(): Promise<{ running: boolean; accounts: number; ledger: number }> {
-    this.assertQualified();
-    this.refuse();
-  }
-  async dispose(): Promise<{ removed: boolean }> {
-    this.refuse();
+    if (!this.runtime) return {removed:false};
+    const result = await this.runtime.dispose();
+    this.runtime = undefined;
+    return result;
   }
 }
 
