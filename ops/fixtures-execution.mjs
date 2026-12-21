@@ -360,6 +360,22 @@ export async function runDeclarativeCase({
         }
       }
     }
+    if (caseSpec.walletReplay) {
+      const { walletScenario } = await import('../dist/core/wallet-scenarios.js');
+      const { checkWalletReplay } = await import('./fixtures/wallet-replay.mjs');
+      const { name, funds } = caseSpec.walletReplay;
+      const plan = walletScenario(fixture.id);
+      const ids = [fixture.id, funds];
+      for (const [index, id] of ids.entries()) {
+        const artifact = await artifactFor(id);
+        if (artifact.sha256 !== plan.digests[index])
+          throw Error('Verified wallet fixture differs from the scenario digest.');
+      }
+      const run = await checkWalletReplay(cmd, fixture.id, plan);
+      addCheck('authorization', name, 'PASS',
+        'Host denied missing and incorrect credentials, accepted the signed transfer and verified both balances.',
+        writeEvidence(name, run));
+    }
     for (const blocked of caseSpec.blocked ?? []) {
       addCheck(
         blocked.phase ?? 'authorization',

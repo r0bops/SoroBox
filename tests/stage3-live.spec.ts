@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
@@ -37,14 +37,25 @@ async function chooseSource(scope: ReturnType<Page['locator']>, label: string, v
   await source.selectOption({ label: value });
 }
 
-// This port and its database belong exclusively to this Playwright run.
+// Other specs may already have authored personal records on the isolated
+// Playwright server. A demo must leave every one of those records unchanged.
+async function personalRecords(request: APIRequestContext) {
+  const { history, environments, scenarios, live } = await (await request.get(playground + '/api/playground/lab')).json();
+  const { artifacts } = await (await request.get(playground + '/api/playground/artifacts')).json();
+  expect(live).toEqual([]);
+  expect(Array.isArray(artifacts)).toBe(true);
+  return { history, environments, scenarios, artifacts };
+}
+
+let before: Awaited<ReturnType<typeof personalRecords>>;
+test.beforeEach(async ({ request }) => {
+  before = await personalRecords(request);
+});
+
 test.afterEach(async ({ request }) => {
   const url = playground + '/api/playground/lab';
   const headers = { 'X-SoroBox-Project': 'demo' };
   const state = async () => (await request.get(url, { headers })).json();
-  const personal = await (await request.get(url)).json();
-  for (const key of ['history', 'environments', 'scenarios', 'live']) expect(personal[key]).toEqual([]);
-  expect((await (await request.get(playground + '/api/playground/artifacts')).json()).artifacts).toEqual([]);
   const { csrf, live } = await state();
   for (const run of live) {
     await request.post(url, {
@@ -65,6 +76,7 @@ test.afterEach(async ({ request }) => {
     }
     expect(existsSync(resolve(tmpdir(), 'sorobox-reads-' + id, 'rpc.sock'))).toBe(false);
   }
+  expect(await personalRecords(request)).toEqual(before);
 });
 
 test('real browser Add + Sum: deploy, simulate, transfer a project and replay on a fresh worker', async ({
@@ -373,7 +385,7 @@ test('a personal workbench reconnects, isolates previews and compares observed r
     await choose('get');
     await button('Read').click();
     await expect(inspector.locator('.bench-read code')).toHaveText('0', { timeout: 15000 });
-    await button('Snapshots').click();
+    await center.getByRole('button', { name: 'Snapshots', exact: true }).click();
     await button('Save snapshot').click();
     await expect(button('Snapshots · 1')).toBeVisible();
     await choose('set');

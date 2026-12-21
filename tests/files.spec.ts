@@ -122,7 +122,7 @@ for (const host of ['', 'http://127.0.0.1:5192']) {
         if (r.method() === 'POST' && r.url().endsWith('/api/playground/projects'))
           requests.push(r.postData() ?? '');
       });
-      await recipient.goto(new URL('/sandbox', page.url()).href);
+      await recipient.goto(new URL('/sandbox', page.url()).href, { waitUntil: 'networkidle' });
       const dialog = recipient.getByRole('dialog');
       const choose = async (data: unknown) => {
         await recipient.locator('header .menu').click();

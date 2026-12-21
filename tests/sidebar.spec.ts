@@ -13,20 +13,27 @@ test('one sidebar keeps the same destinations in both layouts and remembers the 
     'Contracts',
     'Files',
     'Environments',
-    'Scenarios',
     'Actors & variables',
     'Integrations',
+    'Scenarios',
+    'Test suites',
     'Recent runs',
+    'Inspector',
+    'Snapshots',
+    'Comparisons',
+    'Documentation',
     'Help',
     'Settings',
   ]);
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(nav.getByText('Stage 1')).toHaveCount(0);
+  // The header is rendered before the routed workspace finishes mounting.
+  await expect(page.locator('.center')).toBeVisible();
   const width = (await page.locator('.center').boundingBox())!.width;
   await toggle.click();
   await expect(nav.locator('.disclosure:visible')).toHaveCount(0);
   await expect(destinations.locator('span:visible')).toHaveCount(0);
-  await expect(destinations.locator('i:visible')).toHaveCount(11);
+  await expect(destinations.locator('i:visible')).toHaveCount(16);
   expect((await page.locator('.center').boundingBox())!.width).toBeGreaterThan(width + 150);
   await nav.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
@@ -77,6 +84,8 @@ test('mobile sidebar overlays the workspace and dismisses on selection, escape a
   const toggle = page.locator('#sidebar-toggle');
   const nav = page.getByRole('navigation');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // The header is rendered before the routed workspace finishes mounting.
+  await expect(page.locator('.center')).toBeVisible();
   const width = (await page.locator('.center').boundingBox())!.width;
   await toggle.click();
   await expect(nav.getByText('Contracts', { exact: true })).toBeVisible();

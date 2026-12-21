@@ -365,11 +365,7 @@ export const CASES = {
     staticChecks: [
       { phase: 'inspect', name: 'context_builtin_resolved', status: 'PASS', reason: 'Built-in soroban-sdk 25.3.2 auth::Context resolves for Protocol 23; __check_auth is kept as a host callback and excluded from selectable functions.' },
     ],
-    blocked: [{
-      phase: 'authorization',
-      name: 'host_driven_check_auth_flow',
-      reason: 'The signed worker enforces source accounts only. Contract wallet credentials are unsupported. __check_auth cannot be exercised as an ordinary callable method; valid and invalid host-driven evidence remains open.',
-    }],
+    walletReplay: { name:'host_driven_check_auth_flow', funds:'SB5' },
   },
   '07b': {
     sessions:[{name:'SignedToken',signed:true,actors:[{name:'Admin',xlm:'50'},{name:'Bob',xlm:'50'}],
@@ -402,7 +398,7 @@ export const CASES = {
         {op:'read',phase:'assert',deployment:'Wallet',fn:'get_context_rules_count',args:[],name:'initial_context_rule',expectResult:u32(1)},
         ...walletProtection
       ]}],
-    blocked:[{phase:'authorization',name:'multisig_policy_authorization',reason:'The worker verifies a single source signature. Exercising a smart account policy with sufficient and insufficient delegated credentials requires wallet-specific signing.'}],
+    walletReplay: { name:'multisig_policy_authorization', funds:'SB5' },
   },
   '05b': {
     sessions: [{

@@ -32,7 +32,9 @@ test('first run starts with zero records even on an origin previously used by th
     const name = section === 'Run history' ? 'Recent runs' : section;
     await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
-    await expect(page.locator('.listing.empty')).toBeVisible();
+    if (section === 'Integrations')
+      await expect(page.getByText(/No collections installed in this project/)).toBeVisible();
+    else await expect(page.locator('.listing.empty')).toBeVisible();
   }
   expect(requests.some((url) => url.includes('screens') || url.includes('checkpoint'))).toBe(false);
   expect(await page.evaluate(() => localStorage.getItem('sorobox.workspace'))).toBe('Previous project');
