@@ -1,27 +1,18 @@
-# Windows native test checklist
+# Windows release checks
 
-Native Windows execution is **not available in this Linux environment**. The
-launcher argument construction, WSL discovery/decoding, path validation and IPC
-rules are unit-tested on Linux; they do not replace an installed run on Windows.
+Use an isolated Windows 11 x64 account with no existing SoroBox installation or launcher overrides. Put the setup EXE and matching .sha256 file in the same directory. Run from PowerShell.
 
-Run this checklist on a Windows 11 machine with WSL2 and Docker Desktop Linux
-containers enabled. Record the date, Windows build, Electron version, WSL
-distribution, Node version and commit in the validation note.
+```powershell
+.\desktop\windows-test.ps1 -Installer .\artifacts\desktop\SoroBox-0.1.0-win32-x64-Setup.exe
+```
 
-1. Build the Linux checkout inside WSL with `npm ci`, `npm run setup` and
-   `npm run build`. Confirm `pwd` and `command -v node`.
-2. Build the Windows package from a clean Windows checkout with the published
-   Windows Electron distribution zip verified by SHA-256 and run the installer.
-3. Launch the app with `SOROBOX_WSL_DISTRO`, `SOROBOX_WSL_ROOT` (including a
-   path with spaces and Unicode) and `SOROBOX_WSL_NODE` set. Confirm the
-   first-run readiness screen reports WSL2, Docker integration, backend build
-   and Node checks as ready.
-4. Validate invalid paths, a missing distro, port 5194 already in use and an
-   absent Docker engine produce copyable repair instructions without system
-   changes.
-5. Import a Linux-exported `.sorobox.json` project through the native dialog,
-   verify a scenario, save a durable checkpoint, export a reproduction fixture,
-   quit and relaunch. Confirm the profile lock is released and the data remains.
-6. Start an installed upgrade and roll back to the previous signed build using
-   the validated data backup. Confirm unrelated files and browser profiles are
-   untouched.
+The test installs twice, inspects the Vault contract using the bundled Windows CLI, uses the native Node backend with a disposable profile, checks the sandboxed renderer, theme and saved environment after restart, then uninstalls and checks profile retention. It refuses to replace an existing installation. The hosted workflow tests this path on a Windows runner. Wine on Linux passed a separate installer check and a sandboxed Electron create/restore check. It cannot certify a native release.
+
+## WSL2 and Docker acceptance
+
+1. Install the package again. Start **SoroBox** without WSL. Inspect a bundled contract, export the project, and close the app. Verify the workspace remains available with Docker stopped.
+2. Enable Docker integration for a Linux distribution in WSL2. Confirm `wsl.exe --distribution Ubuntu --exec docker info` succeeds, substituting the installed distribution. Set `SOROBOX_WSL_DISTRO` when using a non-default distribution.
+3. Open **SoroBox (WSL2)**. The installed app includes Linux Node, Stellar and the worker. Confirm localhost forwarding on port 5194, a separate Linux workspace and working diagnostics without an external checkout.
+4. Import the exported project. Start a worker, deploy a contract, simulate, apply and read back a value. Verify a checkpoint, then close the app. Check that its Docker containers stopped. Reopen to verify the saved environment.
+5. Repeat from a path containing spaces and Unicode. Try an invalid distribution and verify that the offline shortcut still works after closing the failed launch. Test portable ZIP extraction separately on a local drive.
+6. Record Windows build, WSL distribution, Docker version, package SHA-256 and results. Exclude tokens, private project files and secrets. Keep this gate open until tested on native Windows 11 with Docker.

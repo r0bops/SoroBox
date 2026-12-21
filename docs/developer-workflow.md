@@ -128,7 +128,7 @@ See the [desktop development guide](desktop.md) for the isolated app profile and
    Quickstart is unqualified; public Trustless Work lifecycle is disabled and
    requires fresh explicit approval per signing/submission plus dedicated
    identities/credentials; native Windows 11/WSL2 install/update is untested;
-   production signing/publication is absent; the Linux AppImage is not built
-   (prior `tar.gz` archive exists); hosted CI is unverified; and the newcomer
+   production signing/publication is absent. The [Linux packages](desktop.md)
+   passed local checks. Hosted CI is unverified and the newcomer
    five-minute timing participant gate remains open. See
    `docs/implementation-status.md` and [migration and recovery](migration-recovery.md).

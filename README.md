@@ -172,12 +172,14 @@ The standalone isolation diagnostic uses the pinned Protocol 25 worker. Install 
 
 ## Desktop, project data and limits
 
-On Linux, run `npm run desktop:install` and `npm run desktop` from the prepared checkout. Electron opens an isolated profile and starts its own loopback backend. The [desktop guide](docs/desktop.md) covers WSL2 development, optional private-worker tools, diagnostics, folder grants and backups.
+Download the [desktop beta for Linux and Windows](https://github.com/r0bops/SoroBox/releases). The packages are unsigned. Private workers require Docker on Linux or WSL2.
+
+To develop on Linux, run `npm run desktop:install` and `npm run desktop` from the prepared checkout. Electron opens an isolated profile and starts its own loopback backend. The [desktop guide](docs/desktop.md) covers WSL2 development, optional private-worker tools, diagnostics, folder grants and backups.
 
 - **Project data.** Web worker data lives under `artifacts/playground/projects/` by default. Uploaded copies in **Files** are stored in IndexedDB per project and browser origin. Export a `.sorobox.json` to transfer a project. Include local files or reports as needed and review the contents before sharing. Use workspace backups for stored checkpoints. [Migration and recovery](docs/migration-recovery.md)
 - **Authorization and fees.** The default trusted-local profile exercises contract logic. Use signed private environments to test supported signature policies. Fee and resource figures are estimates, and private runs use test identities and funds. [Security and coverage](docs/security-review.md)
 - **Recorded state.** Live reads can change between runs. Offline replay fixes the observed inputs, and deeper history requires a supplied recording or an operator-pinned archive. [History coverage](docs/connected-history.md)
-- **Compatibility and release status.** The full compatibility run reports a blocked Fibonacci case at the normal host budget. The supported execution backend is the patched Protocol 30 Fork. Public Trustless Work signing is disabled. Desktop verification covers a local unsigned Linux x64 archive. Native Windows, Linux AppImage distribution, production signing and hosted CI remain unverified in the recorded results. [Implementation status](docs/implementation-status.md)
+- **Compatibility and release status.** The full compatibility run reports a blocked Fibonacci case at the normal host budget. The supported execution backend is the patched Protocol 30 Fork. Public Trustless Work signing is disabled. Linux AppImage and archive checks passed locally. Windows packages passed checks under Wine. Native Windows 11 and WSL2 validation and production signing remain pending. [Implementation status](docs/implementation-status.md)
 
 ## Repository layout
 

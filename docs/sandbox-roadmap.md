@@ -82,9 +82,9 @@ Additional local work is tracked per numbered item in
   adapter only); standalone Quickstart image unqualified; public Trustless Work
   testnet lifecycle disabled and requiring fresh explicit approval per
   signing/submission plus dedicated identities/credentials; native Windows 11/
-  WSL2 install/update untested; production signing/publication absent; Linux
-  AppImage not built (prior `tar.gz` archive exists); hosted CI unverified; and
-  the newcomer five-minute timing participant gate open.
+  WSL2 install/update untested; production signing/publication absent. Linux
+  AppImage and archive tests passed locally. Hosted CI is unverified and
+  the newcomer five-minute timing participant gate remains open.
 - No completed gate was obtained by raising default limits, changing pinned
   fixtures, or treating trusted-local role checks as cryptographic wallet
   verification. Nothing was committed, pushed or published.
