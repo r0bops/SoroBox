@@ -155,7 +155,7 @@ test('lifetime mutation requires a full ledger key digest and a bounded unsigned
 });
 
 import {
-  archiveIndex,
+  archiveIndex, compareArchive,
   captureRecent,
   loadArchive,
   recentWindow,
@@ -195,6 +195,12 @@ test('pinned testnet archive loads only the selected immutable slice and fails c
     [22],
   );
   assert.deepEqual(await loadArchive(22, contract, options), original);
+  const comparison = await compareArchive(original, 22, contract, options);
+  assert.equal(comparison.ok, true);
+  assert.equal(comparison.checkedKeys, original.ledgers[0]!.entries.length);
+  const edited = structuredClone(original);
+  edited.ledgers[0]!.entries[0]!.liveUntilLedgerSeq = 54321;
+  assert.equal((await compareArchive(seal(edited.ledgers[0]!), 22, contract, options)).ok, false);
   await assert.rejects(loadArchive(23, contract, options), /absent/);
   await assert.rejects(loadArchive(22, contract, { ...options, url: 'http://archive.invalid/' }), /HTTPS/);
   await assert.rejects(archiveIndex({ ...options, sha256: 'f'.repeat(64) }), /digest/);

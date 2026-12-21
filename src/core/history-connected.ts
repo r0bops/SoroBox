@@ -300,3 +300,26 @@ export async function loadArchive(
   check(dataset.ledgers.length === 1, 'Archive files must contain exactly one height.');
   return dataset;
 }
+
+// Compare the complete supplied key set, including observed absences. This
+// attests agreement at one height, never completeness of the entire archive.
+export async function compareArchive(reference: unknown, sequence: number, contract: string, options?: Options) {
+  const trusted = prepareHeight(reference, sequence, contract);
+  const archive = await loadArchive(sequence, contract, options);
+  const candidate = prepareHeight(archive, sequence, contract);
+  check(candidate.header.id === trusted.header.id && candidate.header.closeTime === trusted.header.closeTime &&
+    candidate.header.protocol === trusted.header.protocol, 'Archive header differs from the independent reference.');
+  const expected = trusted.dataset.ledgers.find(row => row.header.sequence === sequence)!.entries;
+  const observed = new Map(archive.ledgers[0]!.entries.map(e => [e.key,e]));
+  const differences = expected.filter(row => {
+    const item = observed.get(row.key);
+    return !item || item.entry !== row.entry || item.lastModifiedLedgerSeq !== row.lastModifiedLedgerSeq ||
+      item.liveUntilLedgerSeq !== row.liveUntilLedgerSeq;
+  }).map(row => sha256Hex(row.key));
+  return {
+    ok: differences.length === 0, sequence, contract, header: trusted.header.id,
+    referenceHash: trusted.hash, archiveHash: candidate.hash, checkedKeys: expected.length,
+    additionalKeys: [...observed.keys()].filter(k => !trusted.index.entries.has(k)).length,
+    differingKeyHashes: differences, scope: 'Supplied keys at one ledger. Entries are provider-attested.',
+  };
+}

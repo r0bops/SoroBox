@@ -217,6 +217,18 @@ async function main(): Promise<void> {
     await runRoadmap(() => roadmap.runCompareCommand(argv.slice(1)));
     return;
   }
+  if (command === 'history' && argv[1] === 'compare-archive') {
+    const { readFile, stat } = await import('node:fs/promises');
+    const { HISTORY_LIMITS } = await import('../core/history.js');
+    const { compareArchive } = await import('../core/history-connected.js');
+    const [file, height, contract] = argv.slice(2);
+    if (!file || !height || !contract || argv.length !== 5 || (await stat(file)).size > HISTORY_LIMITS.bytes)
+      throw Error('Usage: sorobox history compare-archive <reference.json> <ledger> <contract>');
+    const report = await compareArchive(JSON.parse(await readFile(file,'utf8')), Number(height), contract);
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
   if (command === 'history') {
     const sub = argv[1];
     const path = argv[2];

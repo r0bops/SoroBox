@@ -1033,6 +1033,8 @@ New workflow commands:
       digest and exits 2; any manifest, lockfile or toolchain change requires
       a fresh approval. --register pins a new version only when bytes change
       and never moves current/baseline pointers automatically.
+  sorobox history compare-archive <reference.json> <ledger> <contract>
+      Compare all recorded keys with a pinned archive at one ledger.
   sorobox test [--offline] [--suite <id|path>] [--case <key>] [--root <dir>]
                [--baseline <report.json>] [--format text|json|junit] [--out <file>]
       Run a pinned suite through the private engine and apply the manifest

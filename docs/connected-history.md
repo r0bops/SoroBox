@@ -55,3 +55,7 @@ The server fetches only the configured index and a numeric sibling file. It refu
 After building the backend and setting up the private worker, run `node ops/history-worker-smoke.mjs --recent`. For a completely offline check, pass two distinct Reflector history JSON filenames in place of `--recent`. The script uses a temporary project, checks both worker clocks, calls `decimals()`, verifies zero upstream attempts and zero misses, then removes the project.
 
 Signed checkpoint verification is separate. Run `node ops/replay-state-smoke.mjs` to exercise startup calls, storage changes, credit authorization, XLM balances and TTL replays. Signed restores create fresh test identities, remap address-typed state and verify balances. If an identity is embedded in opaque bytes or a composite map key, recreate the state from the original scenario.
+
+## Verify an archive against an independent recording
+
+Configure the pinned HTTPS manifest as above. Use an independently obtained recording containing the same contract and height. Run `node dist/cli/main.js history compare-archive reference.json 6357630 CONTRACT_ID` with your actual height and contract ID. SoroBox checks the header, every supplied value or absence, modification ledger and expiry. A mismatch returns a nonzero status. Additional provider keys are counted separately. Agreement covers only the supplied keys at the selected height. A frozen checkpoint embeds the verified history dataset and rebuilds its offline index during restore.
