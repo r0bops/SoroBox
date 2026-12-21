@@ -199,27 +199,41 @@ jobs:
       - run: npm run build
       - run: npm run desktop:install
       - name: Install desktop runtime dependencies
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2 squashfs-tools imagemagick binutils zip unzip
       - uses: ./.github/actions/setup-worker
         if: github.event_name == 'workflow_dispatch' && inputs.approve_release == true
       - run: npm run fixtures:compatibility
         if: github.event_name == 'workflow_dispatch' && inputs.approve_release == true
-      - run: node ops/package-desktop.mjs --channel ${{ inputs.approve_release && 'stable' || 'beta' }}
+      - name: Build Linux and Windows packages
+        env:
+          IMAGEMAGICK: convert
+        run: node ops/package-desktop.mjs --platform all ${{ inputs.approve_release && '--channel stable' || '--workspace-only' }}
       - name: Packaged bundle smoke outside the source tree
         run: |
-          TMPDIR="$RUNNER_TEMP" xvfb-run -a node ops/desktop-package-smoke.mjs artifacts/desktop/SoroBox-*-linux-x64.tar.gz
+          TMPDIR="$RUNNER_TEMP" xvfb-run -a node ops/desktop-package-smoke.mjs artifacts/desktop/SoroBox-*-linux-x64*.tar.gz
+          cd artifacts/desktop
+          for file in *.sha256; do sha256sum -c "$file"; done
+          unzip -tq SoroBox-*-win32-x64*.zip
       - uses: actions/upload-artifact@v4
         with:
           name: sorobox-linux-package
           path: |
-            artifacts/desktop/SoroBox-*-linux-x64.tar.gz
-            artifacts/desktop/SoroBox-*-linux-x64.tar.gz.sha256
-            artifacts/desktop/SoroBox-*-linux-x64/release.json
+            artifacts/desktop/SoroBox-*-linux-x64*.tar.gz*
+            artifacts/desktop/SoroBox-*-linux-x64*.AppImage*
+            artifacts/desktop/SoroBox-*-linux-x64*/release.json
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sorobox-windows-package
+          path: |
+            artifacts/desktop/SoroBox-*-win32-x64*-Setup.exe*
+            artifacts/desktop/SoroBox-*-win32-x64*.zip*
           retention-days: 7
 
   windows-launcher:
+    needs: desktop-package
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
@@ -228,10 +242,15 @@ jobs:
         with:
           node-version: 24.16.0
       - run: node --test desktop/backend.test.mjs
-      - name: Record native Windows/WSL2 gate
+      - uses: actions/download-artifact@v4
+        with:
+          name: sorobox-windows-package
+          path: artifacts/desktop
+      - name: Verify installed Windows workspace and persisted profile
         shell: pwsh
         run: |
-          Write-Host "SKIPPED: installed native Windows packaging and WSL2 execution require a Windows 11 + WSL2 + Docker Desktop runner and a verified Windows Electron runtime zip. Launcher argument and IPC unit tests ran above; see desktop/WINDOWS-TESTING.md."
+          $setup = Get-Item artifacts/desktop/*-Setup.exe
+          ./desktop/windows-test.ps1 -Installer $setup.FullName
 
   read-only-testnet-smoke:
     if: github.event_name == 'workflow_dispatch' && inputs.run_testnet_smoke == true

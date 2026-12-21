@@ -425,3 +425,78 @@ test(
     assert.equal((await finished)[0], 0);
   },
 );
+
+test('packaged launchers use bundled Node for Linux, native Windows and optional WSL2', () => {
+  const root = 'C:\\Users\\Test User\\Local & Private\\SoroBox';
+  assert.equal(backend('linux', {}, '/my app', true).command, '/my app/runtime/node');
+  assert.deepEqual(backend('win32', {}, root, true), {
+    command: root + '\\runtime\\node.exe', args: ['desktop/server.mjs'], cwd: root,
+  });
+  const wsl = { SOROBOX_USE_WSL: '1', SOROBOX_WSL_DISTRO: 'Ubuntu' };
+  assert.deepEqual(backend('win32', wsl, root, true).args,
+    ['--distribution', 'Ubuntu', '--cd', root, '--exec', './runtime/node', 'desktop/server.mjs']);
+  assert.throws(() => backend('win32', wsl, 'relative', true), /local Windows drive/);
+  assert.throws(() => backend('win32', { ...wsl, SOROBOX_WSL_DISTRO: '--bad' }, root, true), /distribution/);
+});
+
+test('native Windows diagnostics keep the Linux binary out of worker readiness', async () => {
+  const { collectDiagnostics } = require('./diagnostics.cjs');
+  const dir = await mkdtemp(join(tmpdir(), 'sorobox-win-diag-'));
+  try {
+    const report = await collectDiagnostics({
+      root: resolve(import.meta.dirname, '..'),
+      dataDir: dir,
+      platform: 'win32',
+      portOwnedByBackend: true,
+      skipCommands: true,
+      env: { HOME: dir, SOROBOX_PLAYGROUND_FORK_BIN: process.execPath },
+    });
+    const worker = report.checks.find((check) => check.id === 'worker-build');
+    assert.equal(report.offlineWorkspace, true);
+    assert.equal(report.workersAvailable, false);
+    assert.equal(worker.status, 'warn');
+    assert.match(worker.repair, /WSL2/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('Linux installer verifies upgrades, rolls back and preserves workspace data',
+  { skip: process.platform !== 'linux' }, async () => {
+    const { cp, mkdir, writeFile } = await import('node:fs/promises');
+    const { execFileSync } = await import('node:child_process');
+    const dir = await mkdtemp(join(tmpdir(), 'sorobox installer '));
+    const src = join(dir, 'release');
+    const data = join(dir, 'user data');
+    const workspace = join(data, 'sorobox/workspace');
+    const launcher = join(dir, '.local/bin/sorobox-desktop');
+    const run = (path) => execFileSync(join(src, path), [], {
+      env: { ...process.env, HOME: dir, XDG_DATA_HOME: data }, stdio: 'pipe',
+    });
+    try {
+      await cp(join(import.meta.dirname, 'packaging'), src, { recursive: true });
+      await mkdir(workspace, { recursive: true });
+      await writeFile(join(workspace, 'keep'), 'saved');
+      await writeFile(join(src, 'release.json'), '{}');
+      const prepare = async (version) => {
+        await writeFile(join(src, 'sorobox-desktop'), version);
+        const sums = execFileSync('sha256sum', ['sorobox-desktop', 'release.json'], { cwd: src });
+        await writeFile(join(src, 'SHA256SUMS'), sums);
+      };
+      await prepare('first');
+      run('install.sh');
+      await writeFile(join(src, 'sorobox-desktop'), 'corrupt');
+      assert.throws(() => run('install.sh'));
+      assert.equal(await readFile(launcher, 'utf8'), 'first');
+      await prepare('second');
+      run('install.sh');
+      assert.equal(await readFile(launcher, 'utf8'), 'second');
+      run('rollback.sh');
+      assert.equal(await readFile(launcher, 'utf8'), 'first');
+      run('uninstall.sh');
+      assert.equal(existsSync(launcher), false);
+      assert.equal(await readFile(join(workspace, 'keep'), 'utf8'), 'saved');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
