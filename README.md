@@ -154,6 +154,18 @@ The repository workflow separates worker-free pull request checks from Docker ru
 | A fixture can execute offline | Run the [CLI fixture replay](#cli-and-ci). Inspect its transport evidence for zero upstream attempts. |
 | The worker accepts the pinned interfaces and exercises supported signed flows | Prepare the pinned inputs with `npm run fixtures:compatibility`, then run `npm run test:compatibility -- --inspect` for interfaces or `npm run test:compatibility -- --id 07d,07e` for the signed wallet cases. |
 
+### Reproduce a private run
+
+In **Test suites → Open offline example**, keep **Offline replay** selected and choose **Run all**. SoroBox opens a separate project with five recorded deposit cases. No public RPC is needed once Docker and the private worker images are available. In **Integrations → Offline fixtures**, choose **Step through** to save a mid-run checkpoint. A saved frozen branch includes its source and resumes without live reads.
+
+For a second execution engine on Linux x64, use **Environments → Standalone check** or run the following commands from a prepared checkout. The [Stellar Quickstart](https://github.com/stellar/quickstart) image runs in local mode with no Docker network, exposed ports or host mounts. SoroBox checks unsigned transaction rejection, uses a temporary signer and removes the container. This mode supports one call on a fresh deployment with no constructor arguments. Pass signed 32-bit arguments as `i32:N` or other Soroban values as `xdr:BASE64`. Omit `--apply` to simulate only after deployment.
+
+```sh
+docker pull stellar/quickstart@sha256:f8dd0c79f27b65a943e4038d4749189a2d28b11fbc573f0fd3b7cb44d81bf6c9
+npm run test:standalone
+npm run sorobox -- standalone artifacts/testing-rounds/01-Stellar-arithmetic/01a*.wasm add i32:2 i32:3 --apply
+```
+
 ### Development checks
 
 ```sh

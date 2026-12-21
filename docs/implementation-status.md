@@ -1,6 +1,23 @@
 # Implementation status
 
-Last updated: 20 December 2026. Base revision: `46d29cb`. All work in this file is local and uncommitted for review.
+Updated 20 December 2026. The [published unsigned beta](https://github.com/r0bops/SoroBox/releases/tag/v0.1.0-beta.1) is based on `5ea70ee`. The changes below are local follow-up work.
+
+## Release follow-up
+
+- The [hosted run](https://github.com/r0bops/SoroBox/actions/runs/50708503683) stopped during Stellar CLI compilation in two jobs. Worker setup now installs D-Bus development files and prepares digest-verified examples before tests. A disposable checkout passed the documented source setup. Verify the new workflow on GitHub after the next authorized push.
+- The full Protocol 30 matrix accepted 27 WASMs and supported 275 ordinary signatures. Execution had 406 passes, 39 expected rejections, zero failures, zero skipped checks and one budget block (01c). Matching archived code is restored only after a definitive local upload rejection and the bytes are read back before retrying. Other archived keys retain their expiry.
+- Live, offline and restored workers now report actual read transport. The signed checkpoint smoke resumed after a private write. The history smoke restored Reflector at ledgers 6359224 and 6359226 with zero upstream attempts. See [history verification](connected-history.md).
+- **Test suites → Open offline example** creates a separate project with five bundled captures. Run `node ops/offline-starter.mjs` to replay them offline. Live rent previews cover extension and restoration, including WASM memory cost. Private overlay edits do not debit fees or simulate all reserve checks.
+- **Environments → Standalone check** and `sorobox standalone` support one-shot Quickstart calls on Linux x64. The pinned Protocol 30 image passed startup, isolation, funding, unsigned rejection, signed deployment, simulation, application and teardown. Full session recipes and replay still use Fork. Run `npm run test:standalone` with the pinned image.
+- Trustless Work details can read a deployed testnet interface and show code identity. Public signing remains disabled. Desktop verification and release key setup are described in [desktop updates](desktop.md#local-update-verification).
+
+### Local verification
+
+- TypeScript and production builds passed, along with 188 backend tests and 11 desktop tests. The full Playwright run passed 74 tests. Focused reruns covered the new Quickstart and offline examples and the hosted web changes.
+- All four local x64 packages passed checksum verification. The Linux archive and AppImage passed installation and profile recovery checks. A disposable signing key verified the update and rollback path. The Windows installer passed install, reinstall and uninstall under Wine. Native Windows 11 with WSL2 and a separate clean Linux host still need testing.
+- The packaged Linux worker passed deploy, simulate, apply, readback and cleanup with `SOROBOX_RELAY_TRANSPORT=host`. The Docker relay timed out reading `getLatestLedger` on this host. Use the [desktop troubleshooting guide](desktop.md) if your local Docker network cannot reach testnet.
+
+The earlier milestone tables below record historical results. This section supersedes their release and compatibility status.
 
 Status values: `pending`, `in progress`, `verified`, `partial`, `blocked`.
 "Verified" means implemented and exercised by an automated or live local run recorded under Evidence; platform credentials, public writes and native Windows execution are never treated as verified when they were not actually run.
@@ -20,7 +37,7 @@ These results supersede the dated baseline and the original blocker list below. 
 | Debugging and regression | The Inspector displays nested calls where the host provides evidence. The suite UI exercises checkpoint isolation, offline build comparison and regression recommendations. Uncached reads on a live checkpoint can change. Use paired offline inputs for a frozen comparison. |
 | History | The [history reader](connected-history.md) replayed Reflector at 6357630 and 6357643 offline. Within the last 32 ledgers, rewind requires complete supported preimages. Older data needs a supplied recording or operator-pinned index. The archive adapter has automated provider tests. No live operator archive was supplied. |
 
-The original host budget still applies to 01c Fibonacci. Public Trustless Work signing stays disabled. Standalone Quickstart, hosted CI, independent user timing and desktop release qualification are separate from these browser checks.
+The original host budget still applies to 01c Fibonacci. Public Trustless Work signing stays disabled. Hosted CI revalidation, independent user timing and native desktop acceptance remain separate checks.
 
 ### Local verification results
 

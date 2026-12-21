@@ -75,16 +75,12 @@ Additional local work is tracked per numbered item in
   `docs/cli-workflow.md` and `docs/migration-recovery.md` document commands,
   policy, compatibility, backups and recovery. The hosted CI workflow run has
   not been verified from this checkout.
-- Remaining gates stay explicit and open: 01c Fibonacci normal host budget
-  blocked; 07d/07e host-enforced wallet/multisig positive paths blocked on the
-  pinned source-signature Fork; TTL expiry/archival/restoration metadata-only on
-  the pinned Fork; connected archival provider not qualified (local archive
-  adapter only); standalone Quickstart image unqualified; public Trustless Work
-  testnet lifecycle disabled and requiring fresh explicit approval per
-  signing/submission plus dedicated identities/credentials; native Windows 11/
-  WSL2 install/update untested; production signing/publication absent. Linux
-  AppImage and archive tests passed locally. Hosted CI is unverified and
-  the newcomer five-minute timing participant gate remains open.
-- No completed gate was obtained by raising default limits, changing pinned
-  fixtures, or treating trusted-local role checks as cryptographic wallet
-  verification. Nothing was committed, pushed or published.
+- The patched Fork passes the 07d/07e wallet examples, expiry, archival and
+  explicit restoration. The normal host budget still blocks 01c Fibonacci.
+  Linux x64 Quickstart supports isolated one-shot checks. Fork runs full scenarios.
+  See the [verification notes](implementation-status.md#release-follow-up).
+- Remaining checks include an independent historical archive, native Windows 11
+  with WSL2, a separate clean Linux host, production signing, hosted CI and an
+  observed five-minute onboarding session. Public Trustless Work transactions
+  remain disabled and require dedicated identities and explicit approval for
+  each signing and submission.

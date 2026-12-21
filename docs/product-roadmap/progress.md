@@ -1,9 +1,13 @@
 # SoroBox product roadmap progress
 
-Owner: local implementation session · Finished 2026-12-20 · Base commit `46d29cbc27837e3596956bfbcfd5591d7681ed73` (pre-existing tracked and untracked work preserved).
+Original milestone log · 2026-12-20 · Base commit `46d29cbc27837e3596956bfbcfd5591d7681ed73` (pre-existing tracked and untracked work preserved).
 
 Status values: `pending`, `in progress`, `partial`, `blocked`, `verified`.
 "Verified" means an automated or live local run whose command and output path are recorded below. External gates stay open until independently exercised; nothing in this file claims a public write, native Windows execution, hosted CI run, production signing, a production archive service or network fee settlement.
+
+## Current release status
+
+See the [release follow-up](../implementation-status.md#release-follow-up) for post-beta verification. This supersedes the historical milestone ledger below.
 
 ## Browser follow-up
 
@@ -84,15 +88,15 @@ The updated Protocol 30 worker adds these capabilities beyond the earlier milest
 
 | Gate | Status | Evidence / prerequisite | Next action |
 | --- | --- | --- | --- |
-| G1 01c Fibonacci normal budget | blocked | Real Fork host returns `Error(Budget, ExceededLimit)` at normal limits; focused compatibility BLOCKED 3 includes 01c. | Qualify a supported host/protocol fix or document upstream limit; never raise defaults or substitute output. |
+| G1 Fibonacci normal budget | blocked | Only 01c exceeds the host budget in the current full matrix. | Keep actual limits and report the host error. |
 | G2 07d/07e verified wallet/multisig admission | verified | Both pinned contracts reject invalid credentials and accept a signed transfer with a nested host callback. | Recheck using the wallet compatibility cases after rebuilding the patched worker. |
 | G3 TTL expiry/extension/archival/restoration | verified | The patched worker enforces private expiry and manual restoration. Live previews estimate extension rent for data and instance entries. | Network fees are not debited. |
 | G4 Connected archival history provider | partial | Live testnet rewind and offline execution verified. The pinned HTTPS manifest adapter passed local provider tests. | Qualify a real operator archive with independently reviewed data for deeper history. |
-| G5 Standalone Quickstart qualification | blocked | No approved pinned image digest evaluated; all operations refuse with `STANDALONE_UNQUALIFIED`; UI/backend list displays disabled reason. | Provide approved immutable digest, run isolated parity/startup/teardown/signature-enforcement qualification. |
+| G5 Standalone Quickstart qualification | partial | Pinned Linux x64 Protocol 30 image passed isolated signed and unsigned checks, deployment, simulation, apply and teardown. | Use standalone checks for one call. Multi-step environments still require Fork. |
 | G6 Trustless Work public testnet lifecycle | blocked | No credentials, dedicated funded identities, current API/deployed ABI revalidation, or fresh explicit approval per public signing/submission. No public write was made; public flows disabled by default in UI/collection. | Complete read-only prerequisite checklist; obtain fresh explicit user approval for each signing and submission; persist intended hash before send, reconcile unknown outcomes; decode/validate intent before signing. Local fixture success cannot close this gate. |
 | G7 Native Windows 11 + WSL2 install/update/uninstall | pending | The Windows installer, packaged backend and tools ran under Wine. Native workspace CI and a WSL2 acceptance checklist are included. | Run [Windows checks](../../desktop/WINDOWS-TESTING.md) with a Linux Docker engine. |
-| G8 Production signing and publication | blocked | No protected release key, release environment or publication authorization; only isolated test-trust-root update smoke and unsigned Linux archive exist; nothing tagged/published. | Maintainer authorization + protected signing/provenance process; publish as a separate authorized operation. |
-| G9 Hosted CI workflow run | blocked | Workflow updated and YAML-validated locally only; no GitHub Actions run from this checkout. | Trigger on a maintainer-authorized branch/PR; collect sanitized hosted evidence separately from local workflow validation. |
+| G8 Production signing and publication | partial | The unsigned beta is public. Desktop update verification uses bundled publisher keys and requires explicit installation. | Configure protected signing and native publisher credentials, then test signed installers before a stable release. |
+| G9 Hosted CI workflow run | partial | The [beta CI run](https://github.com/r0bops/SoroBox/actions/runs/50708503683) failed on missing D-Bus development files. Local clean setup now passes. | Verify both revised jobs on the next authorized push. |
 | G10 Newcomer five-minute timing participant | blocked | Automated local timing recorded 3 fresh attempts (7953/6978/6456 ms, mean 7129 ms) on prepared machine; no observed newcomer session possible here. | Recruit one newcomer on prepared machine with consent, record elapsed time and blockers separately. |
 | G11 Linux AppImage and clean-machine rehearsal | partial | AppImage launch and restore passed on Linux x64. Temporary installation, rollback and profile-preserving removal passed. | Repeat on a separate clean machine. |
 

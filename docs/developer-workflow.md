@@ -124,11 +124,11 @@ See the [desktop development guide](desktop.md) for the isolated app profile and
    01c Fibonacci exceeds the normal host budget. The patched private worker supports
    two-of-two and weighted admission, the two pinned wallet examples and TTL restoration.
    Read the [history guide](connected-history.md) for recent retrieval limits and
-   how to pin a trusted archive for older data. Standalone
-   Quickstart is unqualified; public Trustless Work lifecycle is disabled and
-   requires fresh explicit approval per signing/submission plus dedicated
-   identities/credentials; native Windows 11/WSL2 install/update is untested;
-   production signing/publication is absent. The [Linux packages](desktop.md)
-   passed local checks. Hosted CI is unverified and the newcomer
-   five-minute timing participant gate remains open. See
+   how to pin a trusted archive for older data. For one-shot calls on Linux x64, use
+   **Environments → Standalone check** with the pinned Quickstart image.
+   Full session replay uses Fork. Public Trustless Work writes remain disabled.
+   They require dedicated credentials and approval for every signing and submission.
+   The [Linux packages](desktop.md) passed local checks. Native Windows 11 with
+   WSL2, an independent Linux installation, production signing, hosted CI and
+   an observed five-minute onboarding session still need verification. See
    `docs/implementation-status.md` and [migration and recovery](migration-recovery.md).
