@@ -1,5 +1,16 @@
 import { importTestnet } from './testnet-import.js';
 import { loadExamples } from './example-loader.js';
+import { captureHeight, prepareHeight } from './history-worker.js';
+import { archiveIndex, captureRecent, loadArchive, recentWindow } from './history-connected.js';
+import { inspectFixture, parseFixture } from './fixture.js';
+import { replayCapabilityMatrix, checkRequirements } from './capabilities.js';
+import { loadBundledCollection } from './collections.js';
+import { examplePaths } from './example-catalog.js';
+import { readFile } from 'node:fs/promises';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { checkReadiness } from './readiness.js';
 import { localHeaders, localRequest } from './local-api.js';
 import type { Lab } from './lab.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -231,6 +242,15 @@ export function playgroundMiddleware(
     if (path === projectPath || path.startsWith(projectPath + '/')) {
       if (!projects || !scope || !lab) return sendError(res, unavailableError());
       try {
+        const deleteMatch = /^\/api\/playground\/projects\/([a-f0-9-]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.exec(path);
+        if (req.method === 'DELETE' && deleteMatch) {
+          if (!originAllowed(req) || headerText(req, 'x-sorobox-session') !== lab.csrf) {
+            req.resume();
+            throw new PlaygroundError('FORBIDDEN', 403, 'Invalid project removal request.', 'Reload the playground.');
+          }
+          await projects.removeEmpty(deleteMatch[1]!);
+          return sendJson(res, 200, { removed: true });
+        }
         if (
           req.method === 'GET' &&
           (path === projectPath + '/export' || path === projectPath + '/export-with-reports')
@@ -271,6 +291,325 @@ export function playgroundMiddleware(
             'Could not restore this project. Check the file and local storage.',
             'Open a valid SoroBox project file.',
           ),
+        );
+      }
+    }
+    if (path === PREFIX + '/fixtures') {
+      if (!lab || !service) return sendError(res, unavailableError());
+      if (req.method === 'GET') {
+        if (req.headers.host !== expectedHost(req)) {
+          req.resume();
+          return sendError(res, new PlaygroundError('FORBIDDEN', 403, 'The local host did not match.', 'Reload the playground.'));
+        }
+        return sendJson(res, 200, { fixtures: lab.snapshot().fixtures ?? [] });
+      }
+      if (
+        req.method !== 'POST' ||
+        !originAllowed(req) ||
+        headerText(req, 'x-sorobox-session') !== lab.csrf ||
+        req.headers['content-type'] !== 'application/json'
+      ) {
+        req.resume();
+        return sendError(res, new PlaygroundError('FORBIDDEN', 403, 'Invalid fixture request.', 'Reload the playground.'));
+      }
+      try {
+        const raw = await readBoundedBody(req, PROJECT_LIMIT);
+        let data: unknown;
+        try {
+          data = JSON.parse(raw.toString('utf8'));
+        } catch {
+          throw new PlaygroundError('BAD_REQUEST', 400, 'Invalid JSON.', 'Review the fixture file.');
+        }
+        if (!data || typeof data !== 'object' || Array.isArray(data))
+          throw new PlaygroundError('BAD_REQUEST', 400, 'Expected an action object.', 'Use the fixture controls.');
+        const action = String((data as Record<string, unknown>).action ?? '');
+        if (['captureHeight','startHeight','recentWindow','captureRecent','archiveIndex','loadArchive'].includes(action)) {
+          const request = data as {contract:string;dataset:unknown;ledger:number;environmentId:string;keys?:string[]};
+          try {
+            if (action === 'recentWindow') return sendJson(res, 200, await recentWindow());
+            if (action === 'archiveIndex') return sendJson(res, 200, { heights: (await archiveIndex()).map(pin => pin.sequence) });
+            if (action === 'captureRecent') return sendJson(res, 200, {
+              dataset: await captureRecent(request.contract, request.keys, request.ledger),
+            });
+            if (action === 'loadArchive') return sendJson(res, 200, {
+              dataset: await loadArchive(request.ledger, request.contract),
+            });
+            if (action === 'captureHeight') return sendJson(res,200,{dataset:await captureHeight(request.contract,request.keys)});
+            const height = prepareHeight(request.dataset,request.ledger,request.contract);
+            return sendJson(res,200,await lab.startHeight(height,request.environmentId));
+          } catch(error){
+            if(error instanceof PlaygroundError) throw error;
+            throw new PlaygroundError('INVALID_HISTORY',422,
+              action === 'archiveIndex' || action === 'loadArchive' ? 'Could not read the pinned archive. Verify the server configuration and dataset.' :
+              action !== 'startHeight' ? 'Could not capture the current testnet height. Check the address, ledger keys and RPC access.' :
+                'The archived executable or header is invalid. Check the history dataset and selected height.',
+              'Choose a validated SoroBox history file.');
+          }
+        }
+        if (action === 'importFixture' || action === 'validateFixture') {
+          const fixture = parseFixture((data as Record<string, unknown>).fixture);
+          const inspection = inspectFixture(fixture);
+          if (action === 'validateFixture') {
+            const signed = !!fixture.setup.environment.signed;
+            const requirements = checkRequirements(replayCapabilityMatrix(fixture.setup.environment), [
+              ...(fixture.requiredCapabilities ?? []),
+              ...(fixture.scenario.requiredCapabilities ?? []),
+              'state.captured-offline',
+            ]);
+            return sendJson(res, 200, {
+              inspection,
+              compatibility: {
+                supported: requirements.supported,
+                reasons: requirements.reasons,
+                signerRebindRequired: signed,
+              },
+            });
+          }
+          for (const artifact of fixture.artifacts) {
+            const result = await service.saveArtifact(
+              Buffer.from(artifact.wasmBase64, 'base64'),
+              artifact.fileName,
+            );
+            if (result.artifact.sha256 !== artifact.sha256)
+              throw new PlaygroundError(
+                'INVALID_ARTIFACT',
+                422,
+                'Fixture artifact bytes did not match its declared digest.',
+                'Recapture the fixture from a trusted source.',
+              );
+          }
+          const saved = lab.saveFixture(fixture);
+          return sendJson(res, 200, {
+            fixture: saved.fixture,
+            summary: saved.summary,
+            inspection,
+          });
+        }
+        if (action === 'replayFixture') {
+          const requestId = (data as Record<string, unknown>).requestId;
+          if (typeof requestId !== 'string' || !/^[\da-f-]{36}$/.test(requestId))
+            throw new PlaygroundError('BAD_REQUEST', 400, 'Missing request ID.', 'Retry the replay.');
+          const fixture = parseFixture((data as Record<string, unknown>).fixture);
+          for (const artifact of fixture.artifacts) {
+            try {
+              const stored = service.store.getArtifact('art_' + artifact.sha256);
+              if (!stored.storedBytesVerified)
+                throw new Error('unverified');
+            } catch {
+              await service.saveArtifact(Buffer.from(artifact.wasmBase64, 'base64'), artifact.fileName);
+            }
+          }
+          const result = await lab.command({
+            action: 'replayFixture',
+            requestId,
+            id: fixture.id,
+            fixture,
+            rebind: (data as Record<string, unknown>).rebind === true,
+          });
+          return sendJson(res, 200, result);
+        }
+        throw new PlaygroundError('BAD_REQUEST', 400, 'Unsupported fixture action.', 'Use importFixture, validateFixture or replayFixture.');
+      } catch (error) {
+        if (error instanceof PlaygroundError) return sendError(res, error);
+        console.error('Fixture action failed', error instanceof Error ? error.name : 'Unknown failure');
+        return sendError(
+          res,
+          new PlaygroundError(
+            'FIXTURE_ERROR',
+            500,
+            'Unable to complete the fixture operation.',
+            'Check the local storage and server log, then retry.',
+          ),
+        );
+      }
+    }
+    if (path === PREFIX + '/readiness') {
+      if (req.method !== 'GET') {
+        req.resume();
+        return sendError(
+          res,
+          new PlaygroundError('METHOD_NOT_ALLOWED', 405, 'This readiness route only supports GET.', 'Retry with GET.', {}),
+          { Allow: 'GET' },
+        );
+      }
+      if (req.headers.host !== expectedHost(req)) {
+        req.resume();
+        return sendError(res, new PlaygroundError('FORBIDDEN', 403, 'The local host did not match.', 'Open the playground through its loopback address.'));
+      }
+      try {
+        return sendJson(res, 200, checkReadiness({ rootDir: process.cwd() }));
+      } catch {
+        return sendError(
+          res,
+          new PlaygroundError('READINESS_FAILED', 503, 'Readiness checks could not run.', 'Retry or use Draft scenario without a worker.'),
+        );
+      }
+    }
+    if (path === PREFIX + '/examples') {
+      if (req.method !== 'GET') {
+        req.resume();
+        return sendError(
+          res,
+          new PlaygroundError('METHOD_NOT_ALLOWED', 405, 'This route only supports GET.', 'Retry with GET.'),
+          { Allow: 'GET' },
+        );
+      }
+      if (req.headers.host !== expectedHost(req)) {
+        req.resume();
+        return sendError(res, new PlaygroundError('FORBIDDEN', 403, 'The local host did not match.', 'Reload the playground.'));
+      }
+      try {
+        return sendJson(res, 200, {
+          examples: [...examplePaths.entries()].map(([digest, path]) => {
+            const absolute = resolve(path);
+            if (!existsSync(absolute))
+              return {
+                digest,
+                path,
+                available: false,
+                reason:
+                  path.startsWith('contracts/')
+                    ? 'Restore the pinned contracts/wasm files from this checkout.'
+                    : path.startsWith('artifacts/checkpoint1/')
+                      ? 'Run npm run setup.'
+                      : 'Run npm run fixtures:compatibility.',
+              };
+            try {
+              const stat = lstatSync(absolute);
+              if (!stat.isFile() || stat.isSymbolicLink())
+                return { digest, path, available: false, reason: 'Pinned example path is not a regular file.' };
+              const bytes = readFileSync(absolute);
+              if (createHash('sha256').update(bytes).digest('hex') !== digest)
+                return { digest, path, available: false, reason: 'Pinned example digest does not match expected bytes.' };
+              return { digest, path, available: true };
+            } catch {
+              return { digest, path, available: false, reason: 'Pinned example could not be read.' };
+            }
+          }),
+        });
+      } catch {
+        return sendError(
+          res,
+          new PlaygroundError('EXAMPLES_FAILED', 503, 'Bundled example availability could not be checked.', 'Retry or restore pinned artifacts.'),
+        );
+      }
+    }
+    if (path === PREFIX + '/suites') {
+      if (!lab || !service) return sendError(res, unavailableError());
+      if (req.headers.host !== expectedHost(req)) {
+        req.resume();
+        return sendError(res, new PlaygroundError('FORBIDDEN', 403, 'The local host did not match.', 'Reload the playground.'));
+      }
+      if (req.method === 'GET')
+        return sendJson(res, 200, { suites: lab.snapshot().suites ?? [], jobs: lab.snapshot().suiteJobs ?? [] });
+      if (
+        req.method !== 'POST' ||
+        !originAllowed(req) ||
+        headerText(req, 'x-sorobox-session') !== lab.csrf ||
+        req.headers['content-type'] !== 'application/json'
+      ) {
+        req.resume();
+        return sendError(res, new PlaygroundError('FORBIDDEN', 403, 'Invalid suite request.', 'Reload the playground.'));
+      }
+      try {
+        const raw = await readBoundedBody(req, 1024 * 1024);
+        let data: unknown;
+        try {
+          data = JSON.parse(raw.toString('utf8'));
+        } catch {
+          throw new PlaygroundError('BAD_REQUEST', 400, 'Invalid JSON.', 'Review the suite file.');
+        }
+        if (!data || typeof data !== 'object' || Array.isArray(data))
+          throw new PlaygroundError('BAD_REQUEST', 400, 'Expected an action object.', 'Use the suite controls.');
+        const payload = data as Record<string, unknown>;
+        if (payload.action === 'validateSuite')
+          return sendJson(res, 200, lab.validateSuiteDefinition(payload.suite ?? payload.raw ?? payload.text));
+        if (payload.action === 'saveSuite') {
+          const saved = lab.saveSuite(payload.suite ?? payload.raw ?? payload.text);
+          return sendJson(res, 200, { ...saved, suites: lab.snapshot().suites ?? [] });
+        }
+        throw new PlaygroundError('BAD_REQUEST', 400, 'Unsupported suite action.', 'Use validateSuite or saveSuite.');
+      } catch (error) {
+        if (error instanceof PlaygroundError) return sendError(res, error);
+        return sendError(
+          res,
+          new PlaygroundError('SUITE_ERROR', 500, 'Unable to complete the suite operation.', 'Check the suite definition and retry.'),
+        );
+      }
+    }
+    if (path === PREFIX + '/bundles') {
+      if (!lab || !service) return sendError(res, unavailableError());
+      if (req.headers.host !== expectedHost(req)) {
+        req.resume();
+        return sendError(res, new PlaygroundError('FORBIDDEN', 403, 'The local host did not match.', 'Reload the playground.'));
+      }
+      if (req.method === 'GET')
+        return sendJson(res, 200, await lab.command({ action: 'listBundles', requestId: randomUUID() }));
+      if (
+        req.method !== 'POST' ||
+        !originAllowed(req) ||
+        headerText(req, 'x-sorobox-session') !== lab.csrf ||
+        req.headers['content-type'] !== 'application/json'
+      ) {
+        req.resume();
+        return sendError(res, new PlaygroundError('FORBIDDEN', 403, 'Invalid bundle request.', 'Reload the playground.'));
+      }
+      try {
+        const raw = await readBoundedBody(req, 32 * 1024 * 1024);
+        let data: unknown;
+        try {
+          data = JSON.parse(raw.toString('utf8'));
+        } catch {
+          throw new PlaygroundError('BAD_REQUEST', 400, 'Invalid JSON.', 'Review the bundle file.');
+        }
+        if (!data || typeof data !== 'object' || Array.isArray(data))
+          throw new PlaygroundError('BAD_REQUEST', 400, 'Expected an action object.', 'Use the debug bundle controls.');
+        const payload = data as Record<string, unknown>;
+        const action = String(payload.action ?? '');
+        if (action === 'previewBundle' || action === 'previewDebugBundle')
+          return sendJson(res, 200, lab.previewDebugBundle(payload.bundle));
+        if (action === 'importBundle' || action === 'importDebugBundle')
+          return sendJson(res, 200, await lab.importDebugBundle(payload.bundle));
+        if (action === 'replayBundle' || action === 'replayDebugBundle') {
+          if (typeof payload.bundleId !== 'string')
+            throw new PlaygroundError('BAD_REQUEST', 400, 'Choose an imported bundle.', 'Select a bundle from this project.');
+          return sendJson(
+            res,
+            200,
+            await lab.replayDebugBundle(payload.bundleId, { rebindSigners: payload.rebindSigners === true }),
+          );
+        }
+        if (action === 'branchBundle') {
+          if (typeof payload.bundleId !== 'string')
+            throw new PlaygroundError('BAD_REQUEST', 400, 'Choose an imported bundle.', 'Select a bundle from this project.');
+          return sendJson(
+            res,
+            200,
+            lab.branchDebugBundle(payload.bundleId, { name: payload.name, stepEdits: payload.stepEdits }),
+          );
+        }
+        if (action === 'exportBundle' || action === 'exportDebugBundle')
+          return sendJson(
+            res,
+            200,
+            lab.exportDebugBundle({
+              runId: payload.runId ?? payload.id,
+              fixtureId: payload.fixtureId,
+              mode: payload.mode,
+              name: payload.name,
+              suiteId: payload.suiteId,
+              suiteRevision: payload.suiteRevision,
+              suiteKey: payload.suiteKey,
+              statePredicates: payload.statePredicates,
+              includeDependencies: payload.includeDependencies,
+            }),
+          );
+        throw new PlaygroundError('BAD_REQUEST', 400, 'Unsupported bundle action.', 'Use previewBundle, importBundle, replayBundle, branchBundle or exportBundle.');
+      } catch (error) {
+        if (error instanceof PlaygroundError) return sendError(res, error);
+        return sendError(
+          res,
+          new PlaygroundError('BUNDLE_ERROR', 500, 'Unable to complete the bundle operation.', 'Check the bundle file and retry.'),
         );
       }
     }
@@ -364,6 +703,79 @@ export function playgroundMiddleware(
         if ('action' in data && data.action === 'loadExamples') {
           await loadExamples(service, 'digests' in data ? data.digests : undefined);
           return sendJson(res, 200, {});
+        }
+        if ('action' in data && data.action === 'installBundledCollection') {
+          const id = 'collectionId' in data && typeof data.collectionId === 'string' ? data.collectionId : '';
+          const collection = loadBundledCollection(id);
+          for (const artifact of collection.artifacts) {
+            const stored = (() => {
+              try {
+                return service.store.getArtifact('art_' + artifact.sha256);
+              } catch {
+                return undefined;
+              }
+            })();
+            if (stored?.storedBytesVerified) continue;
+            const path = examplePaths.get(artifact.sha256);
+            if (!path) {
+              throw new PlaygroundError(
+                'MISSING_DEPENDENCY',
+                422,
+                `Pinned artifact ${artifact.fileName} is not available in the trusted catalog.`,
+                'Run npm run setup or fixtures:compatibility to prepare pinned artifacts, then retry.',
+              );
+            }
+            const bytes = await readFile(resolve(path));
+            if (createHash('sha256').update(bytes).digest('hex') !== artifact.sha256)
+              throw new PlaygroundError(
+                'MISSING_DEPENDENCY',
+                422,
+                `Pinned artifact ${artifact.fileName} digest does not match the collection pin.`,
+                'Investigate digest drift before installing the collection.',
+              );
+            await service.saveArtifact(bytes, artifact.fileName);
+          }
+          const result = lab.installCollection(collection, {
+            replace: 'replace' in data && data.replace === true,
+          });
+          return sendJson(res, 200, result);
+        }
+        if ('action' in data && data.action === 'validateFixture') {
+          const fixture = parseFixture('fixture' in data ? data.fixture : undefined);
+          const signed = !!fixture.setup.environment.signed;
+          const requirements = checkRequirements(replayCapabilityMatrix(fixture.setup.environment), [
+            ...(fixture.requiredCapabilities ?? []),
+            ...(fixture.scenario.requiredCapabilities ?? []),
+            'state.captured-offline',
+          ]);
+          return sendJson(res, 200, {
+            inspection: inspectFixture(fixture),
+            compatibility: {
+              supported: requirements.supported,
+              reasons: requirements.reasons,
+              signerRebindRequired: signed,
+            },
+          });
+        }
+        if ('action' in data && data.action === 'importFixture') {
+          const fixture = parseFixture('fixture' in data ? data.fixture : undefined);
+          for (const artifact of fixture.artifacts) {
+            const bytes = Buffer.from(artifact.wasmBase64, 'base64');
+            const result = await service.saveArtifact(bytes, artifact.fileName);
+            if (result.artifact.sha256 !== artifact.sha256)
+              throw new PlaygroundError(
+                'INVALID_ARTIFACT',
+                422,
+                'Fixture artifact bytes did not match its declared digest.',
+                'Recapture the fixture from a trusted source.',
+              );
+          }
+          const saved = lab.saveFixture(fixture);
+          return sendJson(res, 200, {
+            fixture: saved.fixture,
+            summary: saved.summary,
+            inspection: inspectFixture(saved.fixture),
+          });
         }
         const result = await lab.command(data);
         return sendJson(res, 200, result);

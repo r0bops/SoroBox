@@ -7,7 +7,7 @@ import { check } from './lab-values.js';
 
 type Batch = { latestLedger: number; entries?: { key: string; xdr: string }[] };
 
-function executable(batch: Batch, key: string, address: string) {
+export function executable(batch: Batch, key: string, address: string) {
   const value = batch.entries?.find((row) => row.key === key)?.xdr;
   check(value, 'No active contract instance at this testnet address.');
   const data = xdr.LedgerEntryData.fromXdr(value, 'base64');

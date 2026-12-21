@@ -1,4 +1,6 @@
 import type { Environment, LabRun, Scenario } from './lab-types.js';
+import type { ContractRecord, ContractVersionRecord } from './revisions.js';
+import type { SuiteDefinition } from './suite.js';
 
 // Shared by the browser and the private server. Never deserialize a database,
 // a worker identity or an executable action from a project file.
@@ -13,6 +15,14 @@ export interface PlaygroundProject {
   environments: Environment[];
   scenarios: Scenario[];
   reports: LabRun[];
+  fixtures?: unknown[];
+  collections?: unknown[];
+  registry?: {
+    contracts: ContractRecord[];
+    versions: ContractVersionRecord[];
+    suites?: SuiteDefinition[];
+    scenarioRevisions?: Scenario[];
+  };
 }
 // Names are display labels, never paths. The optional field keeps v1 backups readable.
 export interface ProjectAttachment {
@@ -165,6 +175,31 @@ export function parseProject(text: string): ProjectFile {
     records(pg.environments, 500);
     records(pg.scenarios, 500);
     records(pg.reports, 1000);
+    if (pg.fixtures !== undefined && (!Array.isArray(pg.fixtures) || pg.fixtures.length > 100))
+      assertProject(false, 'Too many fixtures in project file.');
+    if (pg.collections !== undefined && (!Array.isArray(pg.collections) || pg.collections.length > 50))
+      assertProject(false, 'Too many collections in project file.');
+    if (pg.registry !== undefined) {
+      assertProject(pg.registry && typeof pg.registry === 'object' && !Array.isArray(pg.registry), 'Invalid project registry.');
+      records(pg.registry.contracts, 256);
+      records(pg.registry.versions, 1024);
+      if (pg.registry.scenarioRevisions !== undefined) records(pg.registry.scenarioRevisions, 1024);
+      if (pg.registry.suites !== undefined) records(pg.registry.suites, 128);
+      for (const c of pg.registry.contracts)
+        assertProject(
+          str(c.id, 64) && str(c.name, 80) && Number.isSafeInteger(c.revision) && c.revision > 0,
+          'Invalid contract record in project file.',
+        );
+      for (const v of pg.registry.versions)
+        assertProject(
+          str(v.id, 64) &&
+            str(v.contractId, 64) &&
+            v.artifactPin &&
+            str(v.artifactPin.artifactId, 80) &&
+            str(v.artifactPin.sha256, 64),
+          'Invalid contract version in project file.',
+        );
+    }
   }
   const printable = JSON.stringify([
     file.name,
@@ -172,7 +207,9 @@ export function parseProject(text: string): ProjectFile {
     pg?.environments,
     pg?.scenarios,
     pg?.reports,
+    pg?.collections,
     pg?.contracts.map((c) => c.fileName),
+    pg?.registry,
   ]);
   assertProject(
     !/S[A-Z2-7]{55}/.test(printable),

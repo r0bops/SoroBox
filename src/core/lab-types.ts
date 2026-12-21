@@ -3,7 +3,23 @@ export type Typed = { type: string; value: unknown };
 export type Reference = { ref: string } | { deploymentRef: string } | { actorRef: string };
 export type Argument = Typed | Reference;
 export type Actor = { name: string; address: string; xlm: string; role?: string };
-export type Environment = { signed?: boolean; id: string; name: string; actors: Actor[] };
+export type EnvironmentRecipe = {
+  version: 1;
+  deployments: DeploymentPlan[];
+  installations?: string[];
+  faults?: import('./faults.js').FaultRule[];
+  initialSteps: Step[];
+  oracle?: { price: string; ledger: number; timestamp: string; contract: string };
+};
+export type Environment = {
+  recipe?: EnvironmentRecipe;
+  signerPolicy?: { sourceWeight: number; threshold: number; cosigners: { name: string; weight: number }[] };
+  cosigned?: boolean;
+  signed?: boolean;
+  id: string;
+  name: string;
+  actors: Actor[];
+};
 export type DeploymentPlan = {
   testnet?: string;
   alias: string;
@@ -14,6 +30,7 @@ export type DeploymentPlan = {
   dependsOn?: string[];
 };
 export type Setup = {
+  initialSteps?: Step[];
   environment: Environment;
   artifactId: string;
   file: string;
@@ -21,6 +38,7 @@ export type Setup = {
   constructorArgs: Argument[];
   deployments?: DeploymentPlan[];
   installations?: string[];
+  faults?: import('./faults.js').FaultRule[];
 };
 export type Call = { fn: string; actor: string; args: Argument[]; deployment?: string };
 export type ExpectedError = {
@@ -30,7 +48,16 @@ export type ExpectedError = {
 };
 export type Step = Call & {
   id: string;
-  kind: 'read' | 'simulate' | 'apply' | 'assert' | 'advance';
+  kind: 'read' | 'simulate' | 'apply' | 'assert' | 'advance' | 'override';
+  signers?: string[];
+  authActors?: string[];
+  walletAuth?: { alias: string; delegates?: string[]; wrongChallenge?: true };
+  override?: {
+    request: import('./override-types.js').OverrideRequest;
+    bindings?: Record<string, { actorRef: string } | { deploymentRef: string }>;
+    lifetimeKey?: string;
+    liveFor?: number;
+  };
   ledgers?: number;
   seconds?: number;
   expected?: Argument;
@@ -40,6 +67,8 @@ export type Step = Call & {
   expectError?: ExpectedError;
   registerChild?: { alias: string; artifactId: string };
   expectedCode?: string;
+  targetSequence?: number;
+  targetTimestamp?: string;
 };
 export type Scenario = {
   id: string;
@@ -48,6 +77,74 @@ export type Scenario = {
   setup: Setup;
   steps: Step[];
   metadata?: Record<string, unknown>;
+  requiredCapabilities?: string[];
+  /** Derived suite-case teardown steps; never persisted on saved scenarios. */
+  teardown?: Step[];
+};
+export type RunMode =
+  | 'live-lazy-reads'
+  | 'captured-observations'
+  | 'verified-historical-state'
+  | 'private-overlay'
+  | 'restorable-checkpoint'
+  | 'saved-run-report';
+export type RunOrigin = {
+  historyHash?: string;
+  headerHash?: string;
+  mode: RunMode;
+  source: string;
+  network?: string;
+  fixtureId?: string;
+  fixtureHash?: string;
+  ledger?: number | null;
+  capturedAt?: string;
+  mixedLedger?: boolean;
+  liveSourceReachable: boolean;
+};
+export type CheckpointMeta = {
+  id: string;
+  name: string;
+  createdAt: string;
+  sizeBytes: number;
+  schemaVersion: number;
+  sequence: number;
+  timestamp: string;
+  steps: number;
+  parentCheckpointId?: string;
+  contentHash: string;
+  signed: boolean;
+  protocol: number;
+  networkPassphrase: string;
+  runId: string;
+  mode: 'durable-checkpoint';
+  uncachedReadsReachable: boolean;
+};
+export type BranchMeta = {
+  parentRunId?: string;
+  parentCheckpointId?: string;
+  forkedAt?: string;
+  rebound?: boolean;
+  note?: string;
+};
+export type OverrideRecord = {
+  id: string;
+  kind: string;
+  provenance: 'local-only';
+  target: string;
+  durability?: string;
+  keyXdr?: string;
+  actor?: string;
+  address?: string;
+  tokenKind?: 'sep41' | 'sac';
+  oldValue: string;
+  proposedValue: string;
+  liveUntilLedgerSeq?: number | null;
+  createdAt: string;
+  revisionBefore: number;
+  revisionAfter: number;
+  restorePointId?: string;
+  status: 'applied';
+  note: string;
 };
 export type ErrorInfo = {
   domain:
@@ -122,8 +219,24 @@ export type Entry = {
     target?: string;
     resolvedArgs?: Typed[];
     cleanup?: string;
+    trace?: 'provided' | 'unavailable';
+    traceReason?: string;
+    eventStreamSha256?: string;
+    frames?: HostFrame[];
+    signerWeight?: { selected: string[]; total: number; threshold: number };
+    notes?: string[];
   };
   expectedErrorMatched?: { code?: number; name?: string };
+  clock?: {
+    requested: {
+      ledgers: number;
+      seconds: number;
+      targetSequence?: number;
+      targetTimestamp?: string;
+    };
+    before: { sequence: number; timestamp: string };
+    after: { sequence: number; timestamp: string };
+  };
 };
 export type Deployment = {
   testnet?: string;
@@ -137,6 +250,7 @@ export type Deployment = {
   artifactSha256?: string;
   verifiedCodeSha256?: string;
   deployer?: string;
+  salt?: string;
   dependsOn?: string[];
   uploadReceipt?: { hash: string; ledger: number | null; status: string } | null;
   history?: Array<{
@@ -181,6 +295,22 @@ export type LabRun = {
   snapshots?: { id: string; name: string; sequence: number; timestamp: string; steps: number }[];
   lastAdvance?: { sequence: number; timestamp: string; afterEntries: number };
   authorizationMode?: string;
+  stateMode?: RunMode;
+  origin?: RunOrigin;
+  branch?: BranchMeta;
+  overrides?: OverrideRecord[];
+  transport?: {
+    mode: 'live-relay' | 'offline-fixture';
+    upstreamAttempts: number;
+    matched?: number;
+    misses?: number;
+    denied?: number;
+    lastMiss?: { code: string; method: string; key?: string; message: string; next: string };
+  };
+  initialClock?: { sequence: number; timestamp: string };
+  clock?: { sequence: number; timestamp: string };
+  faults?: unknown;
+  capabilities?: import('./capabilities.js').CapabilityMatrix;
   entries: Entry[];
   logs: string[];
   error?: string;
@@ -188,6 +318,7 @@ export type LabRun = {
 };
 export type Summary = Pick<LabRun, 'id' | 'name' | 'state' | 'started'>;
 export type LabState = {
+  workers?: { used: number; limit: number };
   environments: Environment[];
   scenarios: Scenario[];
   history: Summary[];
@@ -195,8 +326,56 @@ export type LabState = {
   live: LabRun[];
   warning?: string;
   profiles?: Array<{ id: string; protocol: number; status: string; reason?: string }>;
+  checkpoints?: CheckpointMeta[];
+  fixtures?: Array<{ id: string; hash: string; name: string; created: string; observations: number }>;
+  capabilities?: import('./capabilities.js').CapabilityMatrix;
+  collections?: {
+    bundled: import('./collection-types.js').CollectionDefinition[];
+    installed: import('./collection-types.js').InstalledCollection[];
+  };
+  observations?: Array<{ id: string; kind: string; hash: string; observedAt: string }>;
+  contracts?: unknown[];
+  versions?: unknown[];
+  suites?: Array<{ suite: unknown; hash: string; updated: string }>;
+  suiteJobs?: unknown[];
+  admissionProfiles?: import('./admission.js').AdmissionProfile[];
+  backends?: Array<{ id: string; label: string; qualified: boolean; reason: string; next?: string }>;
+  connectedArchive?: unknown;
+};
+export type StorageValue = { type: string; display: string; xdr: string };
+export type StorageRow = {
+  contract: string;
+  key: StorageValue;
+  value: StorageValue;
+  durability: 'instance' | 'temporary' | 'persistent';
+  liveUntil: number;
+};
+export type LedgerLifetimes = {
+  sequence: number;
+  maxLiveUntil: number;
+  entries: Array<{
+    id: string;
+    kind: 'code' | 'instance' | 'persistent' | 'temporary';
+    key: string;
+    truncated: boolean;
+    liveUntil: number;
+    archived: boolean;
+  }>;
 };
 export type LabResponse = {
+  lifetimes?: LedgerLifetimes;
+  assetBalances?: Array<{
+    actor: string;
+    balance: string | null;
+    symbol: string;
+    decimals: number;
+    limit?: string;
+    authorized?: boolean;
+  }>;
+  storageRows?: StorageRow[];
+  storageValueXdr?: string;
+  omittedKeys?: number;
+  balances?: Array<{ address: string; stroops: string | null }>;
   imported?: { contract: string; artifactId: string; ledger: number; digest: string };
   cleaned?: number;
   run?: LabRun;
@@ -210,4 +389,67 @@ export type LabResponse = {
     observed: string | null;
     matches?: boolean;
   };
+  fixture?: unknown;
+  inspection?: unknown;
+  fixtureSummary?: { id: string; hash: string; name: string; created: string; observations: number };
+  checkpoint?: CheckpointMeta;
+  checkpoints?: CheckpointMeta[];
+  overridePreview?: {
+    token: string;
+    revision: number;
+    oldValue: string;
+    ttl: number | null;
+    detail: string;
+    proposed: { target: string; proposed: string; units: string; durability: string };
+  };
+  override?: OverrideRecord;
+  restorePoint?: CheckpointMeta;
+  comparison?: unknown;
+  collection?: import('./collection-types.js').InstalledCollection;
+  status?: string;
+  diff?: unknown;
+  collections?: {
+    bundled: import('./collection-types.js').CollectionDefinition[];
+    installed: import('./collection-types.js').InstalledCollection[];
+  };
+  observations?: Array<{ id: string; kind: string; hash: string; observedAt: string }>;
+  saved?: unknown;
+  recorded?: unknown;
+  observation?: unknown;
+  contracts?: unknown;
+  contract?: unknown;
+  version?: unknown;
+  suite?: unknown;
+  suites?: unknown;
+  revisions?: unknown;
+  hash?: string;
+  diagnostics?: unknown;
+  valid?: boolean;
+  job?: unknown;
+  jobs?: unknown;
+  inspector?: unknown;
+  branch?: unknown;
+  branchPreview?: unknown;
+  branchPreviewResult?: unknown;
+  experiment?: unknown;
+  bundle?: unknown;
+  bundles?: unknown;
+  bundlePreview?: unknown;
+  encoded?: string;
+  bundleRecord?: unknown;
+  bundleImport?: unknown;
+  replay?: unknown;
+  report?: unknown;
+  junit?: string;
+  text?: string;
+  history?: unknown;
+  derived?: boolean;
+  upgrade?: unknown;
 };
+
+export interface HostFrame {
+  id: string;
+  parentId?: string;
+  label: string;
+  depth: number;
+}

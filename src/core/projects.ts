@@ -21,6 +21,7 @@ import {
   type ProjectFile,
 } from './project-file.js';
 import { PlaygroundService, type PlaygroundServiceOptions } from './playground-service.js';
+import { parseFixture } from './fixture.js';
 
 export interface ProjectScope {
   service: PlaygroundService;
@@ -48,6 +49,7 @@ export class Projects {
       service.store,
       () => [...this.opened.values()].reduce((n, s) => n + s.lab.liveCount, 0),
       dataDir === this.options.dataDir,
+      (bytes, fileName) => service.saveArtifact(bytes, fileName),
     );
     return { service, lab, archives };
   }
@@ -123,6 +125,27 @@ export class Projects {
         wasm: bytes.toString('base64'),
       });
     }
+    const fixtures = lab.exportFixtures();
+    if (fixtures.length) {
+      const serialized = JSON.stringify(fixtures);
+      size += Buffer.byteLength(serialized);
+      check(
+        size <= PROJECT_LIMIT,
+        'Project with captured fixtures exceeds 32 MiB. Export fixtures as separate files instead.',
+      );
+      result.fixtures = fixtures;
+    }
+    const collections = lab.exportCollections();
+    if (collections.length) result.collections = collections;
+    const registry = lab.exportRegistry();
+    if (registry.contracts.length || registry.versions.length || registry.suites.length) {
+      size += Buffer.byteLength(JSON.stringify(registry));
+      check(
+        size <= PROJECT_LIMIT,
+        'Project registry exceeds 32 MiB. Export without run reports or split suites into separate files.',
+      );
+      result.registry = registry;
+    }
     return result;
   }
   async create(file: ProjectFile) {
@@ -151,6 +174,19 @@ export class Projects {
             report.setup = lab.importSetup(report.setup);
           }
           writeFileSync(join(dir, 'archives.json'), JSON.stringify(project.reports), { mode: 0o600 });
+          const fixtureIds = new Set<string>();
+          for (const rawFixture of project.fixtures ?? []) {
+            const fixture = parseFixture(rawFixture);
+            check(!fixtureIds.has(fixture.id), 'Duplicate fixture ID in project file.');
+            fixtureIds.add(fixture.id);
+            lab.saveFixture(fixture);
+          }
+          for (const rawCollection of project.collections ?? []) {
+            if (!rawCollection || typeof rawCollection !== 'object')
+              throw Error('Invalid collection record in project file.');
+            const record = rawCollection as import('./collections.js').InstalledCollection;
+            lab.importCollection(record);
+          }
         } finally {
           await lab.close();
           service.close();
@@ -165,6 +201,31 @@ export class Projects {
     } finally {
       this.importing = false;
     }
+  }
+  async removeEmpty(id: string) {
+    check(
+      projectIdPattern.test(id) && this.list().some((item) => item.id === id),
+      'Project unavailable.',
+    );
+    const scope = this.scope(id);
+    try {
+      const state = scope.lab.snapshot();
+      const empty =
+        scope.service.list().artifacts.length === 0 &&
+        state.environments.length === 0 &&
+        state.scenarios.length === 0 &&
+        state.history.length === 0 &&
+        (state.checkpoints?.length ?? 0) === 0 &&
+        (state.fixtures?.length ?? 0) === 0 &&
+        (state.collections?.installed.length ?? 0) === 0 &&
+        scope.archives.length === 0;
+      check(empty, 'Only an empty project can be removed.', 'CONFLICT');
+    } finally {
+      await scope.lab.close();
+      scope.service.close();
+      this.opened.delete(id);
+    }
+    rmSync(join(this.root, id), { recursive: true, force: true });
   }
   async close() {
     for (const { lab, service } of this.opened.values()) {

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createDebugBundle } from './debug-bundle.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -20,6 +22,17 @@ const empty: ProjectFile = {
   savedAt: new Date().toISOString(),
   local: { entries: [], scenarios: [], previews: [], metadata: [] },
 };
+
+test('portable projects enforce fixture and collection quotas before import', () => {
+  const parse = (overrides: object) => parseProject(JSON.stringify({
+    ...empty,
+    playground: { contracts: [], environments: [], scenarios: [], reports: [], ...overrides },
+  }));
+  for (const fixtures of [{}, Array(101).fill({})])
+    assert.throws(() => parse({ fixtures }), /Too many fixtures/);
+  for (const collections of [{}, Array(51).fill({})])
+    assert.throws(() => parse({ collections }), /Too many collections/);
+});
 
 test('project attachments are optional and reject paths, misleading names and excessive counts', () => {
   const file = { name: 'notes.md', added: 0, base64: '', sha256: '0'.repeat(64) };
@@ -168,4 +181,71 @@ test('demo artifacts and environments survive restart outside the user project l
     contracts: [],
     reports: [],
   });
+});
+
+test('project handoff preserves edited and pinned scenarios and refuses incomplete suite dependencies', async (t) => {
+  const dir = makeTempDir('pinned-project-');
+  const projects = new Projects({ dataDir: dir });
+  t.after(async () => {
+    await projects.close();
+    removeTempDir(dir);
+  });
+  const file = parseProject(readFileSync('fixtures/suites/deposits.sorobox.json', 'utf8'));
+  const source = projects.scope((await projects.create(file)).id);
+  const current = source.lab.snapshot().scenarios[0]!;
+  const suite = file.playground!.registry!.suites![0]!;
+  const edited = await source.lab.command({
+    action: 'scenario', requestId: randomUUID(), ...current.setup,
+    environmentId: current.setup.environment.id, scenario: { ...current, name: 'Edited' },
+  });
+  assert.equal(edited.scenario?.version, 2);
+  for (const reports of [true, false]) {
+    const exported = projects.export(source, reports);
+    assert.deepEqual(exported.registry!.scenarioRevisions, [current]);
+    const restored = projects.scope((await projects.create(parseProject(JSON.stringify({ ...file, playground: exported })))).id);
+    assert.deepEqual(restored.lab.suiteDiagnostics(suite), []);
+    assert.equal(restored.lab.snapshot().scenarios[0]!.version, 2);
+    delete exported.registry!.scenarioRevisions;
+    const before = projects.list();
+    await assert.rejects(projects.create({ ...file, playground: exported }), /revision|pinned/i);
+    assert.deepEqual(projects.list(), before);
+  }
+  const start = { requestId: randomUUID(), suiteId: suite.id };
+  assert.throws(() => source.lab.startSuiteJob({ ...start, source: 'offline' }), /matching offline capture/);
+  assert.throws(() => source.lab.startSuiteJob({ ...start, source: 'unknown' }), /Unknown suite source/);
+  assert.throws(() => source.lab.startSuiteJob({ ...start, backend: { protocol: 29 } }), /Protocol 30/);
+  assert.throws(() => source.lab.startSuiteJob({ ...start, backend: { profile: 'standalone' } }), /profile/);
+  assert.throws(() => source.lab.startSuiteJob({ ...start, backend: { authorizationMode: 'verified-signatures' } }), /trusted-local/);
+  assert.throws(() => source.lab.startSuiteJob({ ...start, candidate: { alias: 'wrong', sha256: 'a'.repeat(64) } }), /alias/);
+  assert.equal(source.lab.liveCount, 0);
+  assert.equal(source.lab.snapshot().suiteJobs?.length, 0);
+});
+
+test('bundle import rolls back registered artifacts and configs and never replays a derived copy online', async (t) => {
+  const dir = makeTempDir('bundle-project-');
+  const projects = new Projects({ dataDir: dir });
+  t.after(async () => {
+    await projects.close();
+    removeTempDir(dir);
+  });
+  const scope = projects.scope();
+  const file = parseProject(readFileSync('fixtures/suites/deposits.sorobox.json', 'utf8')).playground!;
+  const artifact = file.contracts[0]!;
+  const scenario = file.scenarios[0]!;
+  const bundle = () => createDebugBundle({
+    mode: 'derived', name: 'Local copy', scenario,
+    artifacts: [{ ...artifact, requiredProtocol: 30, bytes: Buffer.from(artifact.wasm, 'base64') }],
+  });
+  const original = scenario.steps[0]!.fn;
+  scenario.steps[0]!.fn = 'invalid_method';
+  await assert.rejects(scope.lab.importDebugBundle(bundle()));
+  assert.equal(scope.service.list().artifacts.length, 0);
+  assert.equal(scope.lab.snapshot().environments.length, 0);
+  assert.equal(scope.lab.snapshot().scenarios.length, 0);
+  scenario.steps[0]!.fn = original;
+  const valid = bundle();
+  await scope.lab.importDebugBundle(valid);
+  await assert.rejects(scope.lab.replayDebugBundle(valid.manifest.id), /recorded fixture/);
+  assert.equal(scope.lab.snapshot().history.length, 0);
+  assert.equal(scope.lab.liveCount, 0);
 });

@@ -78,7 +78,44 @@ export function environment(id: string, data: Environment, old?: Environment): E
   });
   check(new Set(actors.map((a) => a.name)).size === actors.length, 'Actor names must be unique.');
   check(data.signed === undefined || typeof data.signed === 'boolean', 'Choose a valid authorization mode.');
-  return { id, name: label(data.name), actors, ...(data.signed ? { signed: true } : {}) };
+  check(data.cosigned === undefined || (typeof data.cosigned === 'boolean' && (!data.cosigned || data.signed)),
+    'Two signatures require a signed environment.');
+  if (data.recipe !== undefined) {
+    const r = data.recipe;
+    check(r?.version === 1 && Array.isArray(r.deployments) && r.deployments.length > 0 && r.deployments.length <= 16 &&
+      Array.isArray(r.initialSteps) && r.initialSteps.length <= 50 && Buffer.byteLength(JSON.stringify(r)) <= 128 * 1024 &&
+      !/S[A-Z2-7]{55}/.test(JSON.stringify(r)), 'Choose a valid v1 environment plan with 1–16 deployments and up to 50 startup steps. Never include secret keys.');
+    check(Object.keys(r).every(k => ['version','deployments','installations','faults','initialSteps','oracle'].includes(k)),
+      'Unexpected recipe field.');
+    if(r.oracle)check(typeof r.oracle.contract==='string' && StrKey.isValidContract(r.oracle.contract) &&
+      Number.isSafeInteger(r.oracle.ledger) && r.oracle.ledger>0 && /^\d{1,39}$/.test(r.oracle.price) &&
+      /^\d{1,20}$/.test(r.oracle.timestamp), 'Invalid oracle provenance.');
+  }
+  let signerPolicy: Environment['signerPolicy'];
+  if (data.signerPolicy !== undefined) {
+    const policy = data.signerPolicy;
+    check(data.signed && !data.cosigned && policy && Array.isArray(policy.cosigners) &&
+      policy.cosigners.length >= 1 && policy.cosigners.length <= 4,
+      'Weighted signing requires verified signatures and one to four separate cosigners.');
+    const weight = (value: number) => {
+      check(Number.isInteger(value) && value >= 1 && value <= 255, 'Signer weights and threshold must be integers from 1 to 255.');
+      return value;
+    };
+    const sourceWeight = weight(policy.sourceWeight);
+    const threshold = weight(policy.threshold);
+    const names = new Set(actors.map(a=>a.name));
+    const cosigners = policy.cosigners.map(c => {
+      const name = label(c?.name);
+      check(!names.has(name), 'Each cosigner needs a distinct name, separate from the actors.');
+      names.add(name);
+      return {name,weight:weight(c.weight)};
+    });
+    check(threshold > sourceWeight && threshold <= sourceWeight + cosigners.reduce((n,c)=> n+c.weight,0),
+      'Choose a threshold above the source weight and within the total signing weight.');
+    signerPolicy = { sourceWeight, threshold, cosigners };
+  }
+  return { id, name: label(data.name), actors, ...(data.recipe ? {recipe:structuredClone(data.recipe)}:{}), ...(signerPolicy ? { signerPolicy } : {}), ...(data.signed ? { signed: true } : {}),
+    ...(data.cosigned ? { cosigned: true } : {}) };
 }
 
 export function typeContext(artifact: PlaygroundArtifact, extra: Partial<ValueContext> = {}): ValueContext {
@@ -565,6 +602,8 @@ export function atLedger(arg: Argument, ledger?: number): Argument {
   return { type: 'u32', value: String(ledger + offset) };
 }
 
+import { DIGEST as WALLET_DIGEST } from './example-catalog.js';
+
 export function validateStep(
   step: Step,
   setup: Setup,
@@ -638,6 +677,29 @@ export function validateStep(
     step.expectFailure === undefined || (step.expectFailure === true && step.kind === 'simulate'),
     'Expected rejections require a simulation.',
   );
+  if (step.walletAuth !== undefined) {
+    const env = setup.environment;
+    const wallet = plans.find(item => item.alias === step.walletAuth?.alias);
+    const delegates = step.walletAuth?.delegates;
+    const from = step.args[0];
+    check(env.signed && !env.cosigned && !env.signerPolicy && !step.omitSignature && !step.authActors &&
+      wallet && !wallet.testnet && !plan.testnet && artifact.sha256 === WALLET_DIGEST.balances &&
+      step.fn === 'transfer' && from && 'deploymentRef' in from && from.deploymentRef === wallet.alias &&
+      (wallet.artifactId === 'art_' + WALLET_DIGEST.wallet07e ? delegates === undefined &&
+      (step.walletAuth.wrongChallenge === undefined || (step.walletAuth.wrongChallenge === true && step.expectFailure)) :
+      step.walletAuth.wrongChallenge === undefined && wallet.artifactId === 'art_' + WALLET_DIGEST.wallet07d && Array.isArray(delegates) &&
+      delegates.length > 0 && delegates.length <= 4 && new Set(delegates).size === delegates.length &&
+      delegates.every(name => name !== step.actor && env.actors.some(actor => actor.name === name))),
+      'Use the signed wallet fixture and a protected transfer with the configured delegates.');
+  }
+  if (step.authActors !== undefined) {
+    const env = setup.environment;
+    check(env.signed && !env.cosigned && !env.signerPolicy && !step.omitSignature &&
+      Array.isArray(step.authActors) && step.authActors.length <= 4 &&
+      new Set(step.authActors).size === step.authActors.length &&
+      step.authActors.every(name => name !== step.actor && env.actors.some(actor => actor.name === name)),
+      'Choose up to four additional actors in a signed source-only environment.');
+  }
   check(
     step.omitSignature === undefined ||
       (step.omitSignature === true &&

@@ -6,14 +6,18 @@ export const TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015';
 const READ_ONLY_METHODS = new Set([
   'getNetwork',
   'getLatestLedger',
+  'getLedgers',
   'getVersionInfo',
   'getLedgerEntries',
   'getTransaction',
 ]);
+const SIMULATION_METHODS = new Set(['simulateTransaction']);
 
 export interface PublicRpcOptions {
   url?: string;
   timeoutMs?: number;
+  /** Explicit opt-in for read-only simulation used by qualified Reflector capture. */
+  allowSimulate?: boolean;
 }
 
 /** Read-only public RPC client. It has no sendTransaction method. */
@@ -21,14 +25,16 @@ export class PublicReadClient {
   readonly url: string;
   private nextId = 1;
   private readonly timeoutMs: number;
+  private readonly allowSimulate: boolean;
 
   constructor(options: PublicRpcOptions = {}) {
     this.url = options.url ?? process.env.SOROBOX_PUBLIC_RPC ?? DEFAULT_PUBLIC_RPC;
     this.timeoutMs = options.timeoutMs ?? 15_000;
+    this.allowSimulate = options.allowSimulate === true;
   }
 
   async call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
-    if (!READ_ONLY_METHODS.has(method)) {
+    if (!READ_ONLY_METHODS.has(method) && !(this.allowSimulate && SIMULATION_METHODS.has(method))) {
       throw new Error(`public read client refuses method ${method}`);
     }
     const response = await fetch(this.url, {

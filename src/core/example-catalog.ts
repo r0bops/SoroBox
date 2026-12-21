@@ -1,5 +1,8 @@
 // Shared pin list. No client-supplied paths are used to read local files.
 export const DIGEST = {
+  wallet07d: 'bd6c4062febebf6ee5089c983cf9a8365f105ec80979f2879a10c046fb159973',
+  wallet07e: '81d56ff8e2d8ea10a8ddafd68265fc51bf5a3838e775a06c3d0f94ba52c8095f',
+  balances: '0033fad87a555c05b3c99d02500fd32b46d0e385f32a668124c3915065ed6d18',
   oracle: 'cf74918c0bcf1a3e3bfc89f3379d2b5ca74673730ff138a0b58dd9a541e26771',
   consumer: '03e2c936f1a63b5d6b89a6895117373ea156a8fb151fbe304df176337308a543',
   escrow: '750c2ad89ee54463404ac9c194939024f24e7951904a4462520c853919b18a18',
@@ -15,9 +18,19 @@ export const DIGEST = {
   pool05a: 'a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e',
   factory05b: '31328050548831f63d2b72e37bcfd0bb7371b7907135755dbe09ed434d755ca9',
   backstop05c: 'c1f4502a757e25c611f5a159bc1ab0eef64085adac6c68123dca66e87faffbc2',
+  deposit: '2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823',
+  upgradeableV1: 'f1c6fe39195beb2d8228c0949d4ab5d09b2eaaddbd12cbd238972d694229215a',
+  upgradeableV2: 'd88cafab668627f7a0bfc61cfd09faf80773ee603d8570814c0c937ffdaf8042',
+  lending: '809491a1c9931f66df440c59c6459b3cc59acea9eed055382af59fac01f82293',
+  pool: 'f8410db5ef0feda7cca9c2abea881ebe7054a742abbf19a224332bb0ce4e8239',
+  vault: '07afb97c428440757268d5b9cbd4c5a01355688c6a017c8de31aea441e35a60f',
+  asset: '3aba1bbc81386a19e980cea89329e7635afd732df8e3c6a57122a9c87e7898c2',
 } as const;
 
 export const examplePaths = new Map<string, string>([
+  [DIGEST.wallet07d, 'artifacts/testing-rounds/07-OpenZeppelin-and-wallet-compatibility/07d-REJECT-stellar-contracts-multisig_account_example.wasm'],
+  [DIGEST.wallet07e, 'artifacts/testing-rounds/07-OpenZeppelin-and-wallet-compatibility/07e-REJECT-stellar-demo-wallet-contract_account.wasm'],
+  [DIGEST.balances, 'contracts/wasm/sorobox_balances.wasm'],
   [DIGEST.oracle, 'contracts/wasm/sorobox_oracle.wasm'],
   [DIGEST.consumer, 'contracts/wasm/sorobox_consumer.wasm'],
   [DIGEST.escrow, 'contracts/wasm/sorobox_escrow.wasm'],
@@ -60,4 +73,11 @@ export const examplePaths = new Map<string, string>([
     DIGEST.backstop05c,
     'artifacts/testing-rounds/05-Blend-pool/05c-BLOCKED-blend-contracts-v2-backstop_v2.0.0.wasm',
   ],
+  [DIGEST.deposit, 'contracts/wasm/sorobox_deposit.wasm'],
+  [DIGEST.upgradeableV1, 'contracts/wasm/sorobox_upgradeable.wasm'],
+  [DIGEST.upgradeableV2, 'contracts/wasm/sorobox_upgradeable_v2.wasm'],
+  [DIGEST.lending, 'contracts/wasm/sorobox_lending.wasm'],
+  [DIGEST.pool, 'contracts/wasm/sorobox_pool.wasm'],
+  [DIGEST.vault, 'contracts/wasm/sorobox_vault.wasm'],
+  [DIGEST.asset, 'contracts/wasm/sorobox_asset.wasm'],
 ]);
