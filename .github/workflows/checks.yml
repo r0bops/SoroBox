@@ -4,6 +4,23 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_trusted_worker:
+        description: Run Docker/private worker tests on a trusted ref
+        type: boolean
+        default: false
+      run_compatibility:
+        description: Run the full 27-fixture compatibility matrix
+        type: boolean
+        default: false
+      run_testnet_smoke:
+        description: Run the read-only Reflector testnet capture smoke
+        type: boolean
+        default: false
+      approve_release:
+        description: Sign release metadata using protected release environment secrets (never publishes)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -11,7 +28,7 @@ permissions:
 jobs:
   local-checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
@@ -23,14 +40,182 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
-      # No private worker, external WASM, signing keys or public RPC required.
-      - name: Check evidence decoding, cleanup rules, relay and token math
-        run: node --test dist/core/{lab-debug,lab-recovery,host-reads,token-units}.test.js ops/fixtures/integrity.test.mjs
-      - name: Test desktop launch configuration and isolated API
+      - uses: ./.github/actions/setup-worker
+        with:
+          fixtures-only: 'true'
+      # Local CLI inspection requires the pinned WASMs. No workers or public RPC here.
+      - name: Offline unit tests (fixtures, collection catalog, CLI, policies, migrations)
+        run: npm test
+      - name: CLI help and offline preflight smoke
+        run: |
+          set -euo pipefail
+          smoke="$RUNNER_TEMP/cli-smoke"
+          mkdir -p "$smoke/project"
+          node dist/cli/main.js help > "$smoke/help.txt"
+          grep -q "sorobox test" "$smoke/help.txt"
+          grep -q "130" "$smoke/help.txt"
+          node dist/cli/main.js init --root "$smoke/project" --name ci-smoke > /dev/null
+          grep -q '"format": "sorobox-manifest"' "$smoke/project/sorobox.json"
+          node dist/cli/main.js fixture inspect fixtures/examples/add-sum.fixture.json > "$smoke/fixture-inspect.json"
+          grep -q '"format": "sorobox-fixture"' "$smoke/fixture-inspect.json"
+          node dist/cli/main.js history validate fixtures/examples/reflector-history.json --from 100 --to 101 > "$smoke/history-validate.json"
+          grep -q '"ok": true' "$smoke/history-validate.json"
+      - name: Test desktop launch configuration, diagnostics, IPC and isolated API
         run: node --test desktop/backend.test.mjs
       - run: npx playwright install --with-deps chromium
       - name: Check public pages, docs, themes and navigation
         run: npx playwright test tests/docs.spec.ts tests/home.spec.ts tests/theme.spec.ts --workers=2
+      - name: Upload sanitized failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-checks-failures
+          path: |
+            .cache/playwright/
+            ${{ runner.temp }}/cli-smoke/help.txt
+            ${{ runner.temp }}/cli-smoke/fixture-inspect.json
+            ${{ runner.temp }}/cli-smoke/history-validate.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  offline-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Offline fixture, history, update, auth and trustless smokes (no Docker, no network)
+        run: |
+          node --test dist/core/{fixture,history,backup,updates,authorization,wallet,local-api,reflector-live,integrations}.test.js
+          node ops/history-smoke.mjs
+          node ops/ttl-smoke.mjs
+          node ops/update-smoke.mjs
+          node ops/auth-smoke.mjs
+          node ops/trustless-smoke.mjs
+          node ops/perf-smoke.mjs
+      - name: Note skipped live worker checks
+        run: echo "Trusted Docker worker tests are intentionally not run in this untrusted PR job."
+      - name: Upload sanitized offline failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-replay-failures
+          path: artifacts/repro/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  trusted-worker-tests:
+    # Never run untrusted pull-request WASM or Docker workers on shared runners.
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && (inputs.run_trusted_worker == true || inputs.approve_release == true))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-worker
+      - run: npm run fixtures:compatibility
+      - name: Real worker smoke and presets
+        env:
+          SOROBOX_LIVE_WORKER: "1"
+          SOROBOX_RELAY_TRANSPORT: host
+        run: |
+          npm run smoke:playground
+          npm run test:presets
+          node ops/fixture-smoke.mjs
+          node ops/fixture-smoke.mjs --signed --save-capture "$RUNNER_TEMP/rebound.fixture.json"
+          node ops/state-smoke.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Full browser suite with private workers
+        env:
+          SOROBOX_LIVE_WORKER: "1"
+          SOROBOX_RELAY_TRANSPORT: host
+          SOROBOX_SIGNED_FIXTURE: ${{ runner.temp }}/rebound.fixture.json
+        run: npx playwright test --workers=1
+      - name: Upload sanitized run evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trusted-worker-evidence
+          path: artifacts/repro/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  full-compatibility:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_compatibility == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - run: npm ci
+      - uses: ./.github/actions/setup-worker
+      - run: npm run fixtures:compatibility
+      - run: npm run test:compatibility -- --inspect
+      - name: Full pinned matrix (exits nonzero while required checks remain blocked)
+        env:
+          SOROBOX_RELAY_TRANSPORT: host
+        run: npm run test:compatibility -- --concurrency 2
+      - name: Upload sanitized compatibility reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compatibility-reports
+          path: |
+            artifacts/compatibility/*/report.md
+            artifacts/compatibility/*/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  desktop-package:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run desktop:install
+      - name: Install desktop runtime dependencies
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2
+      - uses: ./.github/actions/setup-worker
+        if: github.event_name == 'workflow_dispatch' && inputs.approve_release == true
+      - run: npm run fixtures:compatibility
+        if: github.event_name == 'workflow_dispatch' && inputs.approve_release == true
+      - run: node ops/package-desktop.mjs --channel ${{ inputs.approve_release && 'stable' || 'beta' }}
+      - name: Packaged bundle smoke outside the source tree
+        run: |
+          TMPDIR="$RUNNER_TEMP" xvfb-run -a node ops/desktop-package-smoke.mjs artifacts/desktop/SoroBox-*-linux-x64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sorobox-linux-package
+          path: |
+            artifacts/desktop/SoroBox-*-linux-x64.tar.gz
+            artifacts/desktop/SoroBox-*-linux-x64.tar.gz.sha256
+            artifacts/desktop/SoroBox-*-linux-x64/release.json
+          retention-days: 7
 
   windows-launcher:
     runs-on: windows-latest
@@ -43,3 +228,76 @@ jobs:
         with:
           node-version: 24.16.0
       - run: node --test desktop/backend.test.mjs
+      - name: Record native Windows/WSL2 gate
+        shell: pwsh
+        run: |
+          Write-Host "SKIPPED: installed native Windows packaging and WSL2 execution require a Windows 11 + WSL2 + Docker Desktop runner and a verified Windows Electron runtime zip. Launcher argument and IPC unit tests ran above; see desktop/WINDOWS-TESTING.md."
+
+  read-only-testnet-smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_testnet_smoke == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Read-only Reflector capture (no transactions, no secrets)
+        run: node ops/reflector-live-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reflector-live-smoke
+          path: artifacts/repro/reflector-live-*.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release-signing:
+    needs: [local-checks, offline-replay, desktop-package, windows-launcher, trusted-worker-tests]
+    # Manual trusted release approval only. Never publishes or tags.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approve_release == true
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.16.0
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          name: sorobox-linux-package
+          path: artifacts/desktop
+      - name: Verify tested package checksum
+        working-directory: artifacts/desktop
+        run: sha256sum -c SoroBox-*-linux-x64.tar.gz.sha256
+      - name: Sign update metadata with protected release key
+        env:
+          RELEASE_KEY_PEM: ${{ secrets.RELEASE_SIGNING_KEY_PEM }}
+          SOROBOX_RELEASE_KEY_ID: ${{ secrets.RELEASE_KEY_ID }}
+        run: |
+          set -euo pipefail
+          : "${RELEASE_KEY_PEM:?Configure the release signing key in the protected environment}"
+          : "${SOROBOX_RELEASE_KEY_ID:?Configure the production key ID}"
+          export SOROBOX_RELEASE_SIGNING_KEY="$(mktemp "$RUNNER_TEMP/sorobox-key.XXXXXX")"
+          trap 'rm -f "$SOROBOX_RELEASE_SIGNING_KEY"' EXIT
+          printf '%s\n' "$RELEASE_KEY_PEM" > "$SOROBOX_RELEASE_SIGNING_KEY"
+          unset RELEASE_KEY_PEM
+          version=$(node -p 'require("./package.json").version')
+          node ops/release-sign.mjs --artifact "artifacts/desktop/SoroBox-$version-linux-x64.tar.gz" --version "$version" --channel stable --out artifacts/desktop/update.json
+      - name: Upload signed metadata only
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-update-metadata
+          path: artifacts/desktop/update.json
+          retention-days: 7

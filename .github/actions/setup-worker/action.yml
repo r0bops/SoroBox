@@ -1,0 +1,24 @@
+name: Prepare SoroBox private worker
+description: Install pinned Rust and Stellar CLI and build both worker profiles
+inputs:
+  fixtures-only:
+    description: Prepare local WASM fixtures without starting Docker or building Fork
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: 1.95.0
+        targets: wasm32v1-none
+    - name: Install Stellar CLI
+      shell: bash
+      run: cargo install --locked stellar-cli --version 26.1.0
+    - name: Prepare unit test fixtures
+      if: inputs.fixtures-only == 'true'
+      shell: bash
+      run: bash ops/setup-fixture.sh
+    - name: Build and verify worker binaries and fixtures
+      if: inputs.fixtures-only != 'true'
+      shell: bash
+      run: npm run setup
