@@ -2,6 +2,7 @@ import { ONBOARDING_PATHS, summarizeReadiness, type OnboardingPathId, type Readi
 import { create, openPanel, option, panel } from './ui';
 import { openProject } from './routes';
 import { storageKey } from './storage';
+import { localApiOrigin } from './local-api';
 import { PRESETS } from './presets';
 import type { PlaygroundArtifact } from '../src/core/playground-types';
 
@@ -177,7 +178,9 @@ function primaryButton(label: string, action: () => void | Promise<void>) {
 export function openOnboardingPanel(callbacks: OnboardingCallbacks) {
   openPanel(
     'New project',
-    'Choose how to bring a contract into a clean project. Nothing deploys or starts a worker automatically, and secrets are never requested.',
+    localApiOrigin
+      ? 'Choose a starting point. You can review the project before starting a worker.'
+      : 'Start empty or restore a browser project here. Contract setup requires the local playground.',
   );
   const root = block('onboarding');
   const pathBar = block('onboarding-paths');
@@ -192,7 +195,8 @@ export function openOnboardingPanel(callbacks: OnboardingCallbacks) {
   for (const path of ONBOARDING_PATHS) {
     const button = el('button', path.title);
     button.type = 'button';
-    button.append(el('small', path.outcome));
+    if (localApiOrigin) button.append(el('small', path.outcome));
+    else if (path.id !== 'empty' && path.id !== 'restore') button.append(el('small', 'Requires local playground'));
     button.onclick = () => {
       current = path.id;
       for (const [id, item] of buttons) item.setAttribute('aria-pressed', String(id === current));
@@ -211,6 +215,7 @@ export function openOnboardingPanel(callbacks: OnboardingCallbacks) {
   }
 
   async function apiAvailable(): Promise<boolean> {
+    if (!localApiOrigin) return false;
     try {
       const response = await fetch('/api/playground/artifacts', { cache: 'no-store' });
       if (!response.ok) return false;
@@ -227,7 +232,7 @@ export function openOnboardingPanel(callbacks: OnboardingCallbacks) {
       el('strong', 'Private playground server required'),
       el(
         'p',
-        'This entry path uploads, inspects or imports through the local playground. Start it with "npm run dev:playground" and open http://127.0.0.1:5191/sandbox.',
+        'Run npm run dev:playground from a prepared checkout to inspect or import a contract. Choose Start empty to work in this browser.',
       ),
     );
     container.append(note);
@@ -312,7 +317,7 @@ export function openOnboardingPanel(callbacks: OnboardingCallbacks) {
       'p',
       server
         ? 'Creates a named empty project with zero records and no worker. You can upload WASM, choose a template or restore a file later.'
-        : 'Creates a named empty browser workspace with zero records. The private playground server is not required for this path.',
+        : 'This project is saved in this browser. Export a copy to move it to another device.',
     );
     container.append(note, field('Project name', name), error, createButton);
     if (server) void readinessCard(container);
@@ -692,10 +697,9 @@ export function openOnboardingPanel(callbacks: OnboardingCallbacks) {
   async function renderPath() {
     body.replaceChildren();
     const path = ONBOARDING_PATHS.find((item) => item.id === current)!;
-    const heading = el('h3', path.title);
-    const outcome = el('p', path.outcome);
     const content = block('onboarding-content');
-    body.append(heading, outcome, content);
+    if (current !== 'empty') body.append(el('h3', path.title));
+    body.append(content);
     if (current === 'empty') {
       const server = await apiAvailable();
       renderEmpty(content, server);

@@ -25,6 +25,7 @@ import { previews, showResult } from './results';
 import { playground, labRecords } from './lab';
 import { data, editEnvironment, syncLab, navigate, send } from './lab-controls';
 import { stage1 } from './stage1';
+import { localApiOrigin } from './local-api';
 import { notFound } from './not-found';
 import { currentProjectChange, demoMode, projectId, storageKey } from './storage';
 import { workspaceName, newProject, openProjects, importProject, exportProject } from './projects';
@@ -1110,8 +1111,8 @@ function render() {
       create(
         'p',
         demoMode
-          ? 'Demo contracts and runs stay separate from your projects. All writes are private.'
-          : 'Private Soroban Fork · Protocol 30 · No public writes',
+          ? 'The demo workspace keeps its data separate from your projects.'
+          : localApiOrigin ? 'Private Soroban Fork · Protocol 30 · No public writes' : 'Browser workspace',
       ),
     );
   if (page === 'stage1')
@@ -1131,7 +1132,7 @@ function render() {
   const footer = create('footer');
   footer.append(
     icon('server'),
-    create('span', 'Self-hosted'),
+    create('span', localApiOrigin ? 'Self-hosted' : 'Browser only'),
     icon('database'),
     create('span', 'Local data'),
     create(

@@ -1,6 +1,7 @@
 import type { ManualInputs, StageRun, StageSnapshot } from '../src/core/stage1-types';
 import { create, form, openPanel, panel } from './ui';
 import { testConsole } from './stage1-console';
+import { localApiOrigin } from './local-api';
 import './stage1.css';
 
 const defaults: ManualInputs = { setValue: '42', addValue: '8' };
@@ -260,7 +261,7 @@ export function stage1() {
               new Date(run.finishedAt ?? run.startedAt).toLocaleString() +
               ' · ' +
               run.runId
-          : 'No test has been recorded on this machine.',
+          : localApiOrigin ? 'No test has been recorded on this machine.' : 'Preview the isolation checks below.',
       ),
     );
     actions.replaceChildren();
@@ -282,7 +283,7 @@ export function stage1() {
       if (run?.status === 'stopped' && snapshot.enabled) {
         const id = run.runId;
         actions.append(action('Close results', () => void load('dismiss', { 'X-SoroBox-Run': id })));
-      } else actions.append(action('Refresh', () => void load()));
+      } else if (localApiOrigin) actions.append(action('Refresh', () => void load()));
       if (snapshot.enabled)
         actions.append(
           action(run?.manual ? 'Run automatically' : run ? 'Run again' : 'Run Stage 1', confirmRun),
@@ -317,9 +318,7 @@ export function stage1() {
       const hint = create('p', 'Read-only view. Start the local test server with ');
       hint.append(
         create('code', 'npm run dev:stage1'),
-        ' or run ',
-        create('code', 'npm run checkpoint1'),
-        ' and refresh.',
+        ' and open Statebox tests from the local demo library.',
       );
       notice.append(hint);
     }
@@ -443,6 +442,10 @@ export function stage1() {
     headers: Record<string, string> = {},
   ) {
     if (!area.isConnected) return;
+    if (!localApiOrigin) {
+      display({ enabled: false, run: null });
+      return;
+    }
     const token = ++request;
     clearTimeout(timer);
     try {

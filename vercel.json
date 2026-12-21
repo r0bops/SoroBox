@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "dist/web",
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "^/(demo|sandbox|demo/playground)/?$", "dest": "/index.html" },
+    {
+      "src": "^/docs(/(installation|quickstart|concepts|worker|scenarios|presets|debugging|projects|reference|troubleshooting|reproducibility|cli-workflow|migration-recovery))?/?$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/(sandbox|demo/playground)/(overview|contracts|files|playground|environments|actors|integrations|scenarios|suites|runs|inspector|snapshots|comparisons|stage1|settings)/?$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/(sandbox/playground|demo/playground(/playground)?)/(setup|environment|edit|run|draft|archive)/[A-Za-z0-9_-]+/?$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/(sandbox|demo/playground)/environments/(run|recipe)/[A-Za-z0-9_-]+/?$",
+      "dest": "/index.html"
+    },
+    { "src": "/(.*)", "dest": "/index.html", "status": 404 }
+  ]
+}

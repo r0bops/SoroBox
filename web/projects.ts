@@ -1,4 +1,5 @@
 import { openProject } from './routes';
+import { localApiOrigin } from './local-api';
 import { fileStore, packFiles, unpackFiles } from './file-store';
 import {
   PROJECT_LIMIT,
@@ -94,6 +95,7 @@ function inventory(file: ProjectFile) {
 }
 
 async function serverAvailable() {
+  if (!localApiOrigin) return false;
   const response = await projectFetch('/api/playground/artifacts');
   if (!response.ok) throw Error('Project unavailable. Reopen the original server or switch projects.');
   return (await response.json()).enabled === true;
@@ -173,16 +175,18 @@ export async function openProjects() {
     const id = key.split('.').at(-2);
     if (id && projectIdPattern.test(id) && storageKey('name', id) === key) projects.set(id, nameOf(id)!);
   }
-  try {
-    const response = await fetch(endpoint, { cache: 'no-store' });
-    if (response.ok) {
-      const { projects: privateList } = (await response.json()) as {
-        projects: { id: string; name: string }[];
-      };
-      for (const { id, name } of privateList) if (!projects.has(id)) projects.set(id, name);
+  if (localApiOrigin) {
+    try {
+      const response = await fetch(endpoint, { cache: 'no-store' });
+      if (response.ok) {
+        const { projects: privateList } = (await response.json()) as {
+          projects: { id: string; name: string }[];
+        };
+        for (const { id, name } of privateList) if (!projects.has(id)) projects.set(id, name);
+      }
+    } catch {
+      /* The browser's project list is still available offline. */
     }
-  } catch {
-    /* The browser's project list is still available offline. */
   }
   if (!panel.open || panel.firstChild !== pending) return;
   for (const [id, name] of projects) {

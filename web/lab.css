@@ -50,6 +50,30 @@
   font-size: 18px;
   line-height: 1.4;
 }
+.lab .lab-card a {
+  color: var(--highlight);
+}
+.lab .preset-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+}
+.lab .preset-results > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  background: var(--editor);
+  border-radius: 8px;
+}
+.lab .preset-results b {
+  font-size: 16px;
+}
+.lab .preset-results small {
+  margin: 0;
+}
+.lab .preset-steps {
+  padding-left: 24px;
+}
 .lab .lab-card h3 {
   margin: 20px 0 6px;
   font-size: 14px;

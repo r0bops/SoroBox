@@ -77,7 +77,7 @@ docker info</pre>
         <pre>npm ci
 npm run setup
 npm run dev:playground</pre>
-        <p>Leave the terminal running. Open <a href="http://127.0.0.1:5191/sandbox">the local sandbox on port 5191</a>. Select <b>Playground</b> and look for <b>Upload WASM</b>. On subsequent launches, just run <code>npm run dev:playground</code>.</p>`,
+        <p>Leave the terminal running. Open the address printed by Vite on port 5191 and choose <b>Open sandbox → Playground</b>. For demo presets, run <code>npm run fixtures:compatibility</code> once to prepare external contracts, then choose <b>View demos → Open demo playground</b> on the local site.</p>`,
       ],
       [
         'servers',
@@ -459,7 +459,7 @@ npm run test:web</pre><pre>SOROBOX_LIVE_WORKER=1 npx playwright test tests/stage
       [
         'diagnostics',
         'Run the Stage 1 diagnostic',
-        `<p>After setup, run <code>npm run dev:stage1</code> and open <a href="http://127.0.0.1:5190/demo/playground/stage1">Statebox tests on port 5190</a>. Start a manual run with 17 and 5. After both writes, worker A should read 22 while B still reads 0. Reset A and verify it reads 0 again. Finish cleanup.</p>`,
+        `<p>After setup, run <code>npm run dev:stage1</code> and open the address printed by Vite on port 5190. Choose <b>View demos → Open Statebox tests</b>. Start a manual run with 17 and 5. After both writes, worker A should read 22 while B still reads 0. Reset A and verify it reads 0 again. Finish cleanup.</p>`,
       ],
     ],
   },

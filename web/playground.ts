@@ -1,4 +1,5 @@
 import { navigateWorkspace } from './routes';
+import { localApiOrigin } from './local-api';
 import { demoMode, projectFetch } from './storage';
 import type {
   PlaygroundApiError,
@@ -24,7 +25,7 @@ interface PlaygroundState {
 
 const state: PlaygroundState = {
   available: false,
-  loaded: false,
+  loaded: !localApiOrigin,
   backendCeiling: 30,
   maxBytes: 1024 * 1024,
   artifacts: [],
@@ -53,6 +54,7 @@ export function initPlayground(listener: () => void): void {
 }
 
 export async function refreshPlayground(): Promise<PlaygroundState> {
+  if (!localApiOrigin) return state;
   const token = ++refreshToken;
   try {
     const response = await projectFetch('/api/playground/artifacts', {
@@ -621,6 +623,13 @@ export function reattachLegacyWasm(
         'Playground service unavailable',
         'The digest matches this legacy record, but the local playground service is not enabled.',
       );
+      if (!localApiOrigin) {
+        panel.append(create('p', 'After local setup, use Contracts → Upload WASM to register this file.'));
+        const guide = create('a', 'Local setup instructions');
+        guide.href = '/docs/installation#worker';
+        panel.append(guide);
+        return;
+      }
       panel.append(
         create(
           'p',

@@ -1,3 +1,5 @@
+import { localApiOrigin } from './local-api';
+
 export const app = document.querySelector<HTMLElement>('#app')!;
 export const panel = document.querySelector<HTMLDialogElement>('#panel')!;
 export const all = (selector: string, root: ParentNode = app) => [
@@ -41,6 +43,25 @@ export function notify(message: string) {
   toast.textContent = message;
   clearTimeout(timer);
   timer = window.setTimeout(() => (toast.textContent = ''), 4000);
+}
+
+export function copyButton(source: HTMLElement, label = 'Copy') {
+  const button = create('button', label);
+  button.type = 'button';
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(source.textContent!);
+      button.textContent = 'Copied';
+      setTimeout(() => (button.textContent = label), 1600);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      notify('Command selected. Copy it with Ctrl or ⌘ C.');
+    }
+  };
+  return button;
 }
 
 export function openPanel(title: string, description?: string) {
@@ -141,6 +162,10 @@ export function form(
 }
 
 export async function showReport() {
+  if (!localApiOrigin) {
+    openPanel('Checkpoint 1', 'Run npm run checkpoint1 in a prepared checkout to generate a local report.');
+    return;
+  }
   openPanel('Checkpoint 1', 'Reading local CLI evidence…');
   try {
     const response = await fetch('/api/checkpoint');

@@ -14,7 +14,8 @@ import type {
   Step,
 } from '../src/core/lab-types';
 import type { PlaygroundArtifact } from '../src/core/playground-types';
-import { create, notify, panel } from './ui';
+import { copyButton, create, notify, panel } from './ui';
+import { localApiOrigin } from './local-api';
 import { demoMode, projectFetch, storageKey } from './storage';
 import { playgroundState, refreshPlayground } from './playground';
 import {
@@ -1423,7 +1424,7 @@ export function playground(upload: () => void, heading: HTMLElement) {
   const refresh = btn('Refresh', () => void load());
   const tools = actions(home, refresh);
   tools.classList.add('bench-tools');
-  heading.append(tools);
+  if (localApiOrigin) heading.append(tools);
   root.append(error, body);
 
   async function perform(action: string, params: object) {
@@ -1958,23 +1959,26 @@ export function playground(upload: () => void, heading: HTMLElement) {
     try {
       if (!playgroundState().loaded) await refreshPlayground();
       if (!playgroundState().available) {
-        body.replaceChildren(
-          box(
-            'lab-card',
-            create('h2', 'Start the local playground'),
-            create('p', 'Use the playground server for private execution. Keep it running while testing.'),
-            create('code', 'npm run dev:playground'),
-            actions(
-              btn(
-                'Open local playground',
-                () =>
-                  (location.href =
-                    'http://127.0.0.1:5191' +
-                    (demoMode ? '/demo/playground' + location.search : '/sandbox/playground')),
-              ),
-            ),
-          ),
+        home.hidden = true;
+        const command = create('code', 'npm run dev:playground');
+        const guide = create('a', 'First-time setup');
+        guide.href = '/docs/installation#worker';
+        const local = box(
+          'lab-card',
+          create('h2', 'Run locally'),
+          create('p', 'For private contract execution, start Docker and run this command in your prepared SoroBox checkout.'),
+          command,
+          actions(copyButton(command, 'Copy command'), guide),
         );
+        if (demoMode) {
+          const { previewPresets } = await import('./demo-presets');
+          body.replaceChildren(previewPresets(), local);
+        } else {
+          const demos = create('a', 'Explore demo presets');
+          demos.href = '/demo/playground';
+          local.append(create('p', 'To preview contracts in your browser, try a demo.'), demos);
+          body.replaceChildren(local);
+        }
         return;
       }
       await syncLab();

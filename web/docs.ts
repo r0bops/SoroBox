@@ -1,6 +1,6 @@
 import { guides } from './docs-content';
 import { appearance } from './theme';
-import { app, create, notify, openPanel, panel } from './ui';
+import { app, copyButton, create, openPanel, panel } from './ui';
 import { notFound } from './not-found';
 import icons from './icons.json';
 import './docs.css';
@@ -40,25 +40,10 @@ function showDocs() {
   menu.onclick = () =>
     menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
   for (const pre of app.querySelectorAll('pre')) {
-    const code = pre.textContent!;
-    const copy = create('button', 'Copy');
-    copy.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(code);
-        copy.textContent = 'Copied';
-        setTimeout(() => (copy.textContent = 'Copy'), 1600);
-      } catch {
-        const range = document.createRange();
-        range.selectNodeContents(pre);
-        window.getSelection()?.removeAllRanges();
-        window.getSelection()?.addRange(range);
-        notify('Command selected. Copy it with Ctrl or ⌘ C.');
-      }
-    };
     const wrap = create('div');
     wrap.className = 'doc-code';
     pre.replaceWith(wrap);
-    wrap.append(pre, copy);
+    wrap.append(pre, copyButton(pre));
   }
   const search = () => {
     if (panel.open) return;
