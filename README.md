@@ -11,6 +11,13 @@
 </p>
 
 <p align="center">
+  <a href="https://sorobox.vercel.app"><strong>Live demo</strong></a> ·
+  <a href="https://sorobox.vercel.app/demo">/demo</a> ·
+  <a href="https://sorobox.vercel.app/docs">/docs</a> ·
+  <a href="https://sorobox.vercel.app/sandbox">/sandbox</a>
+</p>
+
+<p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#try-the-vault-demo">Vault demo</a> ·
   <a href="#verify-the-sandbox">Verification</a> ·
