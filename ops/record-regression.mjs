@@ -27,4 +27,4 @@ const bundle = await makeRegression({
   fixed: fixture.artifacts[0].wasmBase64,
 });
 console.log(bundle.tx.hash, bundle.result);
-await writeFile('web/public/failed-tx.sorobox.json', JSON.stringify(bundle, null, 2) + '\n');
+await writeFile('fixtures/private-deposit.sorobox.json', JSON.stringify(bundle, null, 2) + '\n');

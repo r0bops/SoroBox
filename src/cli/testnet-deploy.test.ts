@@ -5,7 +5,7 @@ import { Keypair } from '@stellar/stellar-sdk';
 import { testnetDeploy } from './testnet-deploy.js';
 import type { Regression } from '../core/regression.js';
 
-const fixture = 'web/public/failed-tx.sorobox.json';
+const fixture = 'fixtures/private-deposit.sorobox.json';
 const sample = JSON.parse(readFileSync(fixture, 'utf8')) as Regression;
 const path = 'contracts/wasm/sorobox_deposit.wasm';
 const args = ['--wasm', path, '--fixture', fixture, '--source-env', 'SOROBOX_TESTNET_SECRET'];

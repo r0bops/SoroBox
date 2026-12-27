@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 
-const pinned = '9bfc85758f6f4dd64c692cff243d6942101127cb1854c108ca17b0bed8e142f9';
+const pinned = 'e58bb54f675842779bbf531ed23b20054e70e64efd6e409a7eba4aa295a2c353';
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const docker = (...args) => spawnSync('docker', args, { encoding: 'utf8', timeout: 10000 });
 const delta = (a, b) =>
@@ -14,7 +14,14 @@ function print(bundle, mode) {
   const { original: a, fixed: b } = bundle.result;
   console.log('SoroBox  ·  Failed TX → Proven Fix  ·  ' + mode);
   console.log('TX (' + bundle.origin.kind + ')  ' + bundle.tx.hash);
-  console.log('Call  ' + bundle.tx.fn + '  ·  ledger ' + a.ledger);
+  const state =
+    bundle.origin.kind === 'private'
+      ? 'private ledger'
+      : bundle.origin.history
+        ? 'previous ledger'
+        : 'captured at reproduction, ledger';
+  if (bundle.origin.kind === 'testnet') console.log('Failed on testnet ledger ' + bundle.origin.ledger);
+  console.log('Call  ' + bundle.tx.fn + '  ·  ' + state + ' ' + a.ledger);
   console.log('Original FAIL  ' + a.sha256.slice(0, 12) + '  ' + a.error.split('\n')[0]);
   console.log('Fixed    PASS  ' + b.sha256.slice(0, 12));
   for (const [key, label] of [
@@ -32,6 +39,7 @@ function print(bundle, mode) {
         delta(a[key], b[key]) +
         ')',
     );
+  console.log('Storage entries changed  ' + a.storage.length + ' → ' + b.storage.length);
   if (b.after)
     console.log(
       'Storage  account ' +

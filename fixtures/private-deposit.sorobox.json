@@ -1,0 +1,348 @@
+{
+  "format": "sorobox-regression",
+  "version": 1,
+  "origin": {
+    "kind": "private",
+    "salt": "93cb794975b1d56db742c8ee1fd9e4e592f592ca04ac1999c5b90c17487b2834"
+  },
+  "tx": {
+    "hash": "c6862c457b12c393c6cffd701bdce37169c77d3c160fabe02c56c95134befb9f",
+    "contract": "CDV5TRNAZUMBLR7FGWAQIT7PXQLZHEAOCPYDFFUDCBBSVJ5DDIUNLE2L",
+    "fn": "deposit",
+    "args": [
+      "AAAACgAAAAAAAAAAAAAAAAAAAGQ="
+    ],
+    "source": "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+    "envelope": "AAAAAgAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQAAAGQAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAAB69nFoM0YFcflNYEET++8F5OQDhPwMpaDEEMqp6MaKNUAAAAHZGVwb3NpdAAAAAABAAAACgAAAAAAAAAAAAAAAAAAAGQAAAAAAAAAAAAAAAA="
+  },
+  "reads": {
+    "network": {
+      "name": "Stellar testnet",
+      "passphrase": "Test SDF Network ; September 2015",
+      "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+      "rpcUrl": "https://soroban-testnet.stellar.org"
+    },
+    "capture": {
+      "startedAt": "2026-12-21T02:02:57.386Z",
+      "finishedAt": "2026-12-21T02:03:01.349Z",
+      "sourceLedgerRange": {
+        "min": 6358984,
+        "max": 6358984
+      },
+      "mixedLedger": false,
+      "coherentPointInTime": true,
+      "protocol": 30,
+      "backend": "0.9.5",
+      "workerVersion": "0.9.5",
+      "workerRevision": "4c42410df21711fb49d7b936e0017b35b3d933f0",
+      "initialClock": {
+        "sequence": 6358984,
+        "timestamp": "1797818576"
+      }
+    },
+    "failedRequests": [],
+    "observations": [
+      {
+        "kind": "rpc",
+        "id": "rpc-getLatestLedger-1",
+        "method": "getLatestLedger",
+        "params": {},
+        "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "result": {
+          "id": "4c1eaae0240fd95a74d9c74f8ec198451f4b97d53ccbf9fa201ce1c7fa73f3c6",
+          "protocolVersion": 30,
+          "sequence": 6358984,
+          "closeTime": "1797818576",
+          "headerXdr": "AAAAHhy+1kE3EeC39Oj91wniV9ANkaRBXfh8zT76XNDzyXU5uN+Dk2F6qfczULiDTlUmN8AH4AJcbJ3yQ1YWzhFYfPkAAAAAayiI0AAAAAAAAAADAAABopZWb2IAAAAA1XJp2WJQ90ltB5vi6DUSNu//6NOcLga/q7FCHxf8ZxwAAABAvoeRyyiaCMOFsH0mNHGbO4XD2QxOMV56QaszZOm7ZKrSZSBKjkmsXa7ERSPalBBONAkfnvPtJDS4IpV7gPDqDyz6vB1rymqMwVCu8meCdjsi5rJNG+brWUYV3OdSOE3yKXaUBCQ7RgMbvDpN/119LSvUPSfTZRiw2CYMQZl3Ek0AYQfIDeC2s6dkAAAAADG1hXz4HQAAAAAAAAAAABU3nQAAAGQATEtAAAAAyA1Y/Qy8JTFXkmaEwsyrovAbZh4qofqrSaz7cTz6SQiyKCImIGxmmH1OXl7fn4vKQlYLuMLwghk1JoV3zhzfbsvV16RWfairioApXfG8cq5E1GM1joGxnWYPq6rOxdy65NagLr30gwHyZqrZeJzjR4hxJnYj1fqpC48clitFun9VAAAAAA=="
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:02:57.386Z",
+          "ledger": 6358984,
+          "protocol": 30
+        }
+      },
+      {
+        "kind": "rpc",
+        "id": "rpc-getLedgers-2",
+        "method": "getLedgers",
+        "params": {
+          "startLedger": 6358984,
+          "pagination": {
+            "limit": 1
+          }
+        },
+        "paramsHash": "e3c34567e11be27c7f7d8faa86f9b4a2846318db53a6f2ed9fa7408c2eec22de",
+        "result": {
+          "ledgers": [
+            {
+              "hash": "4c1eaae0240fd95a74d9c74f8ec198451f4b97d53ccbf9fa201ce1c7fa73f3c6",
+              "sequence": 6358984,
+              "ledgerCloseTime": "1797818576",
+              "headerXdr": "TB6q4CQP2Vp02cdPjsGYRR9Ll9U8y/n6IBzhx/pz88YAAAAeHL7WQTcR4Lf06P3XCeJX0A2RpEFd+HzNPvpc0PPJdTm434OTYXqp9zNQuINOVSY3wAfgAlxsnfJDVhbOEVh8+QAAAABrKIjQAAAAAAAAAAMAAAGillZvYgAAAADVcmnZYlD3SW0Hm+LoNRI27//o05wuBr+rsUIfF/xnHAAAAEC+h5HLKJoIw4WwfSY0cZs7hcPZDE4xXnpBqzNk6btkqtJlIEqOSaxdrsRFI9qUEE40CR+e8+0kNLgilXuA8OoPLPq8HWvKaozBUK7yZ4J2OyLmsk0b5utZRhXc51I4TfIpdpQEJDtGAxu8Ok3/XX0tK9Q9J9NlGLDYJgxBmXcSTQBhB8gN4Lazp2QAAAAAMbWFfPgdAAAAAAAAAAAAFTedAAAAZABMS0AAAADIDVj9DLwlMVeSZoTCzKui8BtmHiqh+qtJrPtxPPpJCLIoIiYgbGaYfU5eXt+fi8pCVgu4wvCCGTUmhXfOHN9uy9XXpFZ9qKuKgCld8bxyrkTUYzWOgbGdZg+rqs7F3Lrk1qAuvfSDAfJmqtl4nONHiHEmdiPV+qkLjxyWK0W6f1UAAAAAAAAAAA=="
+            }
+          ],
+          "latestLedger": 6358984,
+          "latestLedgerCloseTime": 1797818576,
+          "oldestLedger": 6238025,
+          "oldestLedgerCloseTime": 1797213777,
+          "cursor": "6358984"
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:02:57.645Z",
+          "ledger": 6358984,
+          "protocol": 30
+        }
+      },
+      {
+        "kind": "rpc",
+        "id": "rpc-getNetwork-3",
+        "method": "getNetwork",
+        "params": {},
+        "paramsHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "result": {
+          "friendbotUrl": "https://friendbot.stellar.org/",
+          "passphrase": "Test SDF Network ; September 2015",
+          "protocolVersion": 30
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:02:57.818Z",
+          "ledger": 6358984,
+          "protocol": 30
+        }
+      },
+      {
+        "kind": "entry",
+        "id": "entry-4",
+        "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+        "entry": {
+          "key": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQ==",
+          "xdr": "AAAAAAAAAAABlHJijueOuScU0i0DkJY8JNkn6gCZmUhuiR+sLaqcIQAAABjioS6YAAafZAAAAAIAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABVdvEAAAAAau60jg==",
+          "lastModifiedLedgerSeq": 6261378
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:02:58.728Z",
+          "ledger": 6358984,
+          "protocol": 30
+        },
+        "requiredBy": "getLedgerEntries 0103ced66581"
+      },
+      {
+        "kind": "entry",
+        "id": "entry-5",
+        "key": "AAAABy7ivoexCjz/p+MtpD0nNqgEEI+0SityUi9yPTe0VQgj",
+        "entry": null,
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:02:59.174Z",
+          "ledger": 6358984,
+          "protocol": 30
+        },
+        "requiredBy": "getLedgerEntries 20ea845a53ab"
+      },
+      {
+        "kind": "entry",
+        "id": "entry-6",
+        "key": "AAAABgAAAAHr2cWgzRgVx+U1gQRP77wXk5AOE/AyloMQQyqnoxoo1QAAABQAAAAB",
+        "entry": null,
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:02:59.759Z",
+          "ledger": 6358984,
+          "protocol": 30
+        },
+        "requiredBy": "getLedgerEntries c339b10d5edb"
+      },
+      {
+        "kind": "entry",
+        "id": "entry-7",
+        "key": "AAAACAAAAAE=",
+        "entry": {
+          "key": "AAAACAAAAAE=",
+          "xdr": "AAAACAAAAAEAAAAAIpIZAAAAAAAX14QAAAAAAAAAAAMCgAAA",
+          "lastModifiedLedgerSeq": 5194532
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:03:00.517Z",
+          "ledger": 6358984,
+          "protocol": 30
+        },
+        "requiredBy": "getLedgerEntries f17dc7463584"
+      },
+      {
+        "kind": "entry",
+        "id": "entry-8",
+        "key": "AAAACAAAAAI=",
+        "entry": {
+          "key": "AAAACAAAAAI=",
+          "xdr": "AAAACAAAAAIAAAfQAAYagAAAB9AABIgoAAAAyAADDUAAAADIAAIEAAAAAAAAAAMNAAAAAAAABOIAAAAAAAAA3wAAAAGhO4YA////////vZgAAAAAAAAnEAAAE4g=",
+          "lastModifiedLedgerSeq": 5385212
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:03:00.682Z",
+          "ledger": 6358984,
+          "protocol": 30
+        },
+        "requiredBy": "getLedgerEntries 05d8bdf813f3"
+      },
+      {
+        "kind": "entry",
+        "id": "entry-9",
+        "key": "AAAACAAAAA8=",
+        "entry": {
+          "key": "AAAACAAAAA8=",
+          "xdr": "AAAACAAAAA8AAAGQAAAAAAAAAbU=",
+          "lastModifiedLedgerSeq": 5194532
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:03:00.848Z",
+          "ledger": 6358984,
+          "protocol": 30
+        },
+        "requiredBy": "getLedgerEntries e2782ca80c49"
+      },
+      {
+        "kind": "entry",
+        "id": "entry-10",
+        "key": "AAAACAAAAAM=",
+        "entry": {
+          "key": "AAAACAAAAAM=",
+          "xdr": "AAAACAAAAAMAAAAAAAAH7Q==",
+          "lastModifiedLedgerSeq": 5194532
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:03:01.025Z",
+          "ledger": 6358984,
+          "protocol": 30
+        },
+        "requiredBy": "getLedgerEntries 444cbbbe3b78"
+      },
+      {
+        "kind": "entry",
+        "id": "entry-11",
+        "key": "AAAACAAAAAQ=",
+        "entry": {
+          "key": "AAAACAAAAAQ=",
+          "xdr": "AAAACAAAAAQAAEAAAAAAAAAACcQ=",
+          "lastModifiedLedgerSeq": 5194532
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:03:01.188Z",
+          "ledger": 6358984,
+          "protocol": 30
+        },
+        "requiredBy": "getLedgerEntries 06c2dd2f2680"
+      },
+      {
+        "kind": "entry",
+        "id": "entry-12",
+        "key": "AAAACAAAAAU=",
+        "entry": {
+          "key": "AAAACAAAAAU=",
+          "xdr": "AAAACAAAAAUADS8AAAIEAAAAAAAAAADL",
+          "lastModifiedLedgerSeq": 5194532
+        },
+        "provenance": {
+          "kind": "original",
+          "source": "read-relay",
+          "network": "Stellar testnet",
+          "passphrase": "Test SDF Network ; September 2015",
+          "observedAt": "2026-12-21T02:03:01.349Z",
+          "ledger": 6358984,
+          "protocol": 30
+        },
+        "requiredBy": "getLedgerEntries a498c649f2d1"
+      }
+    ]
+  },
+  "original": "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c2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AADdCARuYW1lABUUc29yb2JveF9kZXBvc2l0Lndhc20BnggSAEpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3aGFzX2NvbnRyYWN0X2RhdGExN2gwODI3MDJlY2E3NDJlMzY5RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN2dldF9jb250cmFjdF9kYXRhMTdoNzI2YzdiZjM3MGRjNTRmYUUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdwdXRfY29udHJhY3RfZGF0YTE3aGUwOGQ4ZTZiZDViYjZkNDhFA0ZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfaGk2NDE3aDg1YTY4ZjE4NWFkODFmZTVFBEZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfbG82NDE3aGMyYTNkNmRkMjRjYmI4M2ZFBUpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDIwb2JqX2Zyb21faTEyOF9waWVjZXMxN2hlYjhiNmUzZTllMzY2ODk5RQY5X1pOMTFzb3JvYmFuX3NkazdzdG9yYWdlOEluc3RhbmNlM2dldDE3aDM4YTBkOWVkZWQzZThjNTBFB5ABX1pOMTA0XyRMVCRpMTI4JHUyMCRhcyR1MjAkc29yb2Jhbl9lbnZfY29tbW9uLi5jb252ZXJ0Li5UcnlGcm9tVmFsJExUJEUkQyRzb3JvYmFuX2Vudl9jb21tb24uLnZhbC4uVmFsJEdUJCRHVCQxMnRyeV9mcm9tX3ZhbDE3aDk5YjFkMWE5ZDcwY2VhNDBFCDlfWk4xMXNvcm9iYW5fc2RrN3N0b3JhZ2U4SW5zdGFuY2Uzc2V0MTdoNTBmNGYzNzdjZjBjNDY1MUUJXl9aTjYwXyRMVCRVJHUyMCRhcyR1MjAkc29yb2Jhbl9zZGsuLmVudi4uSW50b1ZhbCRMVCRFJEMkVCRHVCQkR1QkOGludG9fdmFsMTdoMGRjYWViN2I2NjkzMGM4MkUKLl9aTjE1c29yb2JveF9kZXBvc2l0NXZhdWx0MTdoMTIwYzc2N2M2MDk5NzJmZUULMF9aTjE1c29yb2JveF9kZXBvc2l0N2FjY291bnQxN2hlZWVkMzg5NTA4NWQ4NTRlRQwNX19jb25zdHJ1Y3Rvcg0pX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc1cGFuaWMOD2FjY291bnRfYmFsYW5jZQ8HZGVwb3NpdBANdmF1bHRfYmFsYW5jZREtX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc5cGFuaWNfZm10BxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEATQlwcm9kdWNlcnMCCGxhbmd1YWdlAQRSdXN0AAxwcm9jZXNzZWQtYnkBBXJ1c3RjHTEuOTUuMCAoNTk4MDc2MTZlIDIwMjYtMDQtMTQpACIPdGFyZ2V0X2ZlYXR1cmVzASsPbXV0YWJsZS1nbG9iYWxz",
+  "fixed": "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CHJzc2RrdmVyAAAALzI1LjMuMiMwNzYwODNjNmZlMzJhYjg5NjYwZGE5ZWI5MGYzNDQ0NWVlYTQ2MDc5AADdCARuYW1lABUUc29yb2JveF9kZXBvc2l0Lndhc20BnggSAEpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0NmxlZGdlcjE3aGFzX2NvbnRyYWN0X2RhdGExN2gwODI3MDJlY2E3NDJlMzY5RQFKX1pOMTdzb3JvYmFuX2Vudl9ndWVzdDVndWVzdDZsZWRnZXIxN2dldF9jb250cmFjdF9kYXRhMTdoNzI2YzdiZjM3MGRjNTRmYUUCSl9aTjE3c29yb2Jhbl9lbnZfZ3Vlc3Q1Z3Vlc3Q2bGVkZ2VyMTdwdXRfY29udHJhY3RfZGF0YTE3aGUwOGQ4ZTZiZDViYjZkNDhFA0ZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfaGk2NDE3aDg1YTY4ZjE4NWFkODFmZTVFBEZfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDE2b2JqX3RvX2kxMjhfbG82NDE3aGMyYTNkNmRkMjRjYmI4M2ZFBUpfWk4xN3Nvcm9iYW5fZW52X2d1ZXN0NWd1ZXN0M2ludDIwb2JqX2Zyb21faTEyOF9waWVjZXMxN2hlYjhiNmUzZTllMzY2ODk5RQY5X1pOMTFzb3JvYmFuX3NkazdzdG9yYWdlOEluc3RhbmNlM2dldDE3aDM4YTBkOWVkZWQzZThjNTBFB5ABX1pOMTA0XyRMVCRpMTI4JHUyMCRhcyR1MjAkc29yb2Jhbl9lbnZfY29tbW9uLi5jb252ZXJ0Li5UcnlGcm9tVmFsJExUJEUkQyRzb3JvYmFuX2Vudl9jb21tb24uLnZhbC4uVmFsJEdUJCRHVCQxMnRyeV9mcm9tX3ZhbDE3aDk5YjFkMWE5ZDcwY2VhNDBFCDlfWk4xMXNvcm9iYW5fc2RrN3N0b3JhZ2U4SW5zdGFuY2Uzc2V0MTdoNTBmNGYzNzdjZjBjNDY1MUUJXl9aTjYwXyRMVCRVJHUyMCRhcyR1MjAkc29yb2Jhbl9zZGsuLmVudi4uSW50b1ZhbCRMVCRFJEMkVCRHVCQkR1QkOGludG9fdmFsMTdoMGRjYWViN2I2NjkzMGM4MkUKLl9aTjE1c29yb2JveF9kZXBvc2l0NXZhdWx0MTdoMTIwYzc2N2M2MDk5NzJmZUULMF9aTjE1c29yb2JveF9kZXBvc2l0N2FjY291bnQxN2hlZWVkMzg5NTA4NWQ4NTRlRQwNX19jb25zdHJ1Y3Rvcg0pX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc1cGFuaWMOD2FjY291bnRfYmFsYW5jZQ8HZGVwb3NpdBANdmF1bHRfYmFsYW5jZREtX1JOdk50Q3M4Y20xdUEwcjgxel80Y29yZTlwYW5pY2tpbmc5cGFuaWNfZm10BxIBAA9fX3N0YWNrX3BvaW50ZXIJCgEABy5yb2RhdGEATQlwcm9kdWNlcnMCCGxhbmd1YWdlAQRSdXN0AAxwcm9jZXNzZWQtYnkBBXJ1c3RjHTEuOTUuMCAoNTk4MDc2MTZlIDIwMjYtMDQtMTQpACIPdGFyZ2V0X2ZlYXR1cmVzASsPbXV0YWJsZS1nbG9iYWxz",
+  "result": {
+    "original": {
+      "status": "FAIL",
+      "error": "host error: HostError: Error(Contract, #3)\n\nEvent log (newest first):\n   0: [Diagnostic Event] contract:CDV5TRNAZUMBLR7FGWAQIT7PXQLZHEAOCPYDFFUDCBBSVJ5DDIUNLE2L, topics:[error, Error(Contract, #3)], data:\"escalating Ok(ScErrorType::Contract) frame-exit to Err\"\n   1: [Diagnostic Event] topics:[fn_call, CDV5TRNAZUMBLR7FGWAQIT7PXQLZHEAOCPYDFFUDCBBSVJ5DDIUNLE2L, deposit], data:100\n",
+      "cpu": "292366",
+      "memory": "1138622",
+      "returnXdr": null,
+      "writes": 0,
+      "storage": [],
+      "before": {
+        "account": "100",
+        "vault": "0"
+      },
+      "after": {
+        "account": "100",
+        "vault": "0"
+      },
+      "ledger": 6358984,
+      "sha256": "cde22cecb81a643b9964250aa78f642e94c52bbc11562fa60708fdb51bb951ca"
+    },
+    "fixed": {
+      "status": "PASS",
+      "error": null,
+      "cpu": "328388",
+      "memory": "1140332",
+      "returnXdr": "AAAAAQ==",
+      "writes": 2,
+      "storage": [
+        {
+          "key": "{\"contract_data\":{\"contract\":\"CDV5TRNAZUMBLR7FGWAQIT7PXQLZHEAOCPYDFFUDCBBSVJ5DDIUNLE2L\",\"key\":\"ledger_key_contract_instance\",\"durability\":\"persistent\"}}",
+          "before": "{\n  \"last_modified_ledger_seq\": 0,\n  \"data\": {\n    \"contract_data\": {\n      \"ext\": \"v0\",\n      \"contract\": \"CDV5TRNAZUMBLR7FGWAQIT7PXQLZHEAOCPYDFFUDCBBSVJ5DDIUNLE2L\",\n      \"key\": \"ledger_key_contract_instance\",\n      \"durability\": \"persistent\",\n      \"val\": {\n        \"contract_instance\": {\n          \"executable\": {\n            \"wasm\": \"2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823\"\n          },\n          \"storage\": [\n            {\n              \"key\": {\n                \"symbol\": \"account\"\n              },\n              \"val\": {\n                \"i128\": \"100\"\n              }\n            },\n            {\n              \"key\": {\n                \"symbol\": \"vault\"\n              },\n              \"val\": {\n                \"i128\": \"0\"\n              }\n            }\n          ]\n        }\n      }\n    }\n  },\n  \"ext\": \"v0\"\n}\nSHA-256 4004419ddd8a9deef6dc7688ed614bef8e208b2a2cb05cfea07c100566c2a13d · Live through 6363079",
+          "after": "{\n  \"last_modified_ledger_seq\": 0,\n  \"data\": {\n    \"contract_data\": {\n      \"ext\": \"v0\",\n      \"contract\": \"CDV5TRNAZUMBLR7FGWAQIT7PXQLZHEAOCPYDFFUDCBBSVJ5DDIUNLE2L\",\n      \"key\": \"ledger_key_contract_instance\",\n      \"durability\": \"persistent\",\n      \"val\": {\n        \"contract_instance\": {\n          \"executable\": {\n            \"wasm\": \"2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823\"\n          },\n          \"storage\": [\n            {\n              \"key\": {\n                \"symbol\": \"account\"\n              },\n              \"val\": {\n                \"i128\": \"0\"\n              }\n            },\n            {\n              \"key\": {\n                \"symbol\": \"vault\"\n              },\n              \"val\": {\n                \"i128\": \"100\"\n              }\n            }\n          ]\n        }\n      }\n    }\n  },\n  \"ext\": \"v0\"\n}\nSHA-256 073645f957c64fb683701ea386c05f50595266d0d236688fc345eb474e1a4e1b · Live through 6363079"
+        }
+      ],
+      "before": {
+        "account": "100",
+        "vault": "0"
+      },
+      "after": {
+        "account": "0",
+        "vault": "100"
+      },
+      "ledger": 6358984,
+      "sha256": "2ee2be87b10a3cffa7e32da43d2736a804108fb44a2b72522f723d37b4550823"
+    }
+  },
+  "digest": "9bfc85758f6f4dd64c692cff243d6942101127cb1854c108ca17b0bed8e142f9"
+}
