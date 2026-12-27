@@ -118,3 +118,27 @@ dialog:has(.orbit):not(.maximized) {
     font-size: 12px;
   }
 }
+.orbit .orbit-offline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 8px;
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+}
+.orbit .orbit-offline p {
+  margin: 0;
+  grid-column: 1/-1;
+}
+.orbit .orbit-offline p:empty,
+.orbit [hidden] {
+  display: none;
+}
+.orbit details code {
+  display: block;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.orbit :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+}

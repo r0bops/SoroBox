@@ -3832,19 +3832,28 @@ export class Lab {
       check(stored, 'Fixture not found.');
       return { fixture: JSON.parse(stored.body) };
     }
-    if (data.action === 'proveFix') {
+    if (data.action === 'proveFix' || data.action === 'verifyRegression') {
       check(!this.transientWorkerBusy && this.workerCount() < WORKER_LIMIT, 'Wait for a free worker slot.');
-      const {artifact, bytes} = this.artifacts.getArtifactWithBytes(data.artifactId);
-      check(artifact.deployment.ready, 'Use a deployable candidate WASM.');
       this.transientWorkerBusy = true;
       try {
-        const {reproduceFailedTx} = await import('./regression.js');
-        return {regression: await reproduceFailedTx(data.id, bytes)};
+        const { reproduceFailedTx, verifyRegression } = await import('./regression.js');
+        if (data.action === 'verifyRegression') {
+          await verifyRegression(data.fixture);
+          return { regression: data.fixture };
+        }
+        const { artifact, bytes } = this.artifacts.getArtifactWithBytes(data.artifactId);
+        check(artifact.deployment.ready, 'Use a deployable candidate WASM.');
+        return { regression: await reproduceFailedTx(data.id, bytes) };
       } catch (error) {
         const hint = error instanceof Error ? error.message : '';
-        check(false, /^(Paste |Transaction |Only failed|Choose a single|Select two|This transaction|Regression not|Offline comparison|Captured executable)/.test(hint)
-          ? hint.slice(0, 200) : 'Private reproduction failed. Check testnet access, worker setup and compatibility.');
-      } finally { this.transientWorkerBusy = false; }
+        const known = /^(Paste |Transaction |Only failed|Choose a single|Select two|This transaction|Regression |Offline comparison|Captured executable|Use a deployable|Replay differs|Missing or incompatible|Conflicting or incomplete)/;
+        check(false, known.test(hint) ? hint.slice(0, 200) :
+          data.action === 'verifyRegression'
+            ? 'Offline replay failed. Check the exported regression and private worker setup.'
+            : 'Private reproduction failed. Check testnet access, worker setup and compatibility.');
+      } finally {
+        this.transientWorkerBusy = false;
+      }
     }
     if (data.action === 'standaloneCheck') {
       check(process.platform === 'linux' && process.arch === 'x64', 'Quickstart requires Linux x64 with Docker.');

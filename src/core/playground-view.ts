@@ -2,7 +2,7 @@ import { importTestnet } from './testnet-import.js';
 import { loadExamples } from './example-loader.js';
 import { captureHeight, prepareHeight } from './history-worker.js';
 import { archiveIndex, captureRecent, loadArchive, recentWindow } from './history-connected.js';
-import { inspectFixture, parseFixture } from './fixture.js';
+import { boundedTree, inspectFixture, parseFixture } from './fixture.js';
 import { replayCapabilityMatrix, checkRequirements } from './capabilities.js';
 import { loadBundledCollection } from './collections.js';
 import { examplePaths } from './example-catalog.js';
@@ -647,6 +647,20 @@ export function playgroundMiddleware(
               })),
             });
           return sendJson(res, 200, { run: lab.report(path.slice(base.length + 1)) });
+        }
+        if (path === base + '/regression' && req.method === 'POST' && req.headers['content-type'] === 'application/json') {
+          // Only the regression payload receives the larger fixture allowance.
+          // Never forward a caller-selected action or alter normal lab limits.
+          const raw = await readBoundedBody(req, PROJECT_LIMIT);
+          let fixture: unknown;
+          try {
+            fixture = JSON.parse(raw.toString('utf8'));
+          } catch {
+            throw new PlaygroundError('BAD_REQUEST', 400, 'Invalid regression JSON.', 'Select an exported regression.');
+          }
+          boundedTree(fixture, 'Regression');
+          const verified = await lab.command({ action: 'verifyRegression', requestId: randomUUID(), fixture });
+          return sendJson(res, 200, verified);
         }
         if (req.method !== 'POST' || path !== base || req.headers['content-type'] !== 'application/json') {
           req.resume();

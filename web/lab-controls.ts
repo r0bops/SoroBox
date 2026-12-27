@@ -43,6 +43,15 @@ export async function send(
   await syncLab();
   return result;
 }
+export async function verifyRegressionFile(fixture: Blob): Promise<LabResponse> {
+  if (!data.csrf) await syncLab();
+  return request('/regression', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-SoroBox-Session': data.csrf! },
+    body: fixture,
+  });
+}
+
 export function navigate(path = '') {
   panel.close();
   navigateWorkspace('playground', path);

@@ -64,7 +64,7 @@ jobs:
         run: node --test desktop/backend.test.mjs
       - run: npx playwright install --with-deps chromium
       - name: Check public pages, docs, themes and navigation
-        run: npx playwright test tests/docs.spec.ts tests/home.spec.ts tests/theme.spec.ts --workers=2
+        run: npx playwright test tests/docs.spec.ts tests/home.spec.ts tests/hosted.spec.ts tests/regression.spec.ts tests/theme.spec.ts --workers=2
       - name: Upload sanitized failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
@@ -95,6 +95,7 @@ jobs:
         run: |
           node --test dist/core/{fixture,history,backup,updates,authorization,wallet,local-api,reflector-live,integrations}.test.js
           npm run judge:demo -- --recorded
+          node dist/cli/main.js run web/public/failed-tx.sorobox.json --check
           node ops/history-smoke.mjs
           node ops/ttl-smoke.mjs
           node ops/update-smoke.mjs
