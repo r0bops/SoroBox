@@ -581,11 +581,7 @@ export interface BuildFixtureInput {
   contracts?: FixtureContractRef[];
 }
 
-/**
- * Convert a relay capture log plus the saved scenario into a portable fixture.
- * Missing entries stay authoritative absences; malformed records are dropped.
- */
-export function buildFixture(input: BuildFixtureInput): FixtureManifestV1 {
+export function captureObservations(input: Pick<BuildFixtureInput, 'network' | 'protocol' | 'captureLog' | 'failedRequests'>) {
   const records = parseCaptureLog(input.captureLog);
   if (!records.length)
     fail('The capture log has no upstream observations. Run the scenario with capture enabled.');
@@ -752,6 +748,17 @@ export function buildFixture(input: BuildFixtureInput): FixtureManifestV1 {
     if (previous !== undefined && previous !== value) conflictObs.push(obs);
     else if (previous === undefined) seen.set(obs.key, value);
   }
+  return { records, observations, failedRequests, min, max, initialSequence, initialTimestamp,
+    protocol, networkObs, latestObs, conflictObs };
+}
+
+/**
+ * Convert a relay capture log plus the saved scenario into a portable fixture.
+ * Missing entries stay authoritative absences; malformed records are dropped.
+ */
+export function buildFixture(input: BuildFixtureInput): FixtureManifestV1 {
+  const { records, observations, failedRequests, min, max, initialSequence, initialTimestamp,
+    protocol, networkObs, latestObs, conflictObs } = captureObservations(input);
   const absentKeys = [
     ...new Set(
       observations
@@ -1055,7 +1062,12 @@ export interface OfflineIndex {
   issues: string[];
 }
 
-export function buildOfflineIndex(fixture: FixtureManifestV1): OfflineIndex {
+export type RecordedReads = Pick<FixtureManifestV1, 'observations' | 'failedRequests'> & {
+  network: Pick<FixtureManifestV1['network'], 'passphrase' | 'networkId'>;
+  capture: Pick<FixtureManifestV1['capture'], 'sourceLedgerRange' | 'protocol'>;
+};
+
+export function buildOfflineIndex(fixture: RecordedReads): OfflineIndex {
   const rpc = new Map<string, Map<string, unknown>>();
   const entries = new Map<
     string,

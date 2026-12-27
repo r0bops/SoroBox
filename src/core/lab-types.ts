@@ -363,6 +363,7 @@ export type LedgerLifetimes = {
   }>;
 };
 export type LabResponse = {
+  regression?: unknown;
   standalone?: {
     backend: string; imageDigest: string; hostProtocol: number; ledger: number; sha256: string; fn: string;
     deployed: {contractId:string; receipt:string}; simulation: {resultXdr:string; fee:string};

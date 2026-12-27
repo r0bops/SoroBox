@@ -833,7 +833,7 @@ index a6478dd..6ddf580 100644
  }
 
  /// Take a worker-side `SimulationReply` and wire-encode it as the
-@@ -394,7 +532,13 @@ fn encode_simulation_reply(reply: SimulationReply) -> Result<serde_json::Value,
+@@ -394,7 +532,16 @@ fn encode_simulation_reply(reply: SimulationReply) -> Result<serde_json::Value,
              let body = SimulateTransactionResponse {
                  transaction_data: None,
                  min_resource_fee: None,
@@ -846,7 +846,11 @@ index a6478dd..6ddf580 100644
 +                        .collect(),
 +                ),
                  results: None,
-                 cost: None,
+-                cost: None,
++                cost: reply.mem_bytes.filter(|_| reply.resources.instructions > 0).map(|mem| SimulationCost {
++                    cpu_insns: reply.resources.instructions.to_string(),
++                    mem_bytes: mem.to_string(),
++                }),
                  latest_ledger,
 @@ -492,12 +636,13 @@ async fn handle_send_transaction(
          soroban_env_host::xdr::TransactionEnvelope::from_xdr(&envelope_bytes, Limits::none())
