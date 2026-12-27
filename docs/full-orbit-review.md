@@ -2,24 +2,31 @@
 
 This review covers the changes since `aa484df`. It includes the existing local work on Docker relay isolation, worker recovery, setup dependencies and Windows test preparation. The judge workflow and Compose support build on that work.
 
+## December 27 testnet proof
+
+The [failed transaction](https://stellar.expert/explorer/testnet/tx/d568c20f4d1a1c97d31274be0cc7893e4fe1753f9103520a8f0095cb16aff282) called `deposit_min` on the existing SoroBox test vault. The deployed WASM has no such method. Stellar returned `FAILED` with a trapped invocation at ledger 6,477,629. The candidate implements the missing method behind the `min-shares` feature. The model tracks test balances and shares.
+
+The official [fixture](../web/public/failed-tx.sorobox.json) uses **previous ledger 6,477,628**. The original failed without writes. The candidate returned 100 shares for a 100-unit deposit with a minimum of one. The comparison records an extra 151,645 CPU instructions, 74,633 bytes of memory, two ledger changes and one changed storage entry. A separate import through the local UI after the history window showed **Captured at reproduction** at ledger 6,477,702. The official export retains the earlier state.
+
+The export omits unrelated ledger-close metadata from both latest-ledger and ledger-page reads. Replay of the smaller fixture produced the same transaction, prior state, budgets, events and storage results. Its canonical digest is `e58bb54f675842779bbf531ed23b20054e70e64efd6e409a7eba4aa295a2c353`.
+
 ## What was verified on Linux
 
-- The production build and TypeScript checks passed. All 202 backend and fixture tests and 11 desktop backend tests passed. Browser checks covered the landing page, hosted export, docs, local replay, mobile layout and recovery from a missing walkthrough.
-- Both 1440×900 and 390×844 layouts displayed the walkthrough. The downloaded JSON matched the checked-in evidence. The local form rejected a successful transaction hash.
-- A clean source archive passed recorded verification without installing packages and built the Docker image with cached layers. The Compose app served an empty project, started a live Protocol 30 worker, deployed StateBox privately and removed the worker.
-- The judge command replayed the two WASMs using both Compose and the source installation. Both recorded zero upstream requests. Contract error #3 preserved the account's 100 units. The fix transferred all 100 to the vault. Missing Docker produced a labeled recording in default mode and a nonzero exit in strict mode.
-- A local rehearsal supplied a synthetic failed invocation while reading real testnet vault state. It exercised both current capture and recent reconstruction. The three public vault hashes in the README resolved to successful calls. A real failed public transaction remains unverified.
-
-## End-to-end follow-up
-
-The browser and CLI now reopen the same exported regression. The local form can use a previously saved candidate. A deployment dry run verified the exact candidate against two disposable workers without credentials and returned `submitted: false`. Test doubles exercised the submission adapter and code-confirmation failure. A public deployment, a failed public transaction and native Windows acceptance remain unverified.
-
-The rehearsal used a synthetic failed operation receipt for a missing method and read the deployed vault from testnet. Both the recent-ledger and reproduction-time exports replayed with zero upstream attempts. The Compose app also opened a historical rehearsal export larger than the ordinary action limit, with zero browser errors and no artifacts added to the default project. The synthetic receipts are test inputs only and are excluded from the repository.
+- Build, TypeScript checks, 206 backend and fixture tests, 11 desktop backend tests and 20 Playwright checks in the home, hosted and regression suites passed. The UI was inspected at 1440×900 and 390×844. The local browser replay, download and reopening used real workers.
+- All 13 presets passed after switching the smoke test to the pinned catalog. The 07d and 07e checks returned 76 passes and three expected rejections. An additional private candidate check rejected minimums of zero and 101 for a 100-unit deposit, confirmed unchanged shares, then accepted a minimum of 100.
+- The strict judge command and CLI offline run reproduced both versions with zero upstream requests. The private boundary fixture also replayed offline. The deployment dry run checked the exact candidate with no signing key and returned `submitted: false`.
+- The earlier Compose checks covered a clean build, an empty project, a private StateBox deployment and cleanup. Those checks used the earlier private fixture. The December 27 testnet fixture was verified using the local source installation.
 
 ## Changed files
 
 | File | Change |
 | --- | --- |
+| `contracts/vault/Cargo.toml`, `contracts/vault/src/lib.rs`, `contracts/wasm/sorobox_vault_min.wasm` | Add the optional minimum-share check, event and reproducible candidate build. |
+| `ops/presets-smoke.mjs` | Require the pinned path and digest for bundled contracts. |
+| `src/core/regression-errors.ts`, `src/core/regression-errors.test.ts`, `src/core/testnet-import.ts` | Report local validation, worker and RPC failures without disclosing raw responses. |
+| `fixtures/private-deposit.sorobox.json` | Retain the private balance-boundary regression for offline verification. |
+| `docs/security-review.md`, `docs/product-roadmap/progress.md` | Distinguish older host limitations from verified wallet and multisig behavior. |
+| `docs/pitch/SoroBox-pitch.pptx`, `docs/pitch/recording-guide.html`, `docs/pitch/SoroBox-demo.mp4` | Present the public failure and actual private replay with timed cues and a captioned screen recording. |
 | `.github/actions/setup-worker/action.yml` | Install and check the native D-Bus and udev dependencies for Stellar CLI. |
 | `.github/workflows/checks.yml` | Run recorded verification and strict replay in their respective jobs, exercise the Docker relay and build the Windows test dependencies. |
 | `.dockerignore` | Limit the build context to source and fixture inputs and exclude local credentials and build outputs. |
@@ -55,7 +62,7 @@ The rehearsal used a synthetic failed operation receipt for a missing method and
 | `ops/judge-demo.mjs` | Verify pinned evidence, detect worker availability, run strict replay and print the diff. |
 | `ops/orbit-original.patch` | Recreate the original full-balance rejection in a scratch copy of the deposit contract. |
 | `ops/record-regression.mjs` | Record the private boundary case from an original WASM and the offline deposit project. |
-| `web/public/failed-tx.sorobox.json` | Include the unsigned private call, both WASMs, captured reads, expected results and digest. |
+| `web/public/failed-tx.sorobox.json` | Include the failed testnet receipt, unsigned invocation, previous ledger, both WASMs, reads, events and expected results. |
 | `web/index.html` | Update the site metadata. |
 | `web/home.ts` | Present the Full Orbit pitch, direct call to action, feature cards and replay constraints. |
 | `web/home.css` | Fit the longer headline and three actions across desktop and mobile. |
@@ -75,4 +82,6 @@ The rehearsal used a synthetic failed operation receipt for a missing method and
 
 ## Approval boundaries
 
-Pushing to `main` would trigger remote checks including the Windows runner. Broadcasting one deliberately failing testnet invocation requires separate approval and a configured testnet identity. Neither action was taken. The optional deployment adapter ran in verification-only mode. No public write was attempted.
+The previous push to `main` at `e4d09af` triggered [GitHub Actions](https://github.com/r0bops/SoroBox/actions/runs/52180102127). Desktop packaging and the Windows launcher passed. The worker job hit the outdated preset allowlist. The revised check has passed locally. Windows 11 and WSL2 still need native acceptance testing.
+
+One deliberately failed vault invocation was submitted to testnet. The candidate passed privately. A public deployment and passing call require separate approval. Pushing the new commits and publishing `v0.2.0-beta.1` also require confirmation. The current public desktop download remains `v0.1.0-beta.1`.

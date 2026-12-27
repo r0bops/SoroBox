@@ -2,19 +2,21 @@
 
 **Stellar Hacks: Full Orbit**
 
-**Turn any failed Stellar transaction into a test that proves your fix works.**
+**Turn a failed Stellar transaction into a test that proves your fix works.**
 
 Paste a failed testnet transaction, reproduce it privately with captured reads, swap in your fixed WASM, inspect the exact diff, and export a CI regression test.
 
-Start with a single failed Soroban contract invocation. The [recorded walkthrough](https://sorobox.vercel.app/sandbox?flow=failed-tx) shows a vault rejecting a deposit equal to the available balance. The original WASM rejects `100 >= 100`. The fix checks `100 > 100` and lets all 100 units move into the vault. You can verify both builds without a wallet.
+Start with one testnet Soroban invocation that trapped or exceeded its resource limit. In the [walkthrough](https://sorobox.vercel.app/sandbox?flow=failed-tx), a client calls `deposit_min` on a vault that only implements `deposit`. The [testnet call failed](https://stellar.expert/explorer/testnet/tx/d568c20f4d1a1c97d31274be0cc7893e4fe1753f9103520a8f0095cb16aff282). The candidate adds the missing method and returns 100 shares on a private worker. You can inspect both results without a wallet.
 
 [How to run](#how-to-run) · [Testnet proof](#on-chain-testnet-proof) · [Limitations](#limitations--unfinished) · [Developer guides](https://sorobox.vercel.app/docs) · [License](LICENSE)
+
+[Watch the 48-second replay](docs/pitch/SoroBox-demo.mp4) · [Pitch slides](docs/pitch/SoroBox-pitch.pptx) · [Recording guide](docs/pitch/recording-guide.html)
 
 ## How to run
 
 ### 1. Zero setup · 30 seconds
 
-Open [sorobox.vercel.app/sandbox](https://sorobox.vercel.app/sandbox) and select **Failed TX → Proven Fix**. Inspect the invocation, select **Compare both WASMs**, then **Export regression**. The browser displays a recorded **private** transaction. You can download its evidence without contacting Stellar.
+Open [sorobox.vercel.app/sandbox](https://sorobox.vercel.app/sandbox) and select **Failed TX → Proven Fix**. Inspect the invocation, select **Compare both WASMs**, then **Export regression**. The browser displays a recorded testnet failure and private comparison. You can download its evidence without contacting Stellar.
 
 If the hosted site still shows the previous release, use the local build below. With just Node 24 and npm installed, a fresh clone can verify the bundled recording without installing dependencies or using Docker.
 
@@ -60,7 +62,7 @@ Open [the local sandbox](http://127.0.0.1:5191/sandbox). The live relay uses a d
 
 1. Open **Failed TX → Proven Fix** locally and choose **Paste a failed testnet TX**. Supply the 64-character hash and choose a saved candidate from Contracts or upload a fixed Soroban WASM up to 1 MiB. Uploads stay in Contracts.
 2. SoroBox reads the transaction from testnet, checks the hash and failed operation result, then simulates each build to capture the dependencies of both paths. Two disposable workers run the same invocation with the original and candidate executables at the same address. A missing offline read, changed ledger or unexpected result stops verification.
-3. Compare contract error, CPU, memory, return XDR and storage changes. Check the intended business outcome before accepting the candidate. A successful return alone cannot establish correctness.
+3. Compare the error, CPU, memory, return XDR and storage changes. Expand **Events** to inspect decoded diagnostics and contract events when available. Check the intended business outcome before accepting the candidate. A successful return alone cannot establish correctness.
 4. Download the JSON fixture and save it at the repository root. It contains both WASMs, invocation data, public reads and expected results. Review it before sharing or committing it. From a prepared checkout or with Compose running, verify the saved file with
 
 ```sh
@@ -81,15 +83,23 @@ A matching replay exits 0. Missing prerequisites, altered evidence, missing read
 
 ### Expected judge result
 
-The [bundled regression](web/public/failed-tx.sorobox.json) is a private execution at ledger 6358984. Its transaction hash is `c6862c457b12c393c6cffd701bdce37169c77d3c160fabe02c56c95134befb9f`. The [boundary bug](ops/orbit-original.patch) and [corrected contract](contracts/deposit/src/lib.rs) differ by one comparison. The [recorder](ops/record-regression.mjs) uses captured reads from the offline deposit project.
+The [bundled regression](web/public/failed-tx.sorobox.json) captures the ledger immediately before the failed call, **6,477,628**. Both workers replay the same request to deposit 100 units for at least one share. The [original vault](contracts/wasm/sorobox_vault.wasm) traps with `WasmVm, MissingValue`. The [candidate](contracts/wasm/sorobox_vault_min.wasm) checks the minimum, returns 100 shares and emits `deposit_accepted`. This is a deliberately reproduced interface mismatch in a test vault. The vault models balances without transferring real assets.
 
-| Measurement | Original FAIL · error #3 | Fixed PASS | Change |
+| Measurement | Original FAIL | Candidate PASS | Change |
 | --- | ---: | ---: | ---: |
-| CPU instructions | 292,366 | 328,388 | +36,022 |
-| Memory bytes | 1,138,622 | 1,140,332 | +1,710 |
+| CPU instructions | 353,499 | 505,144 | +151,645 |
+| Memory bytes | 1,149,870 | 1,224,503 | +74,633 |
 | Ledger changes | 0 | 2 | +2 |
-| Account balance | 100 | 0 | −100 |
-| Vault balance | 0 | 100 | +100 |
+| Changed storage entries | 0 | 1 | +1 |
+
+Rebuild the [candidate source](contracts/vault/src/lib.rs) and compare it with the bundled bytes using the pinned toolchain.
+
+```sh
+cargo build --locked --release --target wasm32v1-none --manifest-path contracts/Cargo.toml -p sorobox-vault --features min-shares
+cmp contracts/target/wasm32v1-none/release/sorobox_vault.wasm contracts/wasm/sorobox_vault_min.wasm
+```
+
+The earlier [private deposit boundary test](fixtures/private-deposit.sorobox.json) remains a separate regression. Its recorder cannot overwrite the public example.
 
 The Playground also supports multi-contract scenarios, test suites, actors, environment controls and saved projects. See the [worker implementation notes](ops/fork30/README.md) and [other examples](https://sorobox.vercel.app/demo).
 
@@ -102,9 +112,9 @@ Vault [`CC54MZHVZBWRTX5YGNNPRXEHYOINTZPXGRDEYQEHXFVZYTDIAMT2V6UD`](https://stell
 | initialize · success | 6359170 | [`d224804058a5f4ebec67969869a36049d6ac7a66c6af093f8dbeb95d39574ed3`](https://stellar.expert/explorer/testnet/tx/d224804058a5f4ebec67969869a36049d6ac7a66c6af093f8dbeb95d39574ed3) |
 | deposit · success | 6359171 | [`9624d611b68eb440c2846704165443ba6818886913c5e2eb35bafddb69ab0e6c`](https://stellar.expert/explorer/testnet/tx/9624d611b68eb440c2846704165443ba6818886913c5e2eb35bafddb69ab0e6c) |
 | redeem · success | 6359172 | [`77ed62345da66a73bd15f1c416433ab0e424b055b4560c2e6d21b3a8e39e5ac5`](https://stellar.expert/explorer/testnet/tx/77ed62345da66a73bd15f1c416433ab0e424b055b4560c2e6d21b3a8e39e5ac5) |
-| Deliberately failed invocation | Pending | Awaiting approval to broadcast one testnet transaction. |
+| deposit_min · FAILED (trapped) | 6477629 | [`d568c20f4d1a1c97d31274be0cc7893e4fe1753f9103520a8f0095cb16aff282`](https://stellar.expert/explorer/testnet/tx/d568c20f4d1a1c97d31274be0cc7893e4fe1753f9103520a8f0095cb16aff282) |
 
-The three public calls demonstrate the vault lifecycle. The failed deposit shown above ran privately. It has no public explorer entry.
+The first three calls exercise the original vault. The fourth is the public failure used by the regression. The fixed build has only run privately. There is no public deployment or passing transaction for that build.
 
 ## Pre-Dec 14 Work Disclosure
 
@@ -116,7 +126,7 @@ Everything else was built from December 16 onward, including the Protocol 30 Pla
 
 - Transaction reproduction uses state captured at reproduction time unless the previous ledger falls within the supported 32-ledger recent history window. Recent reconstruction requires sufficient ledger evidence. The worker stops if it cannot establish the requested state. RPC retention and testnet resets limit availability.
 - Import accepts a single trapped or resource-limited Soroban invocation with a standard transaction source as caller. The test checks private behavior and cannot certify that a new submission would be admitted. Private replay uses trusted local authorization. Fee-bump transactions, admission errors, wallet policy failures and arbitrary multi-operation transactions are outside this workflow. A candidate that needs new uncaptured dependencies may require a new capture.
-- The hosted site is browser-only. Live execution requires local Docker. The dedicated public failure and its end-to-end replay remain pending.
+- The hosted site is browser-only. Live execution requires local Docker. The official fixture preserves the previous ledger even after the RPC history window moves on.
 - Public writes are disabled by default. `PublicReadClient` blocks `sendTransaction`. No judge or CI step deploys a contract or spends testnet funds.
 - Native Windows 11 installation and WSL2 private-worker acceptance still require Windows verification. The beta is unsigned. Linux checks cannot establish native Windows compatibility.
 
@@ -125,7 +135,7 @@ Everything else was built from December 16 onward, including the Protocol 30 Pla
 From a prepared source checkout, verify the candidate against its exported regression. This example runs locally without a key. It replays both builds and returns `"submitted": false`.
 
 ```sh
-node dist/cli/main.js testnet deploy --wasm contracts/wasm/sorobox_deposit.wasm --fixture web/public/failed-tx.sorobox.json --source-env SOROBOX_TESTNET_SECRET
+node dist/cli/main.js testnet deploy --wasm contracts/wasm/sorobox_vault_min.wasm --fixture web/public/failed-tx.sorobox.json --source-env SOROBOX_TESTNET_SECRET
 ```
 
 Only an explicit `--submit` plus a funded testnet seed in the named environment variable permits a public deployment. That action can upload code and create a new contract, spending testnet fees. It never upgrades the original address. The CLI refuses CI environments and checks the deployed code digest. Keep secrets out of flags, files, build jobs and version control. Read [the deployment instructions](docs/cli-workflow.md#testnet-deployment) before using this option.
@@ -137,6 +147,7 @@ npm run build
 npm run check
 npm test
 node --test desktop/backend.test.mjs
+SOROBOX_LIVE_WORKER=1 npm run test:presets
 npx playwright install chromium
 SOROBOX_LIVE_WORKER=1 npx playwright test tests/home.spec.ts tests/hosted.spec.ts tests/regression.spec.ts
 npm run judge:demo -- --require-worker

@@ -55,7 +55,7 @@ SOROBOX_LIVE_WORKER=1 npx playwright test tests/stage3-live.spec.ts
 npm run test:compatibility -- --concurrency 2
 ```
 
-## Live compatibility limits
+## Historical compatibility limits from December 18
 
 The full compatibility command returned exit code 1 because it treats blocked checks as incomplete. All 27 fixture records were evaluated. The catalog accepted 23 modules, including one with only a host callback. The other 22 exposed 203 callable signatures. Signature inspection alone does not exercise each function.
 
@@ -94,12 +94,15 @@ New local surfaces were reviewed with regression tests:
 | Collections | Eight bundled manifests reject unknown operations, network changes, secrets and invalid pins; install copies declarative metadata and registers only trusted local catalog artifacts. Newer Blend/Soroswap/Aquarius/DeFindex/OpenZeppelin/Stellar Asset Contracts packages are synthetic local fixtures (not upstream bytecode) with public testnet flows disabled; Reflector live capture is read-only and Trustless Work remains a local fixture with its public gate disabled. |
 | CI | Least-privilege `contents: read`; untrusted PR jobs run `npm ci`, checks, build, offline tests, CLI smoke and public browser tests only; worker/compatibility/testnet/release jobs are gated to main/push or manual dispatch, and release signing uses a protected environment and never publishes. Sanitized failure artifacts only. Existing action pins are preserved. The hosted workflow run is unverified from this checkout. |
 
-### Remaining security limits
+### Remaining security limits · December 27 update
 
-- Pinned Fork source-signature admission does not enforce account thresholds,
-  multi-signer rules, contract credentials or wallet `__check_auth` callbacks.
-  The engine reports unsupported/rejected states rather than claiming
-  enforcement. The 07d/07e host-enforced wallet/multisig positive paths remain blocked.
+- The patched Protocol 30 worker supports signed flows for the pinned multisig
+  (07d) and wallet (07e) fixtures. Both passed the signed transfer and nested
+  `__check_auth` cases and rejected invalid credentials. Run
+  `node ops/fixtures-compatibility.mjs --id 07d,07e --concurrency 2` on the
+  prepared worker to repeat the check. The December 27 run recorded 76 passes,
+  3 expected rejections and no blocked checks. These results apply to the
+  tested policies. Default trusted-local replay does not enforce public network admission.
 - The 01c Fibonacci host budget remains blocked on the normal budget; default
   limits were not raised to force a pass.
 - TTL expiry, extension and archival restoration are metadata-only on the pinned
@@ -108,10 +111,11 @@ New local surfaces were reviewed with regression tests:
   no approved pinned image digest.
 - Public Trustless Work testnet lifecycle remains disabled and requires fresh
   explicit approval per signing/submission with dedicated identities and
-  credentials. No public write, commit, push or release publication was made;
-  production signing keys/publication are absent.
-- Native Windows 11/WSL2 install/update is untested, the Linux AppImage is not
-  built (a prior unsigned `linux-x64` tar.gz archive exists), hosted CI has not
-  been run, and the newcomer five-minute timing participant gate remains open.
+  credentials. The separate [vault regression](../README.md#on-chain-testnet-proof)
+  uses one deliberately failed public testnet invocation and private replays.
+- The unsigned beta is public. The Windows launcher and desktop package jobs
+  passed in [CI](https://github.com/r0bops/SoroBox/actions/runs/52180102127).
+  Native Windows 11/WSL2 acceptance, production signing and newcomer timing
+  remain open.
 - No secrets, tokens, seed phrases or reusable signed payloads are stored in
   projects, exports, logs, support reports or fixture files.

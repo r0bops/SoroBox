@@ -27,7 +27,7 @@ For a trusted CI job with prepared workers, pin the reviewed JSON in version con
 node dist/cli/main.js run regression.sorobox.json --offline
 ```
 
-A successful rerun reports `state: passed`, `cleanup: Complete` and zero upstream attempts. Missing evidence or a different result fails the job. Without a failed public transaction, substitute `web/public/failed-tx.sorobox.json` for a private boundary regression. With only Compose and no local build, use `npm run judge:demo -- --require-worker regression.sorobox.json`.
+A successful rerun reports `state: passed`, `cleanup: Complete` and zero upstream attempts. Missing evidence or a different result fails the job. For the recorded testnet failure, run `node dist/cli/main.js run web/public/failed-tx.sorobox.json --offline`. The fixture contains ledger 6,477,628 and event diagnostics. New captures outside the 32-ledger window use reproduction-time reads. With only Compose and no local build, use `npm run judge:demo -- --require-worker regression.sorobox.json`.
 
 ## Testnet deployment
 
@@ -37,7 +37,7 @@ Deployment is a separate, local CLI action. It takes the fixed WASM and the exac
 node dist/cli/main.js testnet deploy --wasm ./fixed.wasm --source-env SOROBOX_TESTNET_SECRET
 ```
 
-A dry verification uses no signing credential. It compares the candidate bytes with the fixture and requires a complete offline replay. Review its digest and your constructor arguments. The bundled deposit example requires `--initial 100`, which the command supplies automatically. For another contract pass the constructor flags after a separate `--`. Constructor behavior on a new deployment can differ from an in-place comparison against captured storage.
+A dry verification uses no signing credential. It compares the candidate bytes with the fixture and requires a complete offline replay. Review its digest and your constructor arguments. The testnet vault candidate has no constructor. The separate private fixture in `fixtures/private-deposit.sorobox.json` requires `--initial 100`, which the command supplies automatically. For another contract pass the constructor flags after a separate `--`. Constructor behavior on a new deployment can differ from an in-place comparison against captured storage.
 
 For an intentional public deployment only, provide a funded **testnet-only** seed through the local `SOROBOX_TESTNET_SECRET` environment variable and add `--submit` before the constructor separator. Never paste credentials into the command line. Clear the environment variable afterward. Deployment is disabled in CI. The child Stellar CLI receives the seed through its environment, a fixed testnet RPC URL and network passphrase, and a temporary copy of the verified bytes with optimization disabled. It can broadcast more than one transaction. After deployment, SoroBox checks the returned contract's executable digest through the read-only client. If confirmation fails, inspect testnet before retrying to avoid duplicate submissions.
 
