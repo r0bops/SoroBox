@@ -9,7 +9,9 @@
     "node": "24.16.0",
     "npm": "11.13.0"
   },
-  "bin": { "sorobox": "dist/cli/main.js" },
+  "bin": {
+    "sorobox": "dist/cli/main.js"
+  },
   "scripts": {
     "sorobox": "node dist/cli/main.js",
     "build": "tsc -p tsconfig.json && npm run build:web",
@@ -39,7 +41,8 @@
     "build:web": "tsc -p web && vite build",
     "test:web": "npm run build:web && playwright test",
     "dev:stage1": "tsc -p tsconfig.json && vite --mode stage1 --port 5190 --strictPort",
-    "dev:playground": "tsc -p tsconfig.json && vite --mode playground --port 5191 --strictPort"
+    "dev:playground": "tsc -p tsconfig.json && vite --mode playground --port 5191 --strictPort",
+    "judge:demo": "node ops/judge-demo.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

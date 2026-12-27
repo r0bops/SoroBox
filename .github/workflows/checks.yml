@@ -94,6 +94,7 @@ jobs:
       - name: Offline fixture, history, update, auth and trustless smokes (no Docker, no network)
         run: |
           node --test dist/core/{fixture,history,backup,updates,authorization,wallet,local-api,reflector-live,integrations}.test.js
+          npm run judge:demo -- --recorded
           node ops/history-smoke.mjs
           node ops/ttl-smoke.mjs
           node ops/update-smoke.mjs
@@ -131,13 +132,14 @@ jobs:
           SOROBOX_LIVE_WORKER: "1"
           SOROBOX_RELAY_TRANSPORT: host
         run: |
-          npm run smoke:playground
+          SOROBOX_RELAY_TRANSPORT=docker npm run smoke:playground
           npm run test:presets
           node ops/fixture-smoke.mjs
           node ops/fixture-smoke.mjs --signed --save-capture "$RUNNER_TEMP/rebound.fixture.json"
           node ops/state-smoke.mjs
           node ops/replay-state-smoke.mjs
           node ops/offline-starter.mjs
+          npm run judge:demo -- --require-worker
           npm run test:compatibility -- --id 01b,02b,03a
       - run: npx playwright install --with-deps chromium
       - name: Full browser suite with private workers
@@ -243,6 +245,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24.16.0
+          cache: npm
+      - run: npm ci
+      - name: Build desktop backend and web assets for tests
+        run: npm run build
       - run: node --test desktop/backend.test.mjs
       - uses: actions/download-artifact@v4
         with:

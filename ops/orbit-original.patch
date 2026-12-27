@@ -1,0 +1,11 @@
+--- a/deposit/src/lib.rs
++++ b/deposit/src/lib.rs
+@@ -51,7 +51,7 @@
+             return Err(DepositError::ZeroAmount);
+         }
+         let available = account(&env);
+-        if amount > available {
++        if amount >= available {
+             return Err(DepositError::InsufficientBalance);
+         }
+         env.storage()
