@@ -10,3 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 soroban-sdk.workspace = true
+
+[features]
+# The default build remains the original, pinned testnet vault.
+min-shares = []

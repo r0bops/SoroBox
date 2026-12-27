@@ -127,3 +127,35 @@ impl LocalVault {
         allocations(&env).get(strategy).unwrap_or(0)
     }
 }
+
+// Full Orbit candidate. Keep the same storage layout and authorization as
+// deposit. Returning a contract error rolls back the entire invocation.
+#[cfg(feature = "min-shares")]
+#[soroban_sdk::contractevent]
+pub struct DepositAccepted {
+    #[topic]
+    pub user: Address,
+    pub amount: i128,
+    pub minted: i128,
+}
+
+#[cfg(feature = "min-shares")]
+#[contractimpl]
+impl LocalVault {
+    pub fn deposit_min(
+        env: Env,
+        user: Address,
+        amount: i128,
+        min_shares: i128,
+    ) -> Result<i128, VaultError> {
+        if min_shares <= 0 {
+            return Err(VaultError::InvalidAmount);
+        }
+        let minted = Self::deposit(env.clone(), user.clone(), amount)?;
+        if minted < min_shares {
+            return Err(VaultError::InvalidAmount);
+        }
+        DepositAccepted { user, amount, minted }.publish(&env);
+        Ok(minted)
+    }
+}
