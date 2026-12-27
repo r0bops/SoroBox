@@ -1,3 +1,4 @@
+import { RegressionError, rpcFailure } from './regression-errors.js';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -24,6 +25,7 @@ import { PLAYGROUND_BACKEND_PROTOCOL as protocol, PLAYGROUND_MAX_BYTES } from '.
 import { captureRecent } from './history-connected.js';
 import { prepareHeight } from './history-worker.js';
 import type { HistoryDataset } from './history.js';
+import { decodeEvidence } from './lab-debug.js';
 import { storageDiff, type WriteSet } from './storage-diff.js';
 
 type Invocation = ReturnType<typeof decodeInvocation>;
@@ -35,10 +37,12 @@ type Input = {
     | { kind: 'private'; salt: string }
     | { kind: 'testnet'; ledger: number; resultXdr: string; history?: HistoryDataset };
   reads: RecordedReads;
+  captureEvents?: true;
   original: string;
   fixed: string;
 };
 type Simulation = {
+  events?: string[];
   error?: string;
   cost?: { cpuInsns: string; memBytes: string };
   results?: { xdr?: string }[];
@@ -74,7 +78,7 @@ async function isolated<T>(
         index.networkPassphrase !== network.passphrase ||
         index.protocol !== protocol
       )
-        throw Error('Conflicting or incompatible recorded reads. Capture again.');
+        throw new RegressionError('Conflicting or incompatible recorded reads. Capture again.');
       relay = await startOfflineReads(sessionId, index);
     }
     const env = process.env;
@@ -106,7 +110,7 @@ async function isolated<T>(
     const output = await run(worker, host ? hostLog : worker.captureFile);
     const stats = relay?.stats();
     if (stats && (stats.misses || stats.denied || stats.upstreamAttempts || !stats.matched))
-      throw Error(
+      throw new RegressionError(
         'Offline comparison incomplete. Missing or denied reads cannot count as a contract failure.',
       );
     return output;
@@ -115,12 +119,9 @@ async function isolated<T>(
       const stopped = await worker?.stop();
       if (
         stopped &&
-        (stopped.errors.length ||
-          !stopped.workerRemoved ||
-          !stopped.relayRemoved ||
-          !stopped.networkRemoved)
+        (stopped.errors.length || !stopped.workerRemoved || !stopped.relayRemoved || !stopped.networkRemoved)
       )
-        throw Error('Comparison worker cleanup incomplete. Run npm run cleanup.');
+        throw new RegressionError('Comparison worker cleanup incomplete. Run npm run cleanup.');
     } finally {
       await (relay ?? host)?.close();
       await rm(root, { recursive: true, force: true });
@@ -129,29 +130,44 @@ async function isolated<T>(
 }
 
 function wasmDigest(value: string) {
+  if (typeof value !== 'string') throw new RegressionError('Missing WASM module in fixture.');
   const bytes = Buffer.from(value, 'base64');
   if (
     bytes.length > PLAYGROUND_MAX_BYTES ||
     bytes.toString('base64') !== value ||
     !bytes.subarray(0, 8).equals(Buffer.from('0061736d01000000', 'hex'))
   )
-    throw Error('Expected a WebAssembly module up to 1 MiB.');
+    throw new RegressionError('Expected a WebAssembly module up to 1 MiB.');
   return sha256Hex(bytes);
 }
 
-async function execute(worker: ForkWorker, tx: Invocation) {
+async function replaceWasm(worker: ForkWorker, contract: string, wasm: string, side: 'original' | 'fixed') {
+  try {
+    await worker.call('fork_etch', { contract, wasm });
+  } catch (cause) {
+    throw new RegressionError(
+      'Could not install the ' + side + ' WASM. Check the module, protocol and contract instance.',
+      { cause },
+    );
+  }
+}
+
+async function execute(worker: ForkWorker, tx: Invocation, captureEvents = false) {
   // This send is exclusively against the disposable Fork RPC. PublicReadClient
   // does not accept sendTransaction. Neither path asks for a secret key.
   const params = { transaction: tx.envelope };
   const sim = await worker.call<Simulation>('simulateTransaction', params);
   const applied = await worker.call<Send>('sendTransaction', params);
   if (applied.hash !== tx.hash || applied.status !== (sim.error ? 'ERROR' : 'SUCCESS'))
-    throw Error('Private execution diverged from simulation or returned a different transaction hash.');
+    throw new RegressionError(
+      'Private execution diverged from simulation or returned a different transaction hash.',
+    );
   const storage =
     applied.status === 'SUCCESS'
       ? storageDiff(await worker.call<WriteSet>('soroboxState', { action: 'changes' }))
       : [];
   return {
+    ...(captureEvents && sim.events?.length ? { events: decodeEvidence({ events: sim.events }) } : {}),
     status: sim.error ? 'FAIL' : 'PASS',
     error: sim.error ?? null,
     cpu: sim.cost?.cpuInsns ?? null,
@@ -180,14 +196,15 @@ async function replay(input: Input, side: 'original' | 'fixed') {
           Buffer.from(origin.salt, 'hex'),
           [nativeToScVal(100n, { type: 'i128' })],
         );
-        if (created.contractId !== tx.contract) throw Error('Private contract address mismatch.');
+        if (created.contractId !== tx.contract)
+          throw new RegressionError('Private contract address mismatch.');
       } else if ((await client.codeIdentity(tx.contract)) !== wasmDigest(input.original)) {
-        throw Error('Captured executable changed. Capture the transaction again.');
+        throw new RegressionError('Captured executable changed. Capture the transaction again.');
       }
       // Replace only the executable. The instance address and its storage remain intact.
-      await worker.call('fork_etch', { contract: tx.contract, wasm: input[side] });
+      await replaceWasm(worker, tx.contract, input[side], side);
       if ((await client.codeIdentity(tx.contract)) !== wasmDigest(input[side]))
-        throw Error('WASM identity mismatch.');
+        throw new RegressionError('WASM identity mismatch.');
       const balances = async () =>
         origin.kind === 'private'
           ? {
@@ -196,7 +213,7 @@ async function replay(input: Input, side: 'original' | 'fixed') {
             }
           : null;
       const before = await balances();
-      const receipt = await execute(worker, tx);
+      const receipt = await execute(worker, tx, input.captureEvents);
       return {
         ...receipt,
         before,
@@ -213,18 +230,20 @@ function validateInput(input: Input) {
   if (
     input.format !== 'sorobox-regression' ||
     input.version !== 1 ||
+    (input.captureEvents !== undefined && input.captureEvents !== true) ||
     !['private', 'testnet'].includes(input.origin?.kind) ||
     !input.tx ||
     canonicalHash(decodeInvocation(input.tx.hash, input.tx.envelope)) !== canonicalHash(input.tx)
   )
-    throw Error('Invalid regression or transaction identity.');
-  if (wasmDigest(input.original) === wasmDigest(input.fixed)) throw Error('Select two distinct WASMs.');
+    throw new RegressionError('Invalid regression or transaction identity.');
+  if (wasmDigest(input.original) === wasmDigest(input.fixed))
+    throw new RegressionError('Select two distinct WASMs.');
   const { origin, reads } = input;
   if (origin.kind === 'private') {
     if (!/^[0-9a-f]{64}$/.test(origin.salt) || input.tx.fn !== 'deposit')
-      throw Error('Invalid private deployment or deposit invocation.');
+      throw new RegressionError('Invalid private deployment or deposit invocation.');
   } else if (!Number.isSafeInteger(origin.ledger) || origin.ledger <= 0 || origin.ledger > 0xffffffff) {
-    throw Error('Invalid testnet ledger.');
+    throw new RegressionError('Invalid testnet ledger.');
   }
   if (origin.kind === 'testnet') assertInvocationFailure(origin.resultXdr);
   // Missing evidence must never silently switch an offline rerun to live reads.
@@ -242,7 +261,7 @@ function validateInput(input: Input) {
     !Array.isArray(reads.failedRequests) ||
     reads.failedRequests.length
   )
-    throw Error('Missing or incompatible captured reads. Capture again.');
+    throw new RegressionError('Missing or incompatible captured reads. Capture again.');
   const ledgers = validateObservations(reads);
   const index = buildOfflineIndex(reads);
   if (
@@ -258,16 +277,25 @@ function validateInput(input: Input) {
       (v) => (v as { passphrase?: string }).passphrase !== network.passphrase,
     )
   )
-    throw Error('Conflicting or incomplete captured reads. Capture again.');
+    throw new RegressionError('Conflicting or incomplete captured reads. Capture again.');
   if (origin.kind === 'testnet' && origin.history) {
     const captured = prepareHeight(origin.history, origin.ledger - 1, input.tx.contract);
-    if (sha256Hex(captured.bytes) !== wasmDigest(input.original)) throw Error('Historical WASM mismatch.');
+    if (sha256Hex(captured.bytes) !== wasmDigest(input.original))
+      throw new RegressionError('Historical WASM mismatch.');
   }
 }
 
 type Side = Awaited<ReturnType<typeof replay>>;
 
 function assertOutcome(input: Input, original: Side, fixed: Side) {
+  if (fixed?.status === 'FAIL' && typeof fixed.error === 'string') {
+    const reason = fixed.error.match(/Error\([A-Za-z]{1,24}, (?:[A-Za-z]{1,32}|#\d{1,10})\)/)?.[0];
+    throw new RegressionError(
+      'Regression not proven. Candidate WASM failed' +
+        (reason ? ' with ' + reason : '') +
+        '. Check the function, arguments and contract state.',
+    );
+  }
   if (
     !original ||
     !fixed ||
@@ -281,7 +309,7 @@ function assertOutcome(input: Input, original: Side, fixed: Side) {
     fixed.status !== 'PASS' ||
     fixed.error !== null
   )
-    throw Error(
+    throw new RegressionError(
       'Regression not proven. Expected the original call to fail without writes and the candidate to pass.',
     );
   if (
@@ -294,7 +322,7 @@ function assertOutcome(input: Input, original: Side, fixed: Side) {
       fixed.after?.account !== '0' ||
       fixed.after.vault !== '100')
   )
-    throw Error('Deposit error or balance assertions did not match.');
+    throw new RegressionError('Deposit error or balance assertions did not match.');
   for (const [side, run] of [
     ['original', original],
     ['fixed', fixed],
@@ -306,7 +334,7 @@ function assertOutcome(input: Input, original: Side, fixed: Side) {
       run.writes < 0 ||
       ![run.cpu, run.memory].every((v) => v === null || (typeof v === 'string' && /^\d{1,30}$/.test(v)))
     )
-      throw Error('Regression result does not match the supplied WASM or budget.');
+      throw new RegressionError('Regression result does not match the supplied WASM or budget.');
   }
 }
 
@@ -319,20 +347,35 @@ export async function compareVersions(input: Input, runner = replay) {
 }
 
 export async function makeRegression(input: Input): Promise<Regression> {
+  // Ledger-close metadata can contain unrelated transactions and signatures.
+  // History reconstruction uses it upstream, but both replay paths only need
+  // the headers and captured entries. Compare exactly what we will export.
+  if (input.origin.kind === 'testnet') {
+    input = structuredClone(input);
+    for (const row of input.reads.observations) {
+      if (row.kind !== 'rpc') continue;
+      if (row.method === 'getLatestLedger') delete (row.result as { metadataXdr?: string }).metadataXdr;
+      if (row.method === 'getLedgers') {
+        const page = row.result as { ledgers: { metadataXdr?: string }[] };
+        for (const header of page.ledgers) delete header.metadataXdr;
+      }
+    }
+  }
   const payload = { ...input, result: await compareVersions(input) };
   const bundle = { ...payload, digest: canonicalHash(payload) };
   if (Buffer.byteLength(JSON.stringify(bundle)) > FIXTURE_MAX_BYTES)
-    throw Error('Regression exceeds the 32 MiB export limit.');
+    throw new RegressionError('Regression exceeds the 32 MiB export limit.');
   return bundle;
 }
 
 export function parseRegression(raw: unknown): Regression {
   boundedTree(raw, 'Regression');
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Expected a regression fixture.');
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    throw new RegressionError('Expected a regression fixture.');
   const { digest, ...payload } = raw as Regression;
-  if (canonicalHash(payload) !== digest) throw Error('Regression bundle digest mismatch.');
+  if (canonicalHash(payload) !== digest) throw new RegressionError('Regression bundle digest mismatch.');
   validateInput(payload);
-  if (!payload.result) throw Error('Missing recorded regression results.');
+  if (!payload.result) throw new RegressionError('Missing recorded regression results.');
   assertOutcome(payload, payload.result.original, payload.result.fixed);
   return raw as Regression;
 }
@@ -341,7 +384,7 @@ export async function verifyRegression(raw: unknown) {
   const payload = parseRegression(raw);
   const result = await compareVersions(payload);
   if (canonicalHash(result) !== canonicalHash(payload.result))
-    throw Error('Replay differs from the exported evidence.');
+    throw new RegressionError('Replay differs from the exported evidence.');
   return result;
 }
 
@@ -352,15 +395,15 @@ export async function reproduceFailedTx(hash: unknown, fixed: Buffer) {
   const digest = wasmDigest(candidate);
   const prior = ledger - 1;
   const recent = prior > 0 && code.ledger >= prior && code.ledger - prior <= 32;
-  if (!recent && digest === code.digest) throw Error('Select two distinct WASMs.');
+  if (!recent && digest === code.digest) throw new RegressionError('Select two distinct WASMs.');
   const reads = await isolated('capture', async (worker, capturePath) => {
     // Discover both read sets without committing either call. A fix can
     // legitimately reach storage the failed original never read.
     const params = { transaction: tx.envelope };
     const result = await worker.call<Simulation>('simulateTransaction', params);
     if (!recent && !result.error)
-      throw Error('This transaction no longer fails with the current testnet state.');
-    await worker.call('fork_etch', { contract: tx.contract, wasm: candidate });
+      throw new RegressionError('This transaction no longer fails with the current testnet state.');
+    await replaceWasm(worker, tx.contract, candidate, 'fixed');
     await worker.call('simulateTransaction', params);
     const log = await readFile(capturePath, 'utf8');
     const { observations, failedRequests, min, max } = captureObservations({
@@ -368,12 +411,6 @@ export async function reproduceFailedTx(hash: unknown, fixed: Buffer) {
       protocol,
       captureLog: log,
     });
-    for (const row of observations) {
-      if (row.kind === 'rpc' && row.method === 'getLedgers') {
-        const page = row.result as { ledgers: { metadataXdr?: string }[] };
-        for (const header of page.ledgers) delete header.metadataXdr;
-      }
-    }
     return {
       network,
       observations,
@@ -386,7 +423,15 @@ export async function reproduceFailedTx(hash: unknown, fixed: Buffer) {
   let history: HistoryDataset | undefined;
   if (recent) {
     const keys = reads.observations.flatMap((row) => (row.kind === 'entry' ? [row.key] : []));
-    history = await captureRecent(tx.contract, [...new Set(keys)], prior);
+    try {
+      history = await captureRecent(tx.contract, [...new Set(keys)], prior);
+    } catch (cause) {
+      throw new RegressionError(
+        rpcFailure(cause, false) ??
+          'Cannot reconstruct the previous ledger. Check the recent history window and available ledger entries.',
+        { cause },
+      );
+    }
   }
   const original = history ? prepareHeight(history, prior, tx.contract).bytes : code.bytes;
   return makeRegression({
@@ -394,6 +439,7 @@ export async function reproduceFailedTx(hash: unknown, fixed: Buffer) {
     version: 1,
     tx,
     origin: { kind: 'testnet', ledger, resultXdr, history },
+    captureEvents: true,
     original: original.toString('base64'),
     fixed: candidate,
     reads,

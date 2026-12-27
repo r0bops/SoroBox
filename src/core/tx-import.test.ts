@@ -90,3 +90,8 @@ test('tx-import excludes admission failures and receipts without a failed invoca
     );
   await assert.rejects(importFailedTx(tx.hash, reader('FAILED', '')), /result is unavailable/);
 });
+
+test('malformed transaction data identifies the failed decoding step', async () => {
+  assert.throws(() => decodeInvocation(tx.hash, 'bad'), /transaction envelope/);
+  await assert.rejects(importFailedTx(tx.hash, reader('FAILED', 'bad')), /result XDR/);
+});

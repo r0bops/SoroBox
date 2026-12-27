@@ -1,3 +1,4 @@
+import { regressionMessage } from './regression-errors.js';
 import {encodeStorageInput} from './storage-view.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -3845,12 +3846,8 @@ export class Lab {
         check(artifact.deployment.ready, 'Use a deployable candidate WASM.');
         return { regression: await reproduceFailedTx(data.id, bytes) };
       } catch (error) {
-        const hint = error instanceof Error ? error.message : '';
-        const known = /^(Paste |Transaction |Only failed|Choose a single|Select two|This transaction|Regression |Offline comparison|Captured executable|Use a deployable|Replay differs|Missing or incompatible|Conflicting or incomplete)/;
-        check(false, known.test(hint) ? hint.slice(0, 200) :
-          data.action === 'verifyRegression'
-            ? 'Offline replay failed. Check the exported regression and private worker setup.'
-            : 'Private reproduction failed. Check testnet access, worker setup and compatibility.');
+        if (error instanceof PlaygroundError) throw error;
+        check(false, regressionMessage(error, data.action === 'verifyRegression'));
       } finally {
         this.transientWorkerBusy = false;
       }

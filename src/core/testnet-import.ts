@@ -3,6 +3,7 @@ import { Contract, StrKey, xdr } from '@stellar/stellar-sdk';
 import { DEFAULT_PUBLIC_RPC, PublicReadClient } from './public-rpc.js';
 import type { PlaygroundService } from './playground-service.js';
 import { PlaygroundError } from './playground-errors.js';
+import { rpcFailure } from './regression-errors.js';
 import { check } from './lab-values.js';
 
 type Batch = { latestLedger: number; entries?: { key: string; xdr: string }[] };
@@ -67,7 +68,7 @@ export async function readTestnetCode(
     throw new PlaygroundError(
       'BAD_REQUEST',
       422,
-      'Could not load the contract from Stellar testnet.',
+      rpcFailure(err, false) ?? 'Could not load the contract from Stellar testnet.',
       'Check testnet access and try again.',
     );
   }

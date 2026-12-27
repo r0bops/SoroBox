@@ -272,7 +272,7 @@ async function main(): Promise<void> {
   }
   console.error(`unknown command ${command}`);
   console.error(
-    'usage: node dist/cli/main.js [checkpoint1|checkpoint1:live|cleanup|init|build|test|report|bundle|run <file> [--check] [--offline] [--rebind-signers]|capture <file> --out <fixture>|fixture validate|inspect <file>|compare ...|history validate|inspect <file>|backup create|list|validate|restore ...|help]',
+    'usage: node dist/cli/main.js [checkpoint1|checkpoint1:live|cleanup|init|build|test|report|bundle|run <file> [--check] [--offline] [--rebind-signers]|capture <file> --out <fixture>|fixture validate|inspect <file>|compare ...|prove <hash> --wasm <fixed.wasm> --out <file>|testnet deploy --wasm <fixed.wasm> --source-env SOROBOX_TESTNET_SECRET [--fixture <file>] [--submit] [-- <constructor arguments>]|history validate|inspect <file>|backup create|list|validate|restore ...|help]',
   );
   process.exitCode = 2;
 }
