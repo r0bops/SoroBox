@@ -4,6 +4,43 @@ Run these commands from the repository root after `npm ci` and `npm run build`. 
 
 The CLI shares the same private engine as the web workspace. `init`, manifest validation, `report`, `fixture inspect` and `history validate` need no Docker worker. `test`, `compare --versions`, `build`, `capture`, `run` replay and `bundle replay` need the relevant local prerequisites; none of them publishes to a public network.
 
+## Failed TX → Proven Fix
+
+Use the source checkout and run `npm run setup` first. The following workflow needs a single failed Soroban invocation still available from the pinned testnet RPC. The command checks the transaction hash and operation result, then captures the read sets of the original and the candidate. It does not sign or submit the imported transaction. An existing output file is never overwritten.
+
+```sh
+node dist/cli/main.js prove "$FAILED_TX" --wasm ./fixed.wasm --out regression.sorobox.json
+```
+
+The output uses `sorobox-regression` version 1. It holds both builds, the invocation with envelope signatures removed, captured ledger reads and expected execution results. A recent capture also contains the reconstructed previous ledger. A current-state replay may differ from the original public failure. Check the contract error and the changed entries before accepting it as a regression.
+
+Review files before running them. The following preflight commands only inspect local evidence. They validate the digest, network, invocation, WASM identities and recorded outcome. They do not establish the publisher's identity.
+
+```sh
+node dist/cli/main.js fixture inspect regression.sorobox.json
+node dist/cli/main.js run regression.sorobox.json --check
+```
+
+For a trusted CI job with prepared workers, pin the reviewed JSON in version control and run
+
+```sh
+node dist/cli/main.js run regression.sorobox.json --offline
+```
+
+A successful rerun reports `state: passed`, `cleanup: Complete` and zero upstream attempts. Missing evidence or a different result fails the job. Without a failed public transaction, substitute `web/public/failed-tx.sorobox.json` for a private boundary regression. With only Compose and no local build, use `npm run judge:demo -- --require-worker regression.sorobox.json`.
+
+## Testnet deployment
+
+Deployment is a separate, local CLI action. It takes the fixed WASM and the exact regression export. The default fixture path is `regression.sorobox.json`. Run a dry verification first.
+
+```sh
+node dist/cli/main.js testnet deploy --wasm ./fixed.wasm --source-env SOROBOX_TESTNET_SECRET
+```
+
+A dry verification uses no signing credential. It compares the candidate bytes with the fixture and requires a complete offline replay. Review its digest and your constructor arguments. The bundled deposit example requires `--initial 100`, which the command supplies automatically. For another contract pass the constructor flags after a separate `--`. Constructor behavior on a new deployment can differ from an in-place comparison against captured storage.
+
+For an intentional public deployment only, provide a funded **testnet-only** seed through the local `SOROBOX_TESTNET_SECRET` environment variable and add `--submit` before the constructor separator. Never paste credentials into the command line. Clear the environment variable afterward. Deployment is disabled in CI. The child Stellar CLI receives the seed through its environment, a fixed testnet RPC URL and network passphrase, and a temporary copy of the verified bytes with optimization disabled. It can broadcast more than one transaction. After deployment, SoroBox checks the returned contract's executable digest through the read-only client. If confirmation fails, inspect testnet before retrying to avoid duplicate submissions.
+
 ## Exit codes
 
 New workflow commands (`init`, `build`, `test`, `report`, version `compare` and `bundle`) use these exit codes:

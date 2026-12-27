@@ -58,13 +58,23 @@ Open [the local sandbox](http://127.0.0.1:5191/sandbox). The live relay uses a d
 
 ## Smart Contract Playground
 
-1. Open **Failed TX → Proven Fix** locally and choose **Paste a failed testnet TX**. Supply the 64-character hash and a fixed Soroban WASM up to 1 MiB. The candidate is saved in Contracts.
-2. SoroBox reads the transaction from testnet, checks the hash and captures dependencies. Two disposable workers run the same invocation with the original and candidate executables at the same address. A missing offline read, changed ledger or unexpected result stops verification.
+1. Open **Failed TX → Proven Fix** locally and choose **Paste a failed testnet TX**. Supply the 64-character hash and choose a saved candidate from Contracts or upload a fixed Soroban WASM up to 1 MiB. Uploads stay in Contracts.
+2. SoroBox reads the transaction from testnet, checks the hash and failed operation result, then simulates each build to capture the dependencies of both paths. Two disposable workers run the same invocation with the original and candidate executables at the same address. A missing offline read, changed ledger or unexpected result stops verification.
 3. Compare contract error, CPU, memory, return XDR and storage changes. Check the intended business outcome before accepting the candidate. A successful return alone cannot establish correctness.
 4. Download the JSON fixture and save it at the repository root. It contains both WASMs, invocation data, public reads and expected results. Review it before sharing or committing it. From a prepared checkout or with Compose running, verify the saved file with
 
 ```sh
 npm run judge:demo -- --require-worker regression.sorobox.json
+```
+
+To stay in the browser, choose **Replay on private worker** to verify the recording or **Open regression file** to rerun a download. Selecting a file starts private execution, so only open trusted exports. A successful replay shows **Verified offline · 0 upstream requests**. Expand a storage change to see the ledger entry before and after the fix.
+
+From a prepared source checkout you can also capture a failed call or consume the export as structured JSON in CI. Set `FAILED_TX` to a failed testnet transaction hash for the first command. Skip that command when you already have the browser export.
+
+```sh
+node dist/cli/main.js prove "$FAILED_TX" --wasm ./fixed.wasm --out regression.sorobox.json
+node dist/cli/main.js fixture inspect regression.sorobox.json
+node dist/cli/main.js run regression.sorobox.json --offline
 ```
 
 A matching replay exits 0. Missing prerequisites, altered evidence, missing reads and mismatches exit nonzero. Review and pin fixtures in version control. A file's own digest alone does not authenticate its publisher.
@@ -105,18 +115,20 @@ Everything else was built from December 16 onward, including the Protocol 30 Pla
 ## Limitations & Unfinished
 
 - Transaction reproduction uses state captured at reproduction time unless the previous ledger falls within the supported 32-ledger recent history window. Recent reconstruction requires sufficient ledger evidence. The worker stops if it cannot establish the requested state. RPC retention and testnet resets limit availability.
-- Import accepts one failed Soroban contract invocation with the transaction source as caller. Private replay uses trusted local authorization. Fee-bump transactions, admission errors, wallet policy failures and arbitrary multi-operation transactions are outside this workflow. A candidate that needs new uncaptured dependencies may require a new capture.
+- Import accepts a single trapped or resource-limited Soroban invocation with a standard transaction source as caller. The test checks private behavior and cannot certify that a new submission would be admitted. Private replay uses trusted local authorization. Fee-bump transactions, admission errors, wallet policy failures and arbitrary multi-operation transactions are outside this workflow. A candidate that needs new uncaptured dependencies may require a new capture.
 - The hosted site is browser-only. Live execution requires local Docker. The dedicated public failure and its end-to-end replay remain pending.
 - Public writes are disabled by default. `PublicReadClient` blocks `sendTransaction`. No judge or CI step deploys a contract or spends testnet funds.
 - Native Windows 11 installation and WSL2 private-worker acceptance still require Windows verification. The beta is unsigned. Linux checks cannot establish native Windows compatibility.
 
-### Optional manual deployment
+### Optional testnet deployment
 
-Only after reviewing the fix, use an already configured, funded testnet identity if you intentionally want a public deployment. This separate Stellar CLI command broadcasts to testnet. Keep credentials out of the checkout. Supply any constructor arguments required by your contract.
+From a prepared source checkout, verify the candidate against its exported regression. This example runs locally without a key. It replays both builds and returns `"submitted": false`.
 
 ```sh
-stellar contract deploy --network testnet --source-account my-testnet-identity --wasm ./fixed.wasm
+node dist/cli/main.js testnet deploy --wasm contracts/wasm/sorobox_deposit.wasm --fixture web/public/failed-tx.sorobox.json --source-env SOROBOX_TESTNET_SECRET
 ```
+
+Only an explicit `--submit` plus a funded testnet seed in the named environment variable permits a public deployment. That action can upload code and create a new contract, spending testnet fees. It never upgrades the original address. The CLI refuses CI environments and checks the deployed code digest. Keep secrets out of flags, files, build jobs and version control. Read [the deployment instructions](docs/cli-workflow.md#testnet-deployment) before using this option.
 
 ## Local verification
 
@@ -126,6 +138,6 @@ npm run check
 npm test
 node --test desktop/backend.test.mjs
 npx playwright install chromium
-npx playwright test tests/home.spec.ts tests/hosted.spec.ts
+SOROBOX_LIVE_WORKER=1 npx playwright test tests/home.spec.ts tests/hosted.spec.ts tests/regression.spec.ts
 npm run judge:demo -- --require-worker
 ```

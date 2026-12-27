@@ -66,6 +66,13 @@ export const guides: Guide[] = [
 npm run dev</pre><p>Open the address printed by Vite. Try the <a href="/demo">demo library</a>, organize project files or use a browser calculation. This server cannot deploy contracts.</p>`,
       ],
       [
+        'compose',
+        'Run with Docker Compose',
+        `<p>From a trusted checkout on Linux or WSL2, start Docker and run the following command.</p><pre>docker compose up</pre>
+        <p>Open <code>http://127.0.0.1:5191/sandbox</code> after the build. The mounted Docker socket gives the app control over the host daemon, including host file access. Keep it local. A named volume preserves projects after <code>docker compose down</code>.</p>
+        <p>Run the bundled regression in a second terminal.</p><pre>docker compose exec -T sorobox npm run judge:demo</pre>`,
+      ],
+      [
         'worker',
         'Enable private workers',
         `<p>Install Rust and Cargo <code>1.95.0</code>, Stellar CLI <code>26.1.0</code> and Docker. Start the Docker daemon. Setup needs network access for the pinned Fork build, packages and images. Workers need Stellar testnet reads.</p>
@@ -507,6 +514,15 @@ npm run test:web</pre><pre>SOROBOX_LIVE_WORKER=1 npx playwright test tests/stage
     title: 'CLI, suites and debug bundles',
     summary: 'Pin reviewed inputs in a manifest, run suites from the terminal, apply regression policy and share redacted offline bundles.',
     topics: [
+      [
+        'failed-tx',
+        'Failed TX → Proven Fix',
+        `<p>Open <a href="/sandbox?flow=failed-tx">the walkthrough</a> to inspect a private deposit failure, compare both WASMs and download a regression. With <a href="/docs/installation#compose">a local worker</a>, choose <b>Open regression file</b> to rerun a trusted export or <b>Paste a failed testnet TX</b> to try your own fix.</p>
+        <p>Use one failed contract invocation. SoroBox captures the reads of both versions and uses the previous ledger when recent history supports it. Otherwise it uses state at reproduction time. Both calls use private authorization. Inspect the changed entries before accepting a fix.</p>
+        <pre>node dist/cli/main.js fixture inspect regression.sorobox.json
+node dist/cli/main.js run regression.sorobox.json --offline</pre>
+        <p>Inspection checks recorded evidence. Replay executes both versions without public reads. A mismatch exits nonzero. No wallet or public submission is involved.</p>`,
+      ],
       [
         'manifest',
         'Initialize and pin a manifest',
