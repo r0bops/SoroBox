@@ -154,9 +154,19 @@ async function main(): Promise<void> {
     }
     throw Error('Usage: sorobox backup create --data <workspace> --out <dir> | list --out <dir> | validate <dir> | restore <dir> --target <dir> [--replace]');
   }
+  if (command === 'testnet' && argv[1] === 'deploy') {
+    const { testnetDeploy } = await import('./testnet-deploy.js');
+    console.log(JSON.stringify(await testnetDeploy(argv.slice(2)), null, 2));
+    return;
+  }
+  if (command === 'prove') {
+    const { prove } = await import('./regression.js');
+    console.log(JSON.stringify(await prove(argv.slice(1)), null, 2));
+    return;
+  }
   if (command === 'run') {
     const path = argv[1];
-    if (!path || path.startsWith('--')) throw Error('Usage: sorobox run <scenario-or-fixture.json> [--check] [--offline] [--rebind-signers]');
+    if (!path || path.startsWith('--')) throw Error('Usage: sorobox run <scenario-fixture-or-regression.json> [--check] [--offline] [--rebind-signers]');
     const flags = parseFlags(argv.slice(2), ['check', 'offline', 'rebind-signers']);
     const { runScenario } = await import('./run.js');
     try {

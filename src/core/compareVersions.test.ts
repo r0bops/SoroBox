@@ -56,3 +56,51 @@ test('judge:demo labels recorded evidence, fails closed for CI and rejects tampe
   assert.equal(modified.status, 1);
   assert.match(modified.stderr, /modified regression/);
 });
+
+test('missing reads, mismatched evidence and foreign networks are rejected before launching a worker', async () => {
+  const check = async (change: (bundle: Regression) => void) => {
+    const bad = structuredClone(sample);
+    change(bad);
+    const { digest, ...payload } = bad;
+    let calls = 0;
+    await assert.rejects(
+      compareVersions(bad, async (_, side) => {
+        calls++;
+        return sample.result[side];
+      }),
+    );
+    assert.equal(calls, 0);
+    await assert.rejects(verifyRegression({ ...payload, digest: canonicalHash(payload) }));
+  };
+  await check((b) => {
+    Reflect.deleteProperty(b, 'reads');
+  });
+  await check((b) => {
+    b.reads.observations = [];
+  });
+  await check((b) => {
+    b.reads.network.passphrase = 'other';
+  });
+  await check((b) => {
+    b.reads.capture.sourceLedgerRange.min = 3;
+  });
+});
+
+test('CLI accepts regression fixtures for inspection and requires explicit offline replay', () => {
+  const path = 'web/public/failed-tx.sorobox.json';
+  const cli = (...args: string[]) =>
+    spawnSync(process.execPath, ['dist/cli/main.js', ...args], { encoding: 'utf8' });
+  for (const args of [
+    ['run', path, '--check'],
+    ['fixture', 'inspect', path],
+    ['fixture', 'validate', path],
+  ]) {
+    const checked = cli(...args);
+    assert.equal(checked.status, 0, checked.stderr);
+    const report = JSON.parse(checked.stdout);
+    assert.equal(report.execution, 'recorded-only');
+    assert.equal(report.tx, sample.tx.hash);
+    assert.equal(report.digest, sample.digest);
+  }
+  assert.match(cli('run', path).stderr, /--offline/);
+});

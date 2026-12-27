@@ -1024,6 +1024,14 @@ export function roadmapHelp(): string {
   return `SoroBox CLI
 
 New workflow commands:
+  sorobox prove <failed-testnet-hash> --wasm <fixed.wasm> --out <regression.json>
+      Capture testnet reads and compare both versions privately. Never submits a public call.
+  sorobox run <regression.json> --offline
+      Verify the exported comparison with two disposable workers. Use --check for validation only.
+  sorobox fixture inspect <regression.json>
+      Inspect the recorded transaction identity, budgets and expected changes without Docker.
+  sorobox testnet deploy --wasm <fixed.wasm> --source-env SOROBOX_TESTNET_SECRET [--fixture <regression.json>]
+      Verify privately by default. Only --submit deploys a new contract to testnet. Disabled in CI.
   sorobox init [--root <dir>] [--name <name>]
       Create sorobox.json without overwriting existing files.
   sorobox build --contract <name> [--root <dir>] [--data <dir>] [--out <file>]

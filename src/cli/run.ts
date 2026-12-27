@@ -17,7 +17,7 @@ import { compareRuns } from '../core/run-compare.js';
 import { LocalHistoryProvider, createConnectedHistoryProvider } from '../core/history.js';
 import type { LabRun } from '../core/lab-types.js';
 
-async function readBounded(path: string, limit = PROJECT_LIMIT): Promise<string> {
+export async function readBounded(path: string, limit = PROJECT_LIMIT): Promise<string> {
   const source = await open(path, 'r');
   try {
     const info = await source.stat();
@@ -91,6 +91,25 @@ export function summarizeRun(run: LabRun) {
   };
 }
 
+async function regressionReport(raw: unknown, validateOnly: boolean) {
+  const { parseRegression, verifyRegression } = await import('../core/regression.js');
+  const bundle = parseRegression(raw);
+  const result = validateOnly ? bundle.result : await verifyRegression(bundle);
+  return {
+    kind: 'regression',
+    state: validateOnly ? 'validated' : 'passed',
+    execution: validateOnly ? 'recorded-only' : 'offline',
+    digest: bundle.digest,
+    tx: bundle.tx.hash,
+    contract: bundle.tx.contract,
+    function: bundle.tx.fn,
+    source: bundle.origin.kind,
+    ledger: result.original.ledger,
+    ...(validateOnly ? {} : { cleanup: 'Complete', upstreamAttempts: 0 }),
+    result,
+  };
+}
+
 export async function runScenario(
   path: string,
   validateOnly = false,
@@ -104,6 +123,11 @@ export async function runScenario(
     throw Error('Invalid JSON file.');
   }
   const format = raw && typeof raw === 'object' ? (raw as Record<string, unknown>).format : undefined;
+  if (format === 'sorobox-regression') {
+    if (options.rebindSigners) throw Error('Regression calls preserve the original invocation.');
+    if (!validateOnly && !options.offline) throw Error('Run the regression with --offline or validate it with --check.');
+    return regressionReport(raw, validateOnly);
+  }
   if (format === 'sorobox-fixture') return runFixture(raw, validateOnly, options);
   if (options.offline)
     throw new PlaygroundError(
@@ -271,6 +295,7 @@ export async function captureScenario(path: string, outPath: string, parentPath?
 
 export async function inspectFixtureFile(path: string) {
   const raw = JSON.parse(await readBounded(path));
+  if (raw?.format === 'sorobox-regression') return regressionReport(raw, true);
   const fixture = parseFixture(raw);
   return inspectFixture(fixture);
 }
