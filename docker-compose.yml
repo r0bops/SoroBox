@@ -1,0 +1,21 @@
+services:
+  sorobox:
+    build:
+      context: .
+      network: host
+    init: true
+    ports:
+      - "127.0.0.1:5191:5191"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - runtime:/runtime
+    environment:
+      TMPDIR: /runtime/tmp
+      SOROBOX_COMPOSE: "1"
+    stop_grace_period: 60s
+networks:
+  default:
+    driver_opts:
+      com.docker.network.driver.mtu: "1280"
+volumes:
+  runtime:
