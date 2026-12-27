@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { examplePaths } from '../dist/core/example-catalog.js';
 import { PRESETS, resolvePreset } from '../web/presets.ts';
 import { Lab } from '../dist/core/lab.js';
 import { PlaygroundService } from '../dist/core/playground-service.js';
@@ -64,9 +65,10 @@ try {
     for (const req of preset.requirements) {
       if (artifacts.some((a) => a.sha256 === req.digest)) continue;
       const item = inventory.find((i) => i.sha256 === req.digest);
-      const local = /^contracts\/wasm\/sorobox_(escrow|oracle|consumer)\.wasm$/.test(req.label);
-      assert(item || local, req.label);
-      const bytes = item ? verifyFile(process.cwd(), item) : readFileSync(req.label);
+      const local = examplePaths.get(req.digest);
+      assert(item || (local && local.startsWith('contracts/wasm/') && local === req.label), req.label);
+      const bytes = item ? verifyFile(process.cwd(), item) : readFileSync(local);
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), req.digest, req.label);
       artifacts.push(
         (await service.saveArtifact(bytes, item ? item.id + '.wasm' : req.label.split('/').pop())).artifact,
       );
