@@ -517,8 +517,8 @@ npm run test:web</pre><pre>SOROBOX_LIVE_WORKER=1 npx playwright test tests/stage
       [
         'failed-tx',
         'Failed TX → Proven Fix',
-        `<p>Open <a href="/sandbox?flow=failed-tx">the walkthrough</a> to inspect a private deposit failure, compare both WASMs and download a regression. With <a href="/docs/installation#compose">a local worker</a>, choose <b>Open regression file</b> to rerun a trusted export or <b>Paste a failed testnet TX</b> to try your own fix.</p>
-        <p>Use one failed contract invocation. SoroBox captures the reads of both versions and uses the previous ledger when recent history supports it. Otherwise it uses state at reproduction time. Both calls use private authorization. Inspect the changed entries before accepting a fix.</p>
+        `<p>Open <a href="/sandbox?flow=failed-tx">the walkthrough</a> to inspect the failed testnet deposit_min call, compare both WASMs and download a regression. With <a href="/docs/installation#compose">a local worker</a>, choose <b>Open regression file</b> to rerun a trusted export or <b>Paste a failed testnet TX</b> to try your own fix.</p>
+        <p>Use one Soroban invocation that trapped or exceeded its resource limit. SoroBox captures the reads of both versions and uses the previous ledger when recent history supports it. Otherwise it uses state at reproduction time. Both calls use private authorization. Inspect the changed entries before accepting a fix.</p>
         <pre>node dist/cli/main.js fixture inspect regression.sorobox.json
 node dist/cli/main.js run regression.sorobox.json --offline</pre>
         <p>Inspection checks recorded evidence. Replay executes both versions without public reads. A mismatch exits nonzero. No wallet or public submission is involved.</p>`,

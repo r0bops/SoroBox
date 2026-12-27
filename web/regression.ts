@@ -4,7 +4,9 @@ import { refreshPlayground, registerProjectWasm } from './playground';
 import { localApiOrigin } from './local-api';
 import './regression.css';
 
+type Evidence = { label: string; raw?: string; decoded: string };
 type Run = {
+  events?: Evidence[];
   status: string;
   sha256: string;
   error: string | null;
@@ -17,6 +19,7 @@ type Run = {
   returnXdr: string | null;
 };
 type Bundle = {
+  digest: string;
   origin: { kind: 'private' | 'testnet'; ledger?: number; history?: unknown };
   tx: { hash: string; contract: string; fn: string; args: string[] };
   result: { original: Run; fixed: Run };
@@ -34,6 +37,58 @@ function detail(label: string, text: string) {
   const details = create('details');
   details.append(create('summary', label), create('code', text));
   return details;
+}
+
+// Use the worker's decoded DiagnosticEvent. Keep the original record available
+// when a topic is not a symbol, or the bounded decoder truncated the JSON.
+function eventSummary(record: Evidence) {
+  try {
+    const { event } = JSON.parse(record.decoded);
+    const { topics, data } = event.body.v0;
+    const parts = [event.type, ...topics.map((t: { symbol?: string }) => t.symbol)];
+    if (Array.isArray(data?.map)) {
+      for (const { key, val } of data.map)
+        if (key.symbol && val.i128 != null) parts.push(key.symbol + ' ' + val.i128);
+    } else if (Array.isArray(data?.vec)) {
+      for (const entry of data.vec) parts.push(entry.string ?? entry.symbol);
+    } else if (data?.i128 != null) parts.push(data.i128);
+    return parts.filter(Boolean).join(' · ') || record.label;
+  } catch {
+    return record.label;
+  }
+}
+
+function eventSections(original: Run, fixed: Run) {
+  const section = box('orbit-events');
+  section.append(create('h4', 'Events'));
+  for (const [name, run] of [
+    ['Original', original],
+    ['Fixed', fixed],
+  ] as const) {
+    const group = create('div');
+    group.append(create('b', name));
+    // The worker may return identical records more than once. Show the
+    // multiplicity without treating repeated diagnostics as separate payouts.
+    const counts = new Map<string, { record: Evidence; count: number }>();
+    for (const record of run.events ?? []) {
+      const key = record.raw ?? record.decoded;
+      const previous = counts.get(key);
+      if (previous) previous.count++;
+      else counts.set(key, { record, count: 1 });
+    }
+    for (const { record, count } of counts.values()) {
+      const repeats = count > 1 ? ' · ' + count + ' identical records' : '';
+      group.append(
+        detail(eventSummary(record) + repeats, [record.decoded, record.raw].filter(Boolean).join('\n\n')),
+      );
+    }
+    if (!counts.size) {
+      const entries = run.error?.match(/^\s*\d+:\s*\[(?:Diagnostic|Contract) Event\].+/gm);
+      if (entries) group.append(detail('Event log', entries.join('\n')));
+    }
+    if (group.childElementCount > 1) section.append(group);
+  }
+  return section.childElementCount > 1 ? [section] : [];
 }
 
 function diff(a: Run, b: Run) {
@@ -82,18 +137,24 @@ export async function openRegression() {
       return button;
     };
     tabs.replaceChildren(select('01 Failure', 0), select('02 Compare', 1), select('03 Export', 2));
-    const title = create(
-      'small',
+    // Only the pinned walkthrough has this exact business outcome. Later
+    // captures of the same invocation may run against different balances.
+    const vault = bundle.digest === 'e58bb54f675842779bbf531ed23b20054e70e64efd6e409a7eba4aa295a2c353';
+    const source =
       mode === 'recorded'
-        ? 'Recorded walkthrough · Private transaction'
-        : (mode === 'offline' ? 'Verified offline · 0 upstream requests' : 'Private comparison') +
-            (demo
-              ? ' · Private transaction'
-              : ' · Testnet ledger ' +
-                bundle.origin.ledger +
-                (bundle.origin.history ? ' · Previous ledger' : ' · Captured at reproduction')),
-    );
-    content.append(title);
+        ? 'Recorded walkthrough'
+        : mode === 'offline'
+          ? 'Verified offline · 0 upstream requests'
+          : 'Private comparison';
+    const state = bundle.origin.history ? 'Previous ledger ' : 'Captured at reproduction · Ledger ';
+    const origin = demo
+      ? 'Private transaction'
+      : 'Testnet ledger ' +
+        bundle.origin.ledger?.toLocaleString('en-US') +
+        ' · ' +
+        state +
+        a.ledger.toLocaleString('en-US');
+    content.append(create('small', source + ' · ' + origin));
     if (step === 0) {
       content.append(
         create('h3', demo ? 'Why did deposit(100) fail?' : bundle.tx.fn + ' failed'),
@@ -101,7 +162,9 @@ export async function openRegression() {
           'p',
           demo
             ? 'The account holds 100 units. The original vault rejects a deposit equal to the available balance. Contract error #3 leaves both balances unchanged.'
-            : 'The original build failed again using captured reads. The sandbox uses trusted local authorization.',
+            : vault
+              ? 'The client asked to deposit 100 units for at least one share. The deployed vault has no deposit_min function, so the call trapped before writing any state.'
+              : 'The original build failed again using captured reads. The sandbox uses trusted local authorization.',
         ),
         create('code', bundle.tx.hash),
         detail(
@@ -110,6 +173,13 @@ export async function openRegression() {
         ),
         btn('Compare both WASMs →', () => draw(1), 'primary'),
       );
+      if (!demo && /^[a-f0-9]{64}$/.test(bundle.tx.hash)) {
+        const link = create('a', 'View failed transaction on Stellar Expert ↗');
+        link.href = 'https://stellar.expert/explorer/testnet/tx/' + bundle.tx.hash;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        content.querySelector('code')?.after(link);
+      }
       if (localApiOrigin) {
         content.append(
           btn('Paste a failed testnet TX', () => void live()),
@@ -142,7 +212,9 @@ export async function openRegression() {
           'p',
           demo
             ? 'The fix changes >= to >. The vault accepts the full balance and receives 100 units.'
-            : 'Both builds ran privately. Review the actual storage changes before treating success as correct behavior.',
+            : vault
+              ? 'The candidate adds deposit_min and returned 100 shares on a private worker. The testnet vault is unchanged.'
+              : 'Both builds ran privately. Review the actual storage changes before treating success as correct behavior.',
         ),
         diff(a, b),
         create('p', 'CPU in instructions · Memory in bytes · Private ledger ' + a.ledger),
@@ -152,6 +224,7 @@ export async function openRegression() {
             change.key + '\n\nBefore\n' + change.before + '\n\nAfter\n' + change.after,
           ),
         ),
+        ...eventSections(a, b),
         detail('WASM digests, return XDR and storage', JSON.stringify(bundle.result, null, 2)),
         btn('Export regression →', () => draw(2), 'primary'),
       );

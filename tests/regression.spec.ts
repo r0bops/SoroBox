@@ -60,7 +60,7 @@ test('export and reopen a regression on real offline workers without a public wr
   await dialog.getByRole('button', { name: 'Open regression file' }).click();
   await (await open).setFiles(file);
   await expect(dialog).toContainText('Verified offline · 0 upstream requests', { timeout: 80000 });
-  await expect(dialog.getByRole('table')).toContainText('36,022');
+  await expect(dialog.getByRole('table')).toContainText('151,645');
   expect(errors).toEqual([]);
 });
 

@@ -6,8 +6,9 @@ test('the home page explains the sandbox without loading workspace data', async 
     if (new URL(request.url()).pathname.startsWith('/api/')) api.push(request.url());
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Turn any failed Stellar transaction into a test that proves your fix works.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Turn a failed Stellar transaction into a test that proves your fix works.');
   await expect(page.locator('.hero p')).toContainText('reproduce it privately with captured reads');
+  await expect(page.locator('.hero p')).toContainText('one testnet Soroban call that trapped or exceeded its resource limit');
   await expect(page.locator('#features h2')).toHaveText([
     'Reproduce from a TX hash', 'Prove the fix with two WASMs', 'Export runnable CI fixtures',
   ]);

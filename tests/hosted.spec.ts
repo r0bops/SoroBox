@@ -78,17 +78,26 @@ test('hosted demos preview preset inputs and offer a copyable local command', as
 });
 
 for (const width of [1440,390]) {
-  test('Full Orbit walkthrough exports a private regression without a worker at '+width, async ({page}) => {
+  test('Full Orbit walkthrough exports a testnet regression without a worker at '+width, async ({page}) => {
     await page.setViewportSize({width,height:width===390?844:900});
     await page.goto('/');
     await page.getByRole('link',{name:'Failed TX → Proven Fix'}).click();
     const dialog=page.getByRole('dialog',{name:'Failed TX → Proven Fix'});
     await expect(dialog).toContainText('Recorded walkthrough');
     await expect(dialog).toContainText('Browser only');
+    await expect(dialog).toContainText('Testnet ledger 6,477,629 · Previous ledger 6,477,628');
+    await expect(dialog.getByRole('link', { name: /Stellar Expert/ })).toHaveAttribute(
+      'href', 'https://stellar.expert/explorer/testnet/tx/d568c20f4d1a1c97d31274be0cc7893e4fe1753f9103520a8f0095cb16aff282');
     await dialog.getByRole('button',{name:/Compare both/}).click();
     await expect(dialog).toContainText('Original · FAIL');
     await expect(dialog).toContainText('Fixed · PASS');
-    await expect(dialog.getByRole('table')).toContainText('36,022');
+    await expect(dialog.getByRole('table')).toContainText('151,645');
+    await expect(dialog.getByRole('heading', {name: 'Events'})).toBeVisible();
+    await expect(dialog.locator('summary', {hasText:'non-existent contract function'})).toBeVisible();
+    const event = dialog.locator('summary', {hasText:'deposit_accepted'});
+    await expect(event).toHaveText(/amount 100 · minted 100/);
+    await event.click();
+    await expect(dialog.locator('.orbit-events details[open] code')).toContainText('in_successful_contract_call');
     expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
     await dialog.getByRole('button',{name:/Export regression/}).click();
     const download=page.waitForEvent('download');
@@ -99,6 +108,24 @@ for (const width of [1440,390]) {
       JSON.parse(await readFile('web/public/failed-tx.sorobox.json','utf8')));
     await dialog.getByLabel('Close',{exact:true}).click();
     await page.getByRole('button',{name:/Failed TX → Proven Fix/}).click();
-    await expect(dialog).toContainText('deposit(100)');
+    await expect(dialog).toContainText('deposit_min failed');
   });
 }
+
+test('a later capture labels its state and can display event logs from older exports', async ({page}) => {
+  const {readFile}=await import('node:fs/promises');
+  const bundle = JSON.parse(await readFile('web/public/failed-tx.sorobox.json','utf8'));
+  delete bundle.origin.history;
+  delete bundle.result.original.events;
+  delete bundle.result.fixed.events;
+  bundle.digest = 'different recording';
+  bundle.result.original.ledger = 6477702;
+  await page.route('**/failed-tx.sorobox.json', route => route.fulfill({json:bundle}));
+  await page.goto('/sandbox?flow=failed-tx');
+  const dialog=page.getByRole('dialog');
+  await expect(dialog).toContainText('Captured at reproduction · Ledger 6,477,702');
+  await dialog.getByRole('button',{name:/Compare both/}).click();
+  await expect(dialog).not.toContainText('returned 100 shares');
+  await dialog.getByText('Event log',{exact:true}).click();
+  await expect(dialog.locator('.orbit-events code')).toContainText('[Diagnostic Event]');
+});

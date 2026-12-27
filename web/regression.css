@@ -142,3 +142,23 @@ dialog:has(.orbit):not(.maximized) {
   min-width: 0;
   max-width: 100%;
 }
+.orbit a {
+  color: var(--highlight);
+  width: fit-content;
+}
+.orbit .orbit-events {
+  border-block: 1px solid var(--edge);
+  padding: 12px 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.orbit-events h4 {
+  font-size: 16px;
+  margin: 0;
+}
+.orbit-events details {
+  font-size: 13px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}

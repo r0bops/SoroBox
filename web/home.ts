@@ -5,7 +5,7 @@ import stack from './sandbox-stack.svg?raw';
 const questions = [
   [
     'Which failures can I reproduce?',
-    'Start with a single failed Soroban invocation still available from testnet RPC. The worker uses captured state and trusted local authorization. Network admission failures, missing reads or changed state can prevent reproduction. The hosted walkthrough uses a recorded private transaction.',
+    'Start with a single failed Soroban invocation still available from testnet RPC. The worker uses captured state and trusted local authorization. Network admission failures, missing reads or changed state can prevent reproduction. The walkthrough shows a recorded testnet failure and a private fix.',
   ],
   [
     'What do I need to get started?',
@@ -29,8 +29,8 @@ site(`
   <section class="wrap hero">
     <div class="hero-copy">
       <div class="eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a9 9 0 0 1 14-10M20 9A9 9 0 0 1 6 19M1 16.5 23 4M1 21 23 8.5"/></svg>Stellar Hacks · Full Orbit</div>
-      <h1>Turn any failed Stellar transaction into a test that <em>proves your fix works.</em></h1>
-      <p>Paste a failed testnet transaction, reproduce it privately with captured reads, swap in your fixed WASM, inspect the exact diff, and export a CI regression test.</p>
+      <h1>Turn a failed Stellar transaction into a test that <em>proves your fix works.</em></h1>
+      <p>Start with one testnet Soroban call that trapped or exceeded its resource limit. Paste its hash, reproduce it privately with captured reads, compare the fixed WASM and export a CI regression test.</p>
       <div class="hero-links">
         <a class="primary" href="/sandbox?flow=failed-tx">Failed TX → Proven Fix</a>
         <a href="/sandbox">Open sandbox ${icons['arrow-right']}</a>
