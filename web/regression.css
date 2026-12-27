@@ -1,0 +1,120 @@
+.workspace .steps .proof-link {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  margin: 18px 22px 0;
+  width: calc(100% - 44px);
+  padding: 16px 18px;
+  font-weight: 620;
+  text-align: left;
+  color: var(--highlight);
+  background: var(--tint);
+  border: 1px solid color-mix(in srgb, var(--highlight) 35%, transparent);
+  border-radius: 10px;
+}
+.workspace .proof-link i {
+  grid-column: 2;
+  grid-row: 1;
+}
+.workspace .proof-link small {
+  grid-column: 1/-1;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 450;
+}
+.workspace .proof-link:hover {
+  border-color: var(--highlight);
+}
+dialog:has(.orbit):not(.maximized) {
+  width: min(590px, 94vw);
+}
+.orbit .orbit-tabs,
+.orbit .orbit-results {
+  display: flex;
+  gap: 6px;
+}
+.orbit .orbit-tabs:empty {
+  display: none;
+}
+.orbit .orbit-tabs button {
+  font-size: 13px;
+  padding: 8px 3px;
+  justify-content: center;
+  background: var(--control);
+}
+.orbit .orbit-tabs button[aria-pressed='true'] {
+  color: var(--highlight);
+  background: var(--tint);
+  font-weight: 600;
+}
+.orbit .orbit-content {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 14px 0 0;
+}
+.orbit .orbit-content > * {
+  margin: 0;
+}
+.orbit h3 {
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+.orbit small {
+  font-size: 13px;
+}
+.orbit code {
+  white-space: pre-wrap;
+  padding: 12px;
+  background: var(--editor);
+  border-radius: 6px;
+  max-height: 230px;
+  overflow: auto;
+}
+.orbit summary {
+  cursor: pointer;
+  color: var(--secondary);
+}
+.orbit button {
+  justify-content: center;
+}
+.orbit .orbit-results div {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  min-width: 0;
+}
+.orbit .orbit-results b {
+  display: block;
+  color: var(--negative);
+}
+.orbit .orbit-results div + div b {
+  color: var(--positive);
+}
+.orbit table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.orbit :is(th, td) {
+  text-align: right;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.orbit th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+@media (max-width: 500px) {
+  .orbit table {
+    font-size: 12px;
+  }
+  .orbit th:first-child {
+    width: 24%;
+  }
+  .orbit .orbit-tabs button {
+    font-size: 12px;
+  }
+}

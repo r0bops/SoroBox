@@ -53,7 +53,7 @@ function demoPath(section: Section, detail = '') {
 
 // The personal workspace uses one URL. History entries belong to their own
 // tab and survive reloads without leaking a project into a fresh tab.
-type SandboxState = { path: string; project: string; offlineStarter?: boolean; reattach?: string };
+type SandboxState = { path: string; project: string; offlineStarter?: boolean; failedTx?: boolean; reattach?: string };
 export function currentSandbox(): SandboxState {
   return history.state?.sandbox ?? { path: 'overview', project: '' };
 }
@@ -99,6 +99,7 @@ export function normalizeLocation() {
       const entry: SandboxState = {
         path: section + (detail ? '/' + detail : ''),
         project: url.searchParams.get('project') ?? '',
+        failedTx: section === 'overview' && url.searchParams.get('flow') === 'failed-tx',
         reattach: url.searchParams.get('reattach') ?? undefined,
       };
       state = { ...state, sandbox: entry };

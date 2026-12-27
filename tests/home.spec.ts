@@ -6,7 +6,12 @@ test('the home page explains the sandbox without loading workspace data', async 
     if (new URL(request.url()).pathname.startsWith('/api/')) api.push(request.url());
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Test Soroban');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Turn any failed Stellar transaction into a test that proves your fix works.');
+  await expect(page.locator('.hero p')).toContainText('reproduce it privately with captured reads');
+  await expect(page.locator('#features h2')).toHaveText([
+    'Reproduce from a TX hash', 'Prove the fix with two WASMs', 'Export runnable CI fixtures',
+  ]);
+  await expect(page.getByRole('link', {name:'Failed TX → Proven Fix'})).toHaveAttribute('href','/sandbox?flow=failed-tx');
   await expect(page.locator('#demo, #workflow')).toHaveCount(0);
   await expect(page.getByRole('link', { name: /demos/i })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs');

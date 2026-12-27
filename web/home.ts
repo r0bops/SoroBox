@@ -4,6 +4,10 @@ import stack from './sandbox-stack.svg?raw';
 
 const questions = [
   [
+    'Which failures can I reproduce?',
+    'Start with a single failed Soroban invocation still available from testnet RPC. The worker uses captured state and trusted local authorization. Network admission failures, missing reads or changed state can prevent reproduction. The hosted walkthrough uses a recorded private transaction.',
+  ],
+  [
     'What do I need to get started?',
     `Explore the workspace in your browser or download the desktop beta for Linux or Windows. Private workers need Docker and a Linux environment. On Windows, use the SoroBox (WSL2) shortcut. To run from source, follow the <a href="${docs}/installation">setup guide</a>.`,
   ],
@@ -24,20 +28,21 @@ const questions = [
 site(`
   <section class="wrap hero">
     <div class="hero-copy">
-      <div class="eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a9 9 0 0 1 14-10M20 9A9 9 0 0 1 6 19M1 16.5 23 4M1 21 23 8.5"/></svg>Built for Stellar</div>
-      <h1>Test Soroban<br>smart contracts<br><em>in isolation.</em></h1>
-      <p>Deploy WASM, simulate transactions, and replay test scenarios in a private Stellar sandbox on your machine.</p>
+      <div class="eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a9 9 0 0 1 14-10M20 9A9 9 0 0 1 6 19M1 16.5 23 4M1 21 23 8.5"/></svg>Stellar Hacks · Full Orbit</div>
+      <h1>Turn any failed Stellar transaction into a test that <em>proves your fix works.</em></h1>
+      <p>Paste a failed testnet transaction, reproduce it privately with captured reads, swap in your fixed WASM, inspect the exact diff, and export a CI regression test.</p>
       <div class="hero-links">
-        <a class="primary" href="/sandbox">Open sandbox ${icons['arrow-right']}</a>
+        <a class="primary" href="/sandbox?flow=failed-tx">Failed TX → Proven Fix</a>
+        <a href="/sandbox">Open sandbox ${icons['arrow-right']}</a>
         <a href="${releases}">${icons.download} Download</a>
       </div>
     </div>
     <div class="stack-art" aria-hidden="true">${stack}</div>
   </section>
   <section class="wrap features" id="features" aria-label="Features">
-    <article>${icons.box}<h2>Isolated environments</h2><p>Start a private worker with funded test accounts. Reset it for a clean run.</p></article>
-    <article>${icons.terminal}<h2>Contract simulation</h2><p>Preview a call and inspect its return value and fee estimate before you apply it.</p></article>
-    <article>${icons['rotate-ccw-clock']}<h2>Replayable scenarios</h2><p>Save calls and assertions as a test. Replay it step by step or in a single run.</p></article>
+    <article>${icons.terminal}<h2>Reproduce from a TX hash</h2><p>Load a failed Soroban call from testnet. Capture the reads that the private worker needs to reproduce it.</p></article>
+    <article>${icons.box}<h2>Prove the fix with two WASMs</h2><p>Replay both builds on the same inputs. Compare the error, CPU budget, memory and storage changes.</p></article>
+    <article>${icons['rotate-ccw-clock']}<h2>Export runnable CI fixtures</h2><p>Download the transaction, reads and both builds in one file. Rerun it offline and fail CI if the result changes.</p></article>
   </section>
   <section class="wrap questions" id="faq">
     <h2>FAQ</h2>

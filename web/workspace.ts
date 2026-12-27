@@ -8,6 +8,7 @@ import {
   isDemoWorkspace,
 } from './routes';
 import './workspace.css';
+import { openRegression } from './regression';
 import icons from './icons.json';
 import { appearance, themeKey, themePreference, setTheme } from './theme';
 import { app, panel, create, form, option, openPanel, showReport, notify, type Action } from './ui';
@@ -677,6 +678,9 @@ function overview() {
     section.append(num, body);
     steps.append(section);
   }
+  const proof = button('Failed TX → Proven Fix', openRegression, 'arrow-up-right', 'proof-link');
+  proof.append(create('small', 'Replay a failure · Compare builds · Export a test'));
+  steps.prepend(proof);
   const summary = create('aside');
   summary.className = 'summary';
   summary.append(create('h2', 'Workspace'));
@@ -1250,4 +1254,7 @@ window.addEventListener('keydown', (event) => {
     help();
 });
 render();
-maybeShowDesktopFirstRun();
+if (!demoMode && currentSandbox().failedTx) {
+  history.replaceState({ ...history.state, sandbox: { ...currentSandbox(), failedTx: false } }, '');
+  openRegression();
+} else maybeShowDesktopFirstRun();

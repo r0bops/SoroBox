@@ -142,7 +142,8 @@
   margin: 0;
 }
 .home h1 {
-  font-size: clamp(54px, 5.45vw, 82px);
+  font-size: clamp(46px, 4.55vw, 70px);
+  text-wrap: balance;
   font-weight: 610;
   line-height: 1.035;
   letter-spacing: -0.06em;
@@ -162,12 +163,13 @@
   font-size: clamp(17px, 1.33vw, 20px);
 }
 .hero-links {
-  gap: 14px;
-  margin-top: 34px;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 30px;
 }
 .home .hero-links a {
-  padding: 15px 23px;
-  font-size: 16px;
+  padding: 14px 17px;
+  font-size: 15px;
   gap: 11px;
   line-height: 21px;
 }
@@ -567,11 +569,16 @@
     display: block;
     padding: 52px 0 0;
   }
+  .hero-links .primary {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .hero-links a { flex-grow: 1; justify-content: center; }
   .hero-copy {
     width: 100%;
   }
   .home h1 {
-    font-size: clamp(32px, 11.8vw, 64px);
+    font-size: clamp(31px, 10vw, 58px);
     margin: 18px 0 20px;
     line-height: 1.05;
   }

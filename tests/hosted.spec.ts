@@ -76,3 +76,29 @@ test('hosted demos preview preset inputs and offer a copyable local command', as
   await page.goto('/demo/playground/stage1');
   await expect(page.getByText('Preview the isolation checks below.')).toBeVisible();
 });
+
+for (const width of [1440,390]) {
+  test('Full Orbit walkthrough exports a private regression without a worker at '+width, async ({page}) => {
+    await page.setViewportSize({width,height:width===390?844:900});
+    await page.goto('/');
+    await page.getByRole('link',{name:'Failed TX → Proven Fix'}).click();
+    const dialog=page.getByRole('dialog',{name:'Failed TX → Proven Fix'});
+    await expect(dialog).toContainText('Recorded walkthrough');
+    await expect(dialog).toContainText('Browser only');
+    await dialog.getByRole('button',{name:/Compare both/}).click();
+    await expect(dialog).toContainText('Original · FAIL');
+    await expect(dialog).toContainText('Fixed · PASS');
+    await expect(dialog.getByRole('table')).toContainText('36,022');
+    expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await dialog.getByRole('button',{name:/Export regression/}).click();
+    const download=page.waitForEvent('download');
+    await dialog.getByRole('button',{name:'Download regression fixture'}).click();
+    const file=await download;
+    const {readFile}=await import('node:fs/promises');
+    expect(JSON.parse(await readFile(await file.path(),'utf8'))).toEqual(
+      JSON.parse(await readFile('web/public/failed-tx.sorobox.json','utf8')));
+    await dialog.getByLabel('Close',{exact:true}).click();
+    await page.getByRole('button',{name:/Failed TX → Proven Fix/}).click();
+    await expect(dialog).toContainText('deposit(100)');
+  });
+}
