@@ -155,7 +155,7 @@ export function backupWorkspace(dataDir: string, destinationRoot: string, keep =
       createdAt,
       source: basename(resolve(dataDir)),
       sourceId: sha256(realpathSync(dataDir)),
-      toolVersion: '0.1.0',
+      toolVersion: '0.2.0',
       files,
       totalBytes,
       notes: [

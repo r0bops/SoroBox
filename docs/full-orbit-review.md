@@ -84,4 +84,4 @@ The export omits unrelated ledger-close metadata from both latest-ledger and led
 
 The previous push to `main` at `e4d09af` triggered [GitHub Actions](https://github.com/r0bops/SoroBox/actions/runs/52180102127). Desktop packaging and the Windows launcher passed. The worker job hit the outdated preset allowlist. The revised check has passed locally. Windows 11 and WSL2 still need native acceptance testing.
 
-One deliberately failed vault invocation was submitted to testnet. The candidate passed privately. A public deployment and passing call require separate approval. Pushing the new commits and publishing `v0.2.0-beta.1` also require confirmation. The current public desktop download remains `v0.1.0-beta.1`.
+One deliberately failed vault invocation was submitted to testnet. The candidate passed privately. A public deployment and passing call require separate approval. The approved desktop pre-release is [v0.2.0-beta.1](https://github.com/r0bops/SoroBox/releases/tag/v0.2.0-beta.1).

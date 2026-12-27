@@ -3,7 +3,7 @@
 Use an isolated Windows 11 x64 account with no existing SoroBox installation or launcher overrides. Put the setup EXE and matching .sha256 file in the same directory. Run from PowerShell.
 
 ```powershell
-.\desktop\windows-test.ps1 -Installer .\artifacts\desktop\SoroBox-0.1.0-win32-x64-Setup.exe
+.\desktop\windows-test.ps1 -Installer .\artifacts\desktop\SoroBox-0.2.0-win32-x64-Setup.exe
 ```
 
 The test installs twice, inspects the Vault contract using the bundled Windows CLI, uses the native Node backend with a disposable profile, checks the sandboxed renderer, theme and saved environment after restart, then uninstalls and checks profile retention. It refuses to replace an existing installation. The hosted workflow tests this path on a Windows runner. Wine on Linux passed a separate installer check and a sandboxed Electron create/restore check. It cannot certify a native release.

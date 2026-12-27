@@ -9,19 +9,19 @@ Download the unsigned beta from [GitHub Releases](https://github.com/r0bops/Soro
 Use the **AppImage** for a portable launch. In the download directory run the following commands, adjusting the version if needed.
 
 ```sh
-sha256sum -c SoroBox-0.1.0-linux-x64.AppImage.sha256
-chmod +x SoroBox-0.1.0-linux-x64.AppImage
-./SoroBox-0.1.0-linux-x64.AppImage
+sha256sum -c SoroBox-0.2.0-linux-x64.AppImage.sha256
+chmod +x SoroBox-0.2.0-linux-x64.AppImage
+./SoroBox-0.2.0-linux-x64.AppImage
 ```
 
-If FUSE is unavailable, use `APPIMAGE_EXTRACT_AND_RUN=1 ./SoroBox-0.1.0-linux-x64.AppImage`. The AppImage stages its backend under the user cache while running so Docker can mount worker files. Allow 2 GiB of free space for extraction and temporary files. Keep the Chromium sandbox enabled.
+If FUSE is unavailable, use `APPIMAGE_EXTRACT_AND_RUN=1 ./SoroBox-0.2.0-linux-x64.AppImage`. The AppImage stages its backend under the user cache while running so Docker can mount worker files. Allow 2 GiB of free space for extraction and temporary files. Keep the Chromium sandbox enabled.
 
 Use the **tar.gz** to add the application to the desktop menu.
 
 ```sh
-sha256sum -c SoroBox-0.1.0-linux-x64.tar.gz.sha256
-tar -xzf SoroBox-0.1.0-linux-x64.tar.gz
-cd SoroBox-0.1.0-linux-x64
+sha256sum -c SoroBox-0.2.0-linux-x64.tar.gz.sha256
+tar -xzf SoroBox-0.2.0-linux-x64.tar.gz
+cd SoroBox-0.2.0-linux-x64
 ./install.sh
 ~/.local/bin/sorobox-desktop
 ```
@@ -33,7 +33,7 @@ Quit before upgrading. Run the new archive's `install.sh` to verify its files an
 Verify the installer from PowerShell. Replace the file name if needed.
 
 ```powershell
-$file = 'SoroBox-0.1.0-win32-x64-Setup.exe'
+$file = 'SoroBox-0.2.0-win32-x64-Setup.exe'
 $expected = ((Get-Content "$file.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 Start-Process ".\$file" -Wait
@@ -113,7 +113,7 @@ npm run desktop:dist
 cd artifacts/desktop
 for file in *.sha256; do sha256sum -c "$file"; done
 cd ../..
-SOROBOX_RELAY_TRANSPORT=host npm run desktop:package:smoke -- artifacts/desktop/SoroBox-0.1.0-linux-x64.tar.gz --worker
+SOROBOX_RELAY_TRANSPORT=host npm run desktop:package:smoke -- artifacts/desktop/SoroBox-0.2.0-linux-x64.tar.gz --worker
 ```
 
 Use `npm run desktop:package` for Linux alone or `npm run desktop:package -- --platform win32` for Windows. After building, `node ops/package-desktop.mjs --platform all --workspace-only` creates explicitly labeled CI packages without the private worker or externally fetched example set. Stable builds reject this flag. A checksum mismatch stops packaging. If an upstream continuous runtime changes, provide the original pinned build via `SOROBOX_APPIMAGE_RUNTIME` or review and update its pin.

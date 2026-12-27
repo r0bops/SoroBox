@@ -216,7 +216,7 @@ async function handleRead(
 ) {
   if (req.method === 'GET' && req.url === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, service: 'sorobox-read-relay', version: '0.1.0' }));
+    res.end(JSON.stringify({ ok: true, service: 'sorobox-read-relay', version: '0.2.0' }));
     return;
   }
   if (req.method !== 'POST' || req.url !== '/') {

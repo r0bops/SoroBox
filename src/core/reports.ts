@@ -206,7 +206,7 @@ export function createMachineReport(input: {
     id: input.id ?? 'rep-' + globalThis.crypto.randomUUID(),
     name: cleanLabel(input.name, 120) || 'SoroBox report',
     createdAt: input.createdAt ?? new Date().toISOString(),
-    tool: { name: 'sorobox', version: input.toolVersion ?? '0.1.0' },
+    tool: { name: 'sorobox', version: input.toolVersion ?? '0.2.0' },
     ...(input.planHash ? { planHash: input.planHash } : {}),
     ...(input.suite ? { suite: input.suite } : {}),
     ...(input.job ? { job: input.job } : {}),

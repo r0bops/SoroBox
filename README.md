@@ -46,7 +46,7 @@ Run `docker compose down` to stop the app. The named runtime volume retains proj
 
 ### 3. Desktop release or from source
 
-The unsigned [v0.1.0-beta.1 desktop release](https://github.com/r0bops/SoroBox/releases/tag/v0.1.0-beta.1) predates the Full Orbit flow. Verify its checksums and follow the [desktop instructions](docs/desktop.md). Private workers need Docker on Linux x64 or the **SoroBox (WSL2)** shortcut on Windows. Use the current checkout for the judge demo.
+The unsigned [v0.2.0-beta.1 desktop release](https://github.com/r0bops/SoroBox/releases/tag/v0.2.0-beta.1) includes the Full Orbit walkthrough and offline replay. Verify its checksums and follow the [desktop instructions](docs/desktop.md). Private workers need Docker on Linux x64 or the **SoroBox (WSL2)** shortcut on Windows. Use a source checkout or Compose for the judge CLI.
 
 For source builds use Linux or WSL2 with Bash, Git, Node 24.16.0, npm 11.13.0, Rust 1.95.0 with `wasm32v1-none`, Stellar CLI 26.1.0 and a running Docker daemon. On Debian or Ubuntu install `build-essential pkg-config libdbus-1-dev libudev-dev`. Stop Compose first to free port 5191.
 
