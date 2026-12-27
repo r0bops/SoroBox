@@ -1,21 +1,45 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Account, Keypair, Contract, Networks, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
+import {
+  Account,
+  Keypair,
+  Contract,
+  Networks,
+  Operation,
+  TransactionBuilder,
+  xdr,
+} from '@stellar/stellar-sdk';
 import { decodeInvocation, importFailedTx } from './tx-import.js';
 import type { Regression } from './regression.js';
 
 const { tx } = JSON.parse(readFileSync('web/public/failed-tx.sorobox.json', 'utf8')) as Regression;
-const reader = (status: string) => ({
+function encodeResult(result: xdr.TransactionResultResult) {
+  return new xdr.TransactionResult({ feeCharged: 100n, result, ext: xdr.TransactionResultExt.v0() }).toXdr(
+    'base64',
+  );
+}
+const trapped = encodeResult(
+  xdr.TransactionResultResult.txFailed([
+    xdr.OperationResult.opInner(
+      xdr.OperationResultTr.invokeHostFunction(xdr.InvokeHostFunctionResult.invokeHostFunctionTrapped()),
+    ),
+  ]),
+);
+const reader = (status: string, resultXdr = trapped) => ({
   async call<T>(method: string, params?: Record<string, unknown>) {
     assert.equal(method, 'getTransaction');
     assert.deepEqual(params, { hash: tx.hash });
-    return { status, ledger: 123, envelopeXdr: tx.envelope } as T;
+    return { status, resultXdr, ledger: 123, envelopeXdr: tx.envelope } as T;
   },
 });
 
 test('tx-import binds a single invocation to the requested hash and testnet', async () => {
-  assert.deepEqual(await importFailedTx(tx.hash.toUpperCase(), reader('FAILED')), { ...tx, ledger: 123 });
+  assert.deepEqual(await importFailedTx(tx.hash.toUpperCase(), reader('FAILED')), {
+    ...tx,
+    ledger: 123,
+    resultXdr: trapped,
+  });
   assert.throws(() => decodeInvocation('0'.repeat(64), tx.envelope), /mismatch/);
   await assert.rejects(importFailedTx('bad', reader('FAILED')), /64-character/);
   await assert.rejects(importFailedTx(tx.hash, reader('SUCCESS')), /Only failed/);
@@ -52,4 +76,17 @@ test('tx-import removes envelope signatures while preserving invocation identity
   assert.notEqual(signed.toXDR(), unsigned);
   const decoded = decodeInvocation(Buffer.from(signed.hash()).toString('hex'), signed.toXDR());
   assert.equal(decoded.envelope, unsigned);
+});
+
+test('tx-import excludes admission failures and receipts without a failed invocation', async () => {
+  for (const result of [
+    xdr.TransactionResultResult.txBadAuth(),
+    xdr.TransactionResultResult.txFailed([]),
+    xdr.TransactionResultResult.txSuccess([]),
+  ])
+    await assert.rejects(
+      importFailedTx(tx.hash, reader('FAILED', encodeResult(result))),
+      /Only failed contract executions/,
+    );
+  await assert.rejects(importFailedTx(tx.hash, reader('FAILED', '')), /result is unavailable/);
 });

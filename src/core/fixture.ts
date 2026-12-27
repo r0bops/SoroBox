@@ -213,7 +213,7 @@ function base64(value: unknown, name: string, maxBytes = FIXTURE_LIMITS.entryXdr
   return value;
 }
 
-function boundedTree(value: unknown, label: string) {
+export function boundedTree(value: unknown, label: string) {
   const stack: [unknown, number][] = [[value, 0]];
   let nodes = 0;
   const count = (v: unknown) => {
@@ -318,6 +318,55 @@ function validateProvenance(raw: unknown, name: string): FixtureProvenance {
   };
 }
 
+export function validateObservations(fixture: Pick<RecordedReads, 'network' | 'observations'>) {
+  if (!Array.isArray(fixture.observations) || fixture.observations.length > FIXTURE_LIMITS.observations)
+    fail(`Fixtures support up to ${FIXTURE_LIMITS.observations} observations.`);
+  let rpcCount = 0;
+  const ledgers = new Set<number>();
+  for (const observation of fixture.observations) {
+    if (!record(observation)) fail('Invalid observation.');
+    const provenance = validateProvenance(observation.provenance, 'observation.provenance');
+    if (!['original', 'derived', 'synthetic'].includes(provenance.kind))
+      fail('Invalid observation provenance kind.');
+    ledgers.add(provenance.ledger);
+    if (provenance.passphrase !== fixture.network.passphrase)
+      fail('Observation network passphrase differs from fixture network identity.');
+    if (observation.kind === 'rpc') {
+      rpcCount++;
+      const method = observation.method;
+      if (method !== 'getNetwork' && method !== 'getLatestLedger' && method !== 'getLedgers')
+        fail('Unsupported RPC observation method.');
+      const params = validateReadParams(method, observation.params);
+      const paramsHash = canonicalHash(params);
+      if (observation.paramsHash !== paramsHash)
+        fail(`Observation ${observation.id ?? method} params hash mismatch.`, 'FIXTURE_HASH_MISMATCH');
+      observation.params = params;
+      validateResult(method, observation.result);
+    } else if (observation.kind === 'entry') {
+      base64(observation.key, 'observation.key', 16384);
+      if (observation.entry === null) {
+        // Authoritative absence recorded by the RPC response.
+      } else {
+        if (!record(observation.entry)) fail('Invalid ledger entry observation.');
+        base64(observation.entry.key, 'entry.key', 16384);
+        if (observation.entry.key !== observation.key) fail('Ledger entry key mismatch.');
+        const entryBytes = Buffer.from(base64(observation.entry.xdr, 'entry.xdr'), 'base64');
+        try {
+          xdr.LedgerEntryData.fromXdr(entryBytes);
+        } catch {
+          fail('Ledger entry observation XDR does not decode.');
+        }
+        if (observation.entry.liveUntilLedgerSeq !== undefined)
+          safeInt(observation.entry.liveUntilLedgerSeq, 'entry.liveUntilLedgerSeq', 0, 0xffffffff);
+      }
+      boundedString(observation.requiredBy, 'observation.requiredBy', 256);
+    } else fail('Unknown observation kind.');
+    boundedString(observation.id, 'observation.id', 128);
+  }
+  if (rpcCount > FIXTURE_LIMITS.rpcObservations) fail('Too many RPC observations.');
+  return ledgers;
+}
+
 /** Validate and migrate a portable fixture. Legacy scenarios are never reinterpreted. */
 export function parseFixture(raw: unknown): FixtureManifestV1 {
   if (!record(raw)) fail('Expected a SoroBox fixture object.');
@@ -409,55 +458,7 @@ export function parseFixture(raw: unknown): FixtureManifestV1 {
       fail('Invalid actor XLM amount.');
   }
 
-  if (!Array.isArray(fixture.observations) || fixture.observations.length > FIXTURE_LIMITS.observations)
-    fail(`Fixtures support up to ${FIXTURE_LIMITS.observations} observations.`);
-  let rpcCount = 0;
-  const keys = new Set<string>();
-  const ledgers = new Set<number>();
-  for (const observation of fixture.observations) {
-    if (!record(observation)) fail('Invalid observation.');
-    const provenance = validateProvenance(observation.provenance, 'observation.provenance');
-    if (!['original', 'derived', 'synthetic'].includes(provenance.kind))
-      fail('Invalid observation provenance kind.');
-    ledgers.add(provenance.ledger);
-    if (provenance.passphrase !== fixture.network.passphrase)
-      fail('Observation network passphrase differs from fixture network identity.');
-    if (observation.kind === 'rpc') {
-      rpcCount++;
-      const method = observation.method;
-      if (method !== 'getNetwork' && method !== 'getLatestLedger' && method !== 'getLedgers')
-        fail('Unsupported RPC observation method.');
-      const params = validateReadParams(method, observation.params);
-      const paramsHash = canonicalHash(params);
-      if (observation.paramsHash !== paramsHash)
-        fail(`Observation ${observation.id ?? method} params hash mismatch.`, 'FIXTURE_HASH_MISMATCH');
-      observation.params = params;
-      validateResult(method, observation.result);
-    } else if (observation.kind === 'entry') {
-      base64(observation.key, 'observation.key', 16384);
-      if (keys.has(observation.key)) {
-        // Duplicate keys are allowed only to expose conflicting observations.
-      }
-      keys.add(observation.key);
-      if (observation.entry === null) {
-        // Authoritative absence recorded by the RPC response.
-      } else {
-        if (!record(observation.entry)) fail('Invalid ledger entry observation.');
-        base64(observation.entry.key, 'entry.key', 16384);
-        const entryBytes = Buffer.from(base64(observation.entry.xdr, 'entry.xdr'), 'base64');
-        try {
-          xdr.LedgerEntryData.fromXdr(entryBytes);
-        } catch {
-          fail('Ledger entry observation XDR does not decode.');
-        }
-        if (observation.entry.liveUntilLedgerSeq !== undefined)
-          safeInt(observation.entry.liveUntilLedgerSeq, 'entry.liveUntilLedgerSeq', 0, 0xffffffff);
-      }
-      boundedString(observation.requiredBy, 'observation.requiredBy', 256);
-    } else fail('Unknown observation kind.');
-    boundedString(observation.id, 'observation.id', 128);
-  }
-  if (rpcCount > FIXTURE_LIMITS.rpcObservations) fail('Too many RPC observations.');
+  const ledgers = validateObservations(fixture);
   if (ledgers.size) {
     const observedMin = Math.min(...ledgers);
     const observedMax = Math.max(...ledgers);
