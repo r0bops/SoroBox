@@ -205,7 +205,7 @@ export class LabWorker {
       forkBinary: resolve(env.SOROBOX_PLAYGROUND_FORK_BIN ?? '.cache/fork30/target/debug/soroban-fork'),
       workerImage: env.SOROBOX_WORKER_IMAGE ?? 'postgres:16',
       relayImage: env.SOROBOX_RELAY_IMAGE ?? 'node:24-alpine',
-      egressNetwork: env.SOROBOX_EGRESS_NETWORK ?? 'bridge',
+      egressNetwork: env.SOROBOX_EGRESS_NETWORK,
       relayScript: resolve('dist/backends/fork/relay-server.js'),
       workerRpcScript: resolve('ops/worker-rpc.sh'),
       rawHttpScript: resolve('ops/raw-http.sh'),

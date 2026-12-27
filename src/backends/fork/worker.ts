@@ -13,6 +13,20 @@ import {
 } from '../../core/docker.js';
 import { decodeJsonRpc, parseHttpResponse, type ParsedHttpResponse } from '../../core/jsonrpc.js';
 
+// The Compose supervisor and its sibling workers share a named volume.
+// Never map an arbitrary file from the supervisor onto the Docker host.
+export function daemonPath(path: string): string {
+  const root = process.env.SOROBOX_VOLUME_ROOT;
+  const absolute = resolve(path);
+  if (!root) return absolute;
+  if (absolute.startsWith('/runtime/')) return resolve(root, absolute.slice('/runtime/'.length));
+  for (const file of ['ops/worker-rpc.sh', 'ops/raw-http.sh', 'dist/backends/fork/relay-server.js',
+    '.cache/fork30/target/debug/soroban-fork', '.cache/soroban-fork/target/debug/soroban-fork']) {
+    if (absolute === resolve(file)) return resolve(root, 'bin', file);
+  }
+  throw Error('Worker bind source is outside the Compose runtime.');
+}
+
 export interface ForkWorkerOptions {
   sessionId: string;
   playground?: boolean;
@@ -29,7 +43,8 @@ export interface ForkWorkerOptions {
   relayScript: string;
   workerRpcScript: string;
   rawHttpScript: string;
-  egressNetwork: string;
+  /** Optional existing Docker network. Only the relay may use it. */
+  egressNetwork?: string;
   readSocket?: string;
   upstreamUrl: string;
   expectedNetworkPassphrase: string;
@@ -70,6 +85,7 @@ export class ForkWorker {
   readonly workerName: string;
   readonly relayName: string;
   readonly networkName: string;
+  private readonly managedEgress?: string;
   readonly auditDir: string;
   readonly runDir: string;
   readonly rpcPort = 19358;
@@ -97,6 +113,7 @@ export class ForkWorker {
     this.workerName = `sorobox-worker-${slug}`;
     this.relayName = `sorobox-relay-${slug}`;
     this.networkName = `sorobox-net-${slug}`;
+    if (!options.readSocket && !options.egressNetwork) this.managedEgress = `sorobox-egress-${slug}`;
     this.runDir = resolve(
       options.rootDir,
       options.runRoot ?? (options.playground ? 'artifacts/playground/runs' : 'artifacts/checkpoint1/runs'),
@@ -115,8 +132,13 @@ export class ForkWorker {
     } catch (error) {
       const logs = await worker.logs().catch(() => undefined);
       await worker.stop();
+      const timeout = !options.readSocket && logs?.includes('"cause":"UND_ERR_CONNECT_TIMEOUT"');
+      const reason = timeout
+        ? 'Docker read relay timed out connecting to the RPC. Check Docker networking and VPN settings.' +
+          (options.egressNetwork ? ' Unset SOROBOX_EGRESS_NETWORK to use the managed bridge.' : '')
+        : (error as Error).message;
       throw new WorkerStartupError(
-        `worker ${options.id} failed to start: ${(error as Error).message}`,
+        `worker ${options.id} failed to start: ${reason}`,
         options.id,
         { cause: (error as Error).message, logs },
       );
@@ -146,7 +168,7 @@ export class ForkWorker {
     const destination = readSocket
       ? [
           '--mount',
-          `type=bind,src=${readSocket},dst=/opt/rpc.sock,readonly`,
+          `type=bind,src=${daemonPath(readSocket)},dst=/opt/rpc.sock,readonly`,
           '-e',
           'SOROBOX_READ_SOCKET=/opt/rpc.sock',
         ]
@@ -180,9 +202,9 @@ export class ForkWorker {
       '--cpus',
       '0.5',
       '-v',
-      `${resolve(this.options.relayScript)}:/opt/relay-server.js:ro`,
+      `${daemonPath(this.options.relayScript)}:/opt/relay-server.js:ro`,
       '-v',
-      `${this.auditDir}:/audit:rw`,
+      `${daemonPath(this.auditDir)}:/audit:rw`,
       '-e',
       `SOROBOX_RELAY_PORT=${this.relayPort}`,
       ...destination,
@@ -200,7 +222,17 @@ export class ForkWorker {
       '/opt/relay-server.js',
     ]);
 
-    if (!readSocket) await docker(['network', 'connect', this.options.egressNetwork, this.relayName]);
+    if (this.managedEgress) {
+      // A 1500-byte bridge can stall TLS over VPNs that drop large packets.
+      // Limit MTU only on the relay's outbound link, never on a shared bridge.
+      await docker([
+        'network', 'create', '--driver', 'bridge',
+        '--opt', 'com.docker.network.driver.mtu=1280',
+        ...this.labels(), this.managedEgress,
+      ]);
+    }
+    const egress = this.managedEgress ?? this.options.egressNetwork;
+    if (!readSocket && egress) await docker(['network', 'connect', egress, this.relayName]);
     await this.waitForRelay();
 
     const workerUpstream =
@@ -234,11 +266,11 @@ export class ForkWorker {
       '--stop-timeout',
       '5',
       '-v',
-      `${resolve(this.options.forkBinary)}:/opt/soroban-fork:ro`,
+      `${daemonPath(this.options.forkBinary)}:/opt/soroban-fork:ro`,
       '-v',
-      `${resolve(this.options.workerRpcScript)}:/opt/worker-rpc.sh:ro`,
+      `${daemonPath(this.options.workerRpcScript)}:/opt/worker-rpc.sh:ro`,
       '-v',
-      `${resolve(this.options.rawHttpScript)}:/opt/raw-http.sh:ro`,
+      `${daemonPath(this.options.rawHttpScript)}:/opt/raw-http.sh:ro`,
       '-e',
       'RUST_LOG=soroban_fork=info',
       ...(this.options.signed ? ['-e', 'SOROBOX_SIGNED=1'] : []),
@@ -437,7 +469,9 @@ export class ForkWorker {
       ['container', this.workerName],
       ['container', this.relayName],
       ['network', this.networkName],
+      ['network', this.managedEgress],
     ] as const) {
+      if (!name) continue;
       try {
         const resource = await dockerInspectJson(kind, name);
         if (!resource) continue;
@@ -465,7 +499,8 @@ export class ForkWorker {
 
     const workerRemoved = !(await dockerExists('container', this.workerName));
     const relayRemoved = !(await dockerExists('container', this.relayName));
-    const networkRemoved = !(await dockerExists('network', this.networkName));
+    const networkRemoved = !(await dockerExists('network', this.networkName)) &&
+      (!this.managedEgress || !(await dockerExists('network', this.managedEgress)));
     this.stopped = true;
     this.teardown = { workerRemoved, relayRemoved, networkRemoved, errors };
     return this.teardown;

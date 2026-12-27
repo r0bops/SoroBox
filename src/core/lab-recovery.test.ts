@@ -70,3 +70,20 @@ test('Stage 1 discovery requires matching session, checkpoint, mount and inactiv
     );
   }
 });
+
+test('only managed outbound bridges from this checkout are eligible for recovery', () => {
+  const owned = { ...labels, 'sorobox.checkout': resolve('.'), 'sorobox.owner': hostname() + '/2147483647' };
+  const bridge = { Name: 'sorobox-egress-' + id + '-private', Id: legacy.Id, Labels: owned };
+  assert(removable(bridge, 'egress', id, true));
+  assert(!removable(bridge, 'net', id, true));
+  assert(!removable({ ...bridge, Name: 'bridge' }, 'egress', id, true));
+  assert(!removable({ ...bridge, Labels: labels }, 'egress', id, true));
+  for (const extra of [
+    { 'sorobox.owner': hostname() + '/' + process.pid },
+    { 'sorobox.checkout': '/elsewhere' },
+    { 'sorobox.session': 'different' },
+    { 'sorobox.managed': 'false' },
+  ]) {
+    assert(!removable({ ...bridge, Labels: { ...owned, ...extra } }, 'egress', id, true));
+  }
+});

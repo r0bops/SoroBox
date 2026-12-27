@@ -130,7 +130,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
   const rawHttpScript = resolve(root, 'ops/raw-http.sh');
   const workerImage = process.env.SOROBOX_WORKER_IMAGE ?? 'postgres:16';
   const relayImage = process.env.SOROBOX_RELAY_IMAGE ?? 'node:24-alpine';
-  const egressNetwork = process.env.SOROBOX_EGRESS_NETWORK ?? 'bridge';
+  const egressNetwork = process.env.SOROBOX_EGRESS_NETWORK;
 
   const manual = options.manual;
   const setValue = BigInt(manual?.inputs.setValue ?? 42);
@@ -215,7 +215,7 @@ export async function runCheckpoint1(options: CheckpointOptions = {}): Promise<C
     const teardown = await worker.stop();
     record(
       id,
-      'worker teardown removes the worker container, relay and internal network',
+      'worker teardown removes the worker container, relay and managed networks',
       { workerRemoved: true, relayRemoved: true, networkRemoved: true, errors: [] },
       teardown,
       teardown.workerRemoved && teardown.relayRemoved && teardown.networkRemoved && teardown.errors.length === 0,

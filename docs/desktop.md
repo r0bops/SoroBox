@@ -65,7 +65,7 @@ npm run desktop
 
 The desktop dependency has a separate lockfile. Web and CLI development only need the root dependencies. The desktop command rebuilds the backend and renderer each time. For a faster restart after a build, run `npm --prefix desktop start`.
 
-If Docker cannot reach the public testnet RPC on a local Linux daemon, run `SOROBOX_RELAY_TRANSPORT=host npm run desktop`. If Electron cannot locate Node, set `SOROBOX_NODE` to the absolute path from `command -v node`.
+The default live relay uses a dedicated Docker bridge with a 1280-byte MTU. If you set `SOROBOX_EGRESS_NETWORK` to an existing network, unset it to restore this default. If Docker still cannot reach the public testnet RPC on a local Linux daemon, run `SOROBOX_RELAY_TRANSPORT=host npm run desktop`. If Electron cannot locate Node, set `SOROBOX_NODE` to the absolute path from `command -v node`.
 
 Close the app and run `npm run desktop:smoke` to check both platform launch configurations, the loopback API, startup in a hidden window, the renderer sandbox and shutdown. A second launch verifies that the theme preference and a signed environment survive the restart. This uses disposable app and data directories.
 

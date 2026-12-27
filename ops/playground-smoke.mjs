@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { dockerInspectJson } from '../dist/core/docker.js';
 import { Lab } from '../dist/core/lab.js';
 import { PlaygroundService } from '../dist/core/playground-service.js';
 const dataDir = mkdtempSync('artifacts/playground-proof-');
@@ -66,6 +67,25 @@ try {
   let a = await start(setup),
     b = await start(setup);
   assert.notEqual(a.worker, b.worker);
+  for (const run of [a, b]) {
+    const suffix = run.id + '-private';
+    const worker = await dockerInspectJson('container', run.worker);
+    const relay = await dockerInspectJson('container', 'sorobox-relay-' + suffix);
+    const internal = 'sorobox-net-' + suffix;
+    const outbound = 'sorobox-egress-' + suffix;
+    assert.deepEqual(Object.keys(worker.NetworkSettings.Networks), [internal]);
+    assert.equal((await dockerInspectJson('network', internal)).Internal, true);
+    if (process.env.SOROBOX_RELAY_TRANSPORT === 'host') {
+      assert.deepEqual(Object.keys(relay.NetworkSettings.Networks), [internal]);
+      assert.equal(await dockerInspectJson('network', outbound), null);
+    } else if (!process.env.SOROBOX_EGRESS_NETWORK) {
+      assert.deepEqual(Object.keys(relay.NetworkSettings.Networks).sort(), [outbound, internal]);
+      const bridge = await dockerInspectJson('network', outbound);
+      assert.equal(bridge.Options['com.docker.network.driver.mtu'], '1280');
+      assert.deepEqual(Object.keys(bridge.Containers), [relay.Id]);
+    }
+  }
+  console.log('Worker and relay network isolation verified');
   const read = (run, n) => invoke(run, 'get', [], u(n));
   await read(a, 0);
   const previous = await cmd('simulate', { ...use(a), step: step('add', [u(5)]) });

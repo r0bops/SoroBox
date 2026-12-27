@@ -439,7 +439,7 @@ npm run test:web</pre><pre>SOROBOX_LIVE_WORKER=1 npx playwright test tests/stage
       [
         'timeouts',
         'getLatestLedger times out',
-        `<p>When logs show <code>UND_ERR_CONNECT_TIMEOUT</code>, check Docker and access to Stellar testnet. On Linux with a local Docker daemon, if the host has access but the relay cannot connect, stop the Playground server and retry with host-assisted reads.</p><pre>SOROBOX_RELAY_TRANSPORT=host npm run dev:playground</pre><p>For the Stage 1 dashboard use <code>dev:stage1</code> instead. Check the server terminal and worker logs if retries continue.</p>`,
+        `<p>When logs show <code>UND_ERR_CONNECT_TIMEOUT</code>, check Docker and access to Stellar testnet. If you set <code>SOROBOX_EGRESS_NETWORK</code>, unset it and restart to try the managed relay bridge with its smaller packet size. On Linux with a local Docker daemon, if the host has access but the relay cannot connect, stop the Playground server and retry with host-assisted reads.</p><pre>SOROBOX_RELAY_TRANSPORT=host npm run dev:playground</pre><p>For the Stage 1 dashboard use <code>dev:stage1</code> instead. Check the server terminal and worker logs if retries continue.</p>`,
       ],
       [
         'blocked',
