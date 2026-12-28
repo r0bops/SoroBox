@@ -605,6 +605,9 @@ export function scenarioEditor(
     },
     'primary',
   );
+  const suite = btn('Use in test suite', async () => {
+    if (source) (await import('./suites')).scenarioSuite(source);
+  });
   const replay = btn('Step by step', () => launch(source!, false));
   const all = btn('Run all', () => launch(source!, true));
   const download = btn('Export scenario JSON', async () => {
@@ -810,7 +813,7 @@ export function scenarioEditor(
     const dirty =
       !source || JSON.stringify(source.steps) !== JSON.stringify(steps) || source.name !== name.value;
     save.disabled = (!dirty && !adopt.checked) || !steps.length;
-    download.disabled = replay.disabled = all.disabled = dirty || adopt.checked;
+    suite.disabled = download.disabled = replay.disabled = all.disabled = dirty || adopt.checked;
   }
   name.oninput = draw;
   draw();
@@ -847,7 +850,7 @@ export function scenarioEditor(
     btn('+ Advance ledger', () => clockStep(steps.length)),
     save,
   );
-  if (source) buttons.append(replay, all, download);
+  if (source) buttons.append(replay, all, suite, download);
   root.append(
     box(
       'lab-grid',

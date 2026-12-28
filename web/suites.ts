@@ -1,9 +1,10 @@
+import type { Scenario } from '../src/core/lab-types';
 import { send, data, box, btn, alertBox, warn, field, input, select } from './lab-controls';
 import { reviewSuiteBuild } from '../src/core/release-review';
 import { parseMachineReport } from '../src/core/reports';
 import { evaluateRegressionPolicy } from '../src/core/policy';
 import { openOfflineStarter } from './projects';
-import { currentSandbox, isDemoWorkspace } from './routes';
+import { currentSandbox, isDemoWorkspace, navigateWorkspace } from './routes';
 import { projectFetch } from './storage';
 import { create, openPanel, panel, notify } from './ui';
 import {
@@ -12,6 +13,8 @@ import {
   parseCsv,
   parseJsonExact,
   parseSuiteJson,
+  scalarToTyped,
+  type SuiteBinding,
   type SuiteCase,
   type SuiteDefinition,
   type SuiteJob,
@@ -46,6 +49,61 @@ async function suiteRequest(body: Record<string, unknown>): Promise<Record<strin
     throw Error(String(error.message ?? 'Suite request failed.') + (error.recovery ? ' ' + String(error.recovery) : ''));
   }
   return result;
+}
+
+export function scenarioSuite(source?: Scenario) {
+  const scenarios = source ? [source] : data.scenarios;
+  if (!scenarios.length) return notify('Save a scenario in Playground first.');
+  openPanel('Create test suite', 'Pin a saved revision and its inputs as the first case. Each case runs on a fresh private worker.');
+  const scenario = select(scenarios.map((s, i) => [String(i), s.name + ' · revision ' + s.version]));
+  const name = input();
+  const variable = select([]);
+  const inputs: Array<{ binding: SuiteBinding; value: string }> = [];
+  function suggest() {
+    const selected = scenarios[Number(scenario.value)];
+    name.value = (selected.name + ' checks').slice(0, 120);
+    inputs.length = 0;
+    variable.replaceChildren(new Option('Keep all saved inputs', ''));
+    for (const step of selected.steps) {
+      for (const [index, arg] of step.args.entries()) {
+        if (!('type' in arg) || !/^[iu]\d+$/.test(arg.type) || !scalarToTyped(arg.type, arg.value).ok) continue;
+        const binding = { name: 'value', type: arg.type, stepId: step.id, path: ['args', index] };
+        variable.add(new Option(step.fn + ' · argument ' + (index + 1) + ' · ' + arg.type + ' = ' + arg.value, String(inputs.length)));
+        inputs.push({ binding, value: String(arg.value) });
+      }
+    }
+    variable.disabled = !inputs.length;
+  }
+  scenario.onchange = suggest;
+  suggest();
+  const error = alertBox();
+  const save = btn('Create suite', async () => {
+    const selected = scenarios[Number(scenario.value)];
+    const input = variable.value === '' ? undefined : inputs[Number(variable.value)];
+    const suite: SuiteDefinition = {
+      format: 'sorobox-suite', version: 1, id: 'suite-' + crypto.randomUUID(),
+      name: name.value.trim(), revision: 1,
+      policy: { isolation: 'fresh', parallelism: 1, failFast: false },
+      entries: [{
+        id: 'scenario', scenario: { id: selected.id, revision: selected.version },
+        bindings: input ? [input.binding] : [],
+        cases: [{ id: 'saved-inputs', values: input ? { value: input.value } : {} }],
+      }],
+    };
+    save.disabled = true;
+    try {
+      await suiteRequest({ action: 'saveSuite', suite });
+      panel.close();
+      navigateWorkspace('suites');
+      notify('Suite saved.');
+    } catch (e) {
+      warn(error, e);
+      save.disabled = false;
+    }
+  }, 'primary');
+  panel.append(field('Saved scenario', scenario), field('Suite name', name),
+    field('Vary an integer input', variable, 'Optional. Bind a numeric argument to the value column, then add boundary rows in Test suites.'),
+    error, save);
 }
 
 function suiteKey(entryId: string, caseId: string) {
@@ -621,6 +679,7 @@ export function suitesView(reviewBuild?: string) {
       btn('Compare suite reports', compareSuiteReports),
       btn('Refresh', () => void load()),
     );
+    if (data.scenarios.length) toolbar.prepend(btn('Create from scenario', () => scenarioSuite()));
     if (suites.length) toolbar.prepend(field('Suite data source', source, 'Capture saves each case for offline replay. Offline runs never query testnet.'));
     content.append(toolbar);
     if (offlineStarter) {
@@ -644,8 +703,8 @@ export function suitesView(reviewBuild?: string) {
         box(
           'lab-card',
           create('strong', 'No test suites yet'),
-          create('p', 'Import a versioned sorobox-suite JSON file pinned to a saved scenario revision. Suite runs use isolated fresh private workers per case, with cancellation and immutable reports.'),
-          box('actions lab-actions', btn('Import suite JSON', openImportSuite)),
+          create('p', 'Save a scenario in Playground, then choose Use in test suite in its editor to pin that revision. You can also import a suite JSON with input bindings and multiple cases.'),
+          box('actions lab-actions', btn('Open Playground', () => navigateWorkspace('playground'))),
         ),
       );
       return;

@@ -902,3 +902,21 @@ test('Quickstart deploys a private contract on an isolated standalone ledger', a
   await expect(dialog.getByText('Result XDR · AAAABAAAAAU=')).toBeVisible({timeout:180000});
   await expect(dialog).toContainText('private ledger removed');
 });
+
+test('saved scenario creates a suite pinned to its revision without starting a worker', async ({ page }) => {
+  await page.goto(origin + '/sandbox/suites');
+  await page.getByRole('button', {name:'Open offline example'}).click();
+  await expect(page.getByLabel('Suite data source')).toHaveValue('offline', {timeout:20000});
+  await nav(page, 'Scenarios');
+  await page.locator('.center').getByText('Deposit and read', { exact: true }).click();
+  await page.getByRole('button', { name: 'Use in test suite' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Deposit and read · revision 1');
+  await dialog.getByLabel('Vary an integer input').selectOption('0');
+  await dialog.getByRole('button', { name: 'Create suite' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('h1')).toHaveText('Test suites');
+  await expect(page.locator('.center')).toContainText('Deposit and read checks');
+  await page.reload();
+  await expect(page.locator('.center')).toContainText('saved-inputs');
+});
