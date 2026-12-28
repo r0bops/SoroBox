@@ -44,6 +44,21 @@ site(`
     <article>${icons.box}<h2>Prove the fix with two WASMs</h2><p>Replay both builds on the same inputs. Compare the error, CPU budget, memory and storage changes.</p></article>
     <article>${icons['rotate-ccw-clock']}<h2>Export runnable CI fixtures</h2><p>Download the transaction, reads and both builds in one file. Rerun it offline and fail CI if the result changes.</p></article>
   </section>
+  <section class="wrap workspace-strip" aria-label="Explore the workspace">
+    <h2>From a single call to a release decision</h2>
+    <div>
+      <a href="/sandbox/playground">Playground</a>
+      <a href="/sandbox/contracts/versions/all">Contracts &amp; versions</a>
+      <a href="/sandbox/environments">Environments</a>
+      <a href="/sandbox/scenarios">Scenarios</a>
+      <a href="/sandbox/suites">Test suites</a>
+      <a href="/sandbox/inspector">Inspector</a>
+      <a href="/sandbox/comparisons">Comparisons</a>
+      <a href="/sandbox/snapshots">Snapshots</a>
+      <a href="/sandbox/integrations">Integrations</a>
+      <a href="/demo">Explore demos ${icons['arrow-up-right']}</a>
+    </div>
+  </section>
   <section class="wrap questions" id="faq">
     <h2>FAQ</h2>
     <div>${questions.map(([q, a]) => `<details><summary>${q}${icons.plus}</summary><p>${a}</p></details>`).join('')}</div>

@@ -14,7 +14,10 @@ test('the home page explains the sandbox without loading workspace data', async 
   ]);
   await expect(page.getByRole('link', {name:'Failed TX → Proven Fix'})).toHaveAttribute('href','/sandbox?flow=failed-tx');
   await expect(page.locator('#demo, #workflow')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /demos/i })).toHaveCount(0);
+  const tools = page.getByRole('region', { name: 'Explore the workspace' });
+  await expect(tools.getByRole('link')).toHaveCount(10);
+  await expect(tools.getByRole('link', { name: 'Explore demos' })).toHaveAttribute('href', '/demo');
+  await expect(tools.getByRole('link', { name: 'Inspector' })).toHaveAttribute('href', '/sandbox/inspector');
   await expect(page.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs');
   await page.getByText('Can a test move real funds?').click();
   await expect(page.locator('details[open] p')).toBeVisible();
@@ -125,6 +128,7 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     for (const origin of ['', 'http://127.0.0.1:5192']) {
       await page.goto(origin + '/demo');
+      await expect(page.locator('.demo-links a')).toHaveText(['Failed TX → Proven Fix', 'Explore the sandbox ↗']);
       await page.locator('#demo').scrollIntoViewIfNeeded();
       for (const [name, id, text] of [
         ['Trustless Work Escrow', 'trustless-work-escrow', '975 USDC'],

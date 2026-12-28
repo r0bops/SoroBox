@@ -670,3 +670,44 @@
   color:var(--text);font-size:13px;
 }
 .demo-payout b {display:block;color:var(--fg);margin-top:6px;font-size:clamp(13px,1.2vw,17px)}
+
+.home .workspace-strip {
+  padding: clamp(28px, 4vw, 54px) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.home .workspace-strip h2 {
+  font-size: clamp(21px, 2vw, 29px);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  margin: 0 0 22px;
+}
+.home .workspace-strip div {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.home .workspace-strip a {
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.home .demo-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin-block: 16px;
+  font-size: 14px;
+}
+.home .demo-links a, .home .workspace-strip a:last-child,
+.home .workspace-strip a:hover {
+  color: var(--accent);
+}
+.home .workspace-strip a:hover {
+  border-color: currentColor;
+}
+@media (max-width: 970px) {
+  .home .workspace-strip div {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

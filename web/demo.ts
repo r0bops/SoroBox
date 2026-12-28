@@ -67,6 +67,7 @@ site(
       <div class="eyebrow">${icons.terminal} Demo library</div>
       <h1 id="demo-title">Playground runs</h1>
       <p>Explore recorded runs, then change inputs in a separate demo workspace. Run the contracts locally with Docker.</p>
+      <div class="demo-links"><a href="/sandbox?flow=failed-tx">Failed TX → Proven Fix</a><a href="/sandbox">Explore the sandbox ↗</a></div>
       <div class="demo-controls" role="tablist" aria-label="Playground demo">
         ${captures.map(({ id, title }) => `<button role="tab" id="tab-${id}" aria-controls="demo-panel">${title}</button>`).join('')}
       </div>
