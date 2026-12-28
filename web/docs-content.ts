@@ -150,7 +150,7 @@ npm run dev:playground</pre>
       [
         'contract',
         'WASM, interface and instance',
-        `<p>WASM is the compiled program. Its interface describes the functions, argument types and return values. A deployment creates an instance with its own contract address and state. Deploying the same WASM twice can give you two independent tokens.</p><p>Choose <b>Contracts → Upload WASM</b> for executable code. <b>Files</b> stores local copies. <b>Add deployed address</b> saves a public reference only. It does not fetch a live contract or copy its storage.</p>`,
+        `<p>WASM is the compiled program. Its interface describes the functions, argument types and return values. A deployment creates an instance with its own contract address and state. Deploying the same WASM twice can give you two independent tokens.</p><p>Choose <b>Contracts → Upload WASM</b> for executable code. <b>Files</b> stores local copies. <b>Save address note in browser</b> saves a public reference only. It does not fetch a live contract or copy its storage.</p>`,
       ],
       [
         'environment',
@@ -499,7 +499,7 @@ npm run test:web</pre><pre>SOROBOX_LIVE_WORKER=1 npx playwright test tests/stage
       [
         'compare',
         'Compare baseline and branch',
-        `<p>Use <b>Compare with report</b> in the run inspector or <code>sorobox compare baseline.json branch.json</code>. Differences are matched by stable step binding and include inputs, actor, clock, contract digest, outputs, assertions, state and resource deltas. Fees and CPU/memory are labeled simulation estimates; applied changes come from receipts. Trace availability is shown honestly when the host supplies events only.</p>`,
+        `<p>From a finished run choose <b>Inspect in Inspector</b> to investigate a step, or <b>Open in Comparisons</b> to use the run as the candidate. Choose a baseline and select <b>Compare reports</b>. From the CLI, run <code>sorobox compare baseline.json branch.json</code>. Differences are matched by stable step binding and include inputs, actor, clock, contract digest, outputs, assertions, state and resource deltas. Fees and CPU/memory are labeled simulation estimates; applied changes come from receipts. Trace availability is shown honestly when the host supplies events only.</p>`,
       ],
       [
         'limits',
@@ -517,7 +517,7 @@ npm run test:web</pre><pre>SOROBOX_LIVE_WORKER=1 npx playwright test tests/stage
       [
         'failed-tx',
         'Failed TX → Proven Fix',
-        `<p>Open <a href="/sandbox?flow=failed-tx">the walkthrough</a> to inspect the failed testnet deposit_min call, compare both WASMs and download a regression. With <a href="/docs/installation#compose">a local worker</a>, choose <b>Open regression file</b> to rerun a trusted export or <b>Paste a failed testnet TX</b> to try your own fix.</p>
+        `<p>Open <a href="/sandbox?flow=failed-tx">the walkthrough</a> to inspect the failed testnet deposit_min call, compare both WASMs and download a regression. Choose <b>Open regression file</b> to view a download in your browser. Inspector and Comparisons show the evidence in this file separately from saved project runs.</p><p>With <a href="/docs/installation#compose">a local worker</a>, choose <b>Replay on private worker</b> to verify a trusted export or <b>Paste a failed testnet TX</b> to try your own fix. Then use <b>Pin as version</b> to register the candidate in Contracts and compare its ABI.</p>
         <p>Use one Soroban invocation that trapped or exceeded its resource limit. SoroBox captures the reads of both versions and uses the previous ledger when recent history supports it. Otherwise it uses state at reproduction time. Both calls use private authorization. Inspect the changed entries before accepting a fix.</p>
         <pre>node dist/cli/main.js fixture inspect regression.sorobox.json
 node dist/cli/main.js run regression.sorobox.json --offline</pre>
@@ -533,7 +533,9 @@ node dist/cli/main.js test --suite deposits --format text</pre>
       [
         'tests',
         'Run suites and apply policy',
-        `<p>For a first run choose <b>Test suites → Open offline example</b>. This creates a separate project with five recorded deposit cases. Keep <b>Offline replay</b> selected and press <b>Run all</b>. Docker and the private worker are required.</p><p>In <b>Test suites</b>, choose <b>Capture testnet reads</b> for the first run. Switch to <b>Offline replay</b> to run those cases again from saved reads. If a case has no matching capture, SoroBox stops before starting a worker. Use <b>Test a build</b> to try another registered WASM without editing your saved project. An offline candidate uses the original baseline reads. SoroBox can initialize the local replacement code key as absent. Any other uncaptured read stops execution.</p>
+        `<p>On the hosted site, open <a href="/sandbox/suites">Test suites</a> to review the five deposit cases and their expected balances. For a first local run choose <b>Test suites → Open offline example</b>. This creates a separate project with five recorded deposit cases. Keep <b>Offline replay</b> selected and press <b>Run all</b>. Docker and the private worker are required.</p>
+        <p>For your own contract, save a scenario and click <b>Use in test suite</b> in its editor. The suite pins that revision and starts with the saved inputs. To test a range, select an integer argument under <b>Vary an integer input</b> before creating the suite, then choose <b>Add boundary rows</b>.</p>
+        <p>In <b>Test suites</b>, choose <b>Capture testnet reads</b> for the first run. Switch to <b>Offline replay</b> to run those cases again from saved reads. If a case has no matching capture, SoroBox stops before starting a worker. Use <b>Test a build</b> to try another registered WASM without editing your saved project. An offline candidate uses the original baseline reads. SoroBox can initialize the local replacement code key as absent. Any other uncaptured read stops execution.</p>
         <p>From the candidate job, select <b>Review candidate</b> and choose a passing offline baseline from the same revision and captures. <b>Check release</b> compares every case. Open the failing step in <b>Inspector</b> to review host calls or the available ordered events.</p>
         <p><b>Case isolation</b> saves a new revision. Choose <b>Fresh</b> for capture, offline replay and relay faults. On live jobs, <b>Checkpoint</b> shares the post-deployment state across cases in one suite entry. Every case runs its own setup, body and teardown. Uncached reads can reach testnet.</p>
         <p>Choose <b>Compare suite reports</b> to check two JSON files locally. Missing cases, different callers or changed functions prevent a passing comparison. For the CLI, pin each downloaded capture in the manifest or explicitly allow testnet reads with <code>backend.offline</code> set to false.</p>

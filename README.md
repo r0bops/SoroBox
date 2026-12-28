@@ -16,7 +16,7 @@ Start with one testnet Soroban invocation that trapped or exceeded its resource 
 
 ### 1. Zero setup · 30 seconds
 
-Open [sorobox.vercel.app/sandbox](https://sorobox.vercel.app/sandbox) and select **Failed TX → Proven Fix**. Inspect the invocation, select **Compare both WASMs**, then **Export regression**. The browser displays a recorded testnet failure and private comparison. You can download its evidence without contacting Stellar.
+Open [sorobox.vercel.app/sandbox](https://sorobox.vercel.app/sandbox) and select **Failed TX → Proven Fix**. Inspect the invocation, select **Compare both WASMs**, then **Export regression**. The browser displays a recorded testnet failure and private comparison. You can download its evidence without contacting Stellar. Open **Inspector** for events and storage or **Comparisons** for changes in the execution budget. [Test suites](https://sorobox.vercel.app/sandbox/suites) shows the five recorded deposit cases.
 
 If the hosted site still shows the previous release, use the local build below. With just Node 24 and npm installed, a fresh clone can verify the bundled recording without installing dependencies or using Docker.
 
@@ -69,7 +69,7 @@ Open [the local sandbox](http://127.0.0.1:5191/sandbox). The live relay uses a d
 npm run judge:demo -- --require-worker regression.sorobox.json
 ```
 
-To stay in the browser, choose **Replay on private worker** to verify the recording or **Open regression file** to rerun a download. Selecting a file starts private execution, so only open trusted exports. A successful replay shows **Verified offline · 0 upstream requests**. Expand a storage change to see the ledger entry before and after the fix.
+Choose **Open regression file** to inspect a download in the hosted or local browser. SoroBox checks the file digest and displays the recorded results. To execute both builds, open a trusted file locally and choose **Replay on private worker**. A successful replay shows **Verified offline · 0 upstream requests**. Expand a storage change to see the ledger entry before and after the fix.
 
 From a prepared source checkout you can also capture a failed call or consume the export as structured JSON in CI. Set `FAILED_TX` to a failed testnet transaction hash for the first command. Skip that command when you already have the browser export.
 
