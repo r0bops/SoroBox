@@ -30,7 +30,11 @@ function parse(path: string) {
   if (!Object.hasOwn(sections, section)) return;
   if (view !== undefined) {
     const validView = (section === 'playground' && details.includes(view)) ||
-      (section === 'environments' && ['run', 'recipe'].includes(view));
+      (section === 'environments' && ['run', 'recipe'].includes(view)) ||
+      (['inspector', 'comparisons'].includes(section) && (view === 'run' ||
+        (view === 'archive' && /^\d+$/.test(id)) ||
+        (view === 'proof' && /^[a-f0-9]{64}$/.test(id)))) ||
+      (section === 'contracts' && view === 'versions' && id === 'all');
     if (!validView || !id || !/^[\w-]+$/.test(id) || extra.length) return;
   }
   return { section: section as Section, view, id };

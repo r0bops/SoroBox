@@ -883,6 +883,32 @@ test('the offline example opens in its own project with recorded inputs selected
     await page.getByRole('button', { name: 'Run all', exact: true }).first().click();
     await expect(page.getByText(/Suite job passed/).first()).toBeVisible({timeout:120000});
     await expect(page.locator('.suite-job').first()).toContainText('passed 5');
+    const report = page.locator('.suite-job').first().getByRole('button', { name: 'Open report' });
+    await report.first().click();
+    const runId = await page.evaluate(() => history.state.sandbox.path.split('/').at(-1));
+    await expect(page.locator('h1')).toHaveText('Inspector');
+    await expect(page.getByLabel('Run report', {exact: true})).toHaveValue(runId);
+    await page.getByRole('button', { name: 'Open in Comparisons' }).click();
+    await expect(page.getByLabel('Candidate report')).toHaveValue(runId);
+    await expect(page.getByLabel('Baseline report')).not.toHaveValue(runId);
+    await page.reload();
+    await expect(page.getByLabel('Candidate report')).toHaveValue(runId);
+    await page.getByRole('button', { name: 'Compare reports', exact: true }).click();
+    await expect(page.locator('.comparisons-view')).toContainText('Controlled comparison');
+    await page.getByRole('button', { name: 'Inspect candidate' }).click();
+    await expect(page.getByLabel('Run report', {exact: true})).toHaveValue(runId);
+    const project = await currentProject(page);
+    const view = (path: string) => origin + '/sandbox/' + path + '/run/' + runId + '?project=' + project;
+    await page.goto(view('playground'));
+    await page.getByRole('button', { name: 'Inspect in Inspector' }).click();
+    await expect(page.getByLabel('Run report', {exact: true})).toHaveValue(runId);
+    await page.goBack();
+    await page.getByRole('button', { name: 'Open in Comparisons' }).click();
+    await expect(page.getByLabel('Candidate report')).toHaveValue(runId);
+    await page.goto(view('inspector'));
+    await expect(page.getByLabel('Run report', {exact: true})).toHaveValue(runId);
+    await page.goto(view('comparisons'));
+    await expect(page.getByLabel('Candidate report')).toHaveValue(runId);
   }
 });
 

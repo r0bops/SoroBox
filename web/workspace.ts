@@ -920,6 +920,8 @@ function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElem
   if (section === 'playground') return playground(upload, heading);
   if (section === 'scenarios' || section === 'runs') return scenarioListing(section);
   if (section === 'integrations') return integrationsView(heading);
+  const route = workspaceRoute();
+  const target = route?.view === 'archive' ? 'archive:' + route.id : route?.view === 'run' ? route.id : undefined;
   if (section === 'suites') {
     if (!playgroundState().available) {
       const area = block('listing empty');
@@ -944,7 +946,7 @@ function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElem
       );
       return area;
     }
-    return inspectorView();
+    return inspectorView(target);
   }
   if (section === 'comparisons') {
     if (!playgroundState().available) {
@@ -956,7 +958,7 @@ function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElem
       );
       return area;
     }
-    return comparisonsView();
+    return comparisonsView(target);
   }
   if (section === 'snapshots') {
     if (!playgroundState().available) {

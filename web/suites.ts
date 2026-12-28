@@ -626,11 +626,7 @@ export function suitesView(reviewBuild?: string) {
       }));
       if (item.runId)
         line.append(
-          btn('Open report', () => {
-            window.dispatchEvent(new Event('suite-open-run'));
-            location.hash = '';
-            import('./routes').then(({ navigateWorkspace }) => navigateWorkspace('playground', 'run/' + item.runId));
-          }),
+          btn('Open report', () => navigateWorkspace('inspector', 'run/' + item.runId)),
         );
       rows.append(line);
     }

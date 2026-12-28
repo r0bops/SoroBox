@@ -22,6 +22,14 @@
       "src": "^/(sandbox|demo/playground)/environments/(run|recipe)/[A-Za-z0-9_-]+/?$",
       "dest": "/index.html"
     },
+    {
+      "src": "^/(sandbox|demo/playground)/(inspector|comparisons)/(run/[A-Za-z0-9_-]+|archive/[0-9]+|proof/[a-f0-9]{64})/?$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/(sandbox|demo/playground)/contracts/versions/all/?$",
+      "dest": "/index.html"
+    },
     { "src": "^/[^.]+$", "dest": "/index.html", "status": 404 },
     { "handle": "filesystem" }
   ]

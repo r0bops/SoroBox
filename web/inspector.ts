@@ -336,12 +336,13 @@ function renderInspector(container: HTMLElement, view: InspectorView, runId: str
   activate(tabs[0]![0], tabs[0]![1]);
 }
 
-export function inspectorView() {
+export function inspectorView(initialRun?: string) {
   const root = box('lab inspector-view');
   const error = alertBox();
   const content = box('lab-stack');
   root.append(error, content);
-  let selectedRunId = '';
+  let selectedRunId = initialRun ?? '';
+  let request = 0;
   let current: { view: InspectorView; run: LabRun } | undefined;
   const bundlesHost = box('lab-stack');
   const replayResults = new Map<string, HTMLElement>();
@@ -350,8 +351,10 @@ export function inspectorView() {
   async function loadRun(id: string, selectedStepId?: string) {
     error.textContent = '';
     try {
-      const run = await fetchRun(id);
-      if (id.startsWith('archive:')) {
+      const ticket = ++request;
+      const run = id === 'imported-file' && current ? current.run : await fetchRun(id);
+      if (ticket !== request || !root.isConnected) return;
+      if (id.startsWith('archive:') || id === 'imported-file') {
         // Archived/imported reports are immutable evidence outside the worker
         // database; build the same inspector view locally without rewriting.
         current = { view: buildInspector(run, selectedStepId), run };
@@ -360,6 +363,7 @@ export function inspectorView() {
           id,
           ...(selectedStepId ? { selectedStepId } : {}),
         });
+        if (ticket !== request || !root.isConnected) return;
         current = { view: result.inspector as InspectorView, run };
       }
       selectedRunId = id;
@@ -386,6 +390,7 @@ export function inspectorView() {
         if (!run || typeof run !== 'object' || !Array.isArray(run.entries) || !run.setup?.environment)
           throw Error('Choose a SoroBox run report with entries and setup.');
         current = { view: buildInspector(run), run };
+        request++;
         selectedRunId = 'imported-file';
         render();
       } catch (e) {
@@ -565,12 +570,16 @@ export function inspectorView() {
     const choices = runChoices();
     content.replaceChildren();
     const toolbar = box('actions lab-actions');
+    if (current && !choices.some(([id]) => id === selectedRunId))
+      choices.unshift([selectedRunId, current.run.name + ' · ' + selectedRunId]);
     const picker = select([['', 'Choose a run report…'], ...choices], selectedRunId);
     picker.setAttribute('aria-label', 'Run report');
     toolbar.append(
       field('Run report', picker),
       btn('Inspect', () => {
-        if (picker.value) void loadRun(picker.value);
+        if (picker.value && picker.value !== selectedRunId && picker.value !== 'imported-file')
+          navigateWorkspace('inspector', runPath(picker.value));
+        else if (picker.value) void loadRun(picker.value);
       }),
       btn('Open report file', openReportFile),
       btn('Import debugging bundle', importBundleFile),
@@ -605,6 +614,8 @@ export function inspectorView() {
         canShare ? current.run : undefined,
         () => void loadBundles(),
       );
+      if (selectedRunId !== 'imported-file')
+        toolbar.append(btn('Open in Comparisons', () => navigateWorkspace('comparisons', runPath(selectedRunId))));
       if (!canShare)
         host.append(
           box(
@@ -621,18 +632,20 @@ export function inspectorView() {
   }
 
   render();
-  void send('listBundles', {})
-    .then(() => {
-      if (root.isConnected && !current) {
-        const first = runChoices()[0];
-        if (first) void loadRun(first[0]);
-      }
-    })
-    .catch(() => {});
+  if (initialRun) void loadRun(initialRun);
+  else void send('listBundles', {}).then(() => {
+    if (!root.isConnected || current || request) return;
+    const first = runChoices()[0];
+    if (first) void loadRun(first[0]);
+  }).catch((e) => warn(error, e));
   return root;
 }
 
-export function comparisonsView() {
+function runPath(id: string) {
+  return id.startsWith('archive:') ? 'archive/' + id.slice(8) : 'run/' + id;
+}
+
+export function comparisonsView(initialRun?: string) {
   const root = box('lab comparisons-view');
   const error = alertBox();
   const content = box('lab-stack');
@@ -641,19 +654,22 @@ export function comparisonsView() {
   let baselineRun: LabRun | undefined;
   let branchRun: LabRun | undefined;
   let selectedBaseline = '';
-  let selectedCandidate = '';
+  let selectedCandidate = initialRun ?? '';
+  let requestedRun: LabRun | undefined;
   let showChangesOnly = false;
   let focusIndex = 0;
 
   function render() {
     content.replaceChildren();
     const choices = runChoices();
+    if (requestedRun && initialRun && !choices.some(([id]) => id === initialRun))
+      choices.unshift([initialRun, requestedRun.name + ' · ' + initialRun]);
     const baseSelect = select([['', 'Choose baseline report…'], ...choices]);
     const branchSelect = select([['', 'Choose candidate report…'], ...choices]);
     baseSelect.setAttribute('aria-label', 'Baseline report');
     branchSelect.setAttribute('aria-label', 'Candidate report');
-    if (choices[0]) baseSelect.value = selectedBaseline || choices[choices.length - 1]?.[0] || choices[0][0];
-    if (choices[0]) branchSelect.value = selectedCandidate || choices[0][0];
+    branchSelect.value = selectedCandidate || choices[0]?.[0] || '';
+    baseSelect.value = selectedBaseline || choices.filter(([id]) => id !== branchSelect.value).at(-1)?.[0] || '';
     const toolbar = box('actions lab-actions');
     toolbar.append(
       field('Baseline', baseSelect),
@@ -678,6 +694,10 @@ export function comparisonsView() {
         }
       }),
     );
+    toolbar.append(btn('Inspect candidate', () => {
+      if (branchSelect.value) navigateWorkspace('inspector', runPath(branchSelect.value));
+      else error.textContent = 'Choose a candidate report first.';
+    }));
     content.append(toolbar);
     if (!comparison) {
       content.append(
@@ -780,5 +800,11 @@ export function comparisonsView() {
   }
 
   render();
+  if (initialRun && !runChoices().some(([id]) => id === initialRun)) {
+    void fetchRun(initialRun).then(run => {
+      requestedRun = run;
+      if (root.isConnected) render();
+    }).catch(e => warn(error, e));
+  }
   return root;
 }

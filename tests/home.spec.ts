@@ -238,3 +238,23 @@ test('clean links and old run, setup and demo bookmarks use the same workspace r
     await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible();
   }
 });
+
+test('hosted workspace links and local routes agree on valid report paths', async ({ request }) => {
+  const { readFile } = await import('node:fs/promises');
+  const { routes } = JSON.parse(await readFile('vercel.json', 'utf8'));
+  for (const [path, expected] of [
+    ['/sandbox/contracts/versions/all', 200],
+    ['/sandbox/inspector/run/test-id', 200],
+    ['/sandbox/comparisons/archive/3', 200],
+    ['/sandbox/inspector/proof/' + 'a'.repeat(64), 200],
+    ['/demo/playground/comparisons/run/test-id', 200],
+    ['/sandbox/inspector/run', 404],
+    ['/sandbox/comparisons/archive/not-a-number', 404],
+    ['/sandbox/inspector/proof/short', 404],
+  ] as const) {
+    const route = routes.find((r: { src?: string }) => r.src && new RegExp(r.src).test(path));
+    expect(route?.dest, path).toBe('/index.html');
+    expect(route.status ?? 200, path).toBe(expected);
+    expect((await request.get(path)).status(), path).toBe(expected);
+  }
+});

@@ -1719,31 +1719,10 @@ export function playground(upload: () => void, heading: HTMLElement) {
         form.append(error);
       }),
     );
-    if (!live && !run.busy && data.history.length > 1) {
+    if (!live && !run.busy) {
       controls.append(
-        btn('Compare with report', () => {
-          const form = dialog(
-            'Compare run with a baseline',
-            'Comparison matches stable step bindings and reports inputs, actor, clock, output, assertions, state and resource deltas. Fees and CPU/memory are simulation estimates.',
-          );
-          const error = alertBox();
-          const choices: [string, string][] = data.history.filter((h) => h.id !== run.id).map((h) => [h.id, h.name + ' · ' + h.state]);
-          if (!choices.length) {
-            form.append(create('p', 'No other saved report to compare.'));
-            return;
-          }
-          const baseline = select(choices);
-          const compare = btn('Compare', async () => {
-            error.textContent = '';
-            try {
-              const result = await send('compare', { baselineId: baseline.value, branchId: run.id });
-              form.append(create('pre', JSON.stringify(result.comparison, null, 2)));
-            } catch (failure) {
-              warn(error, failure);
-            }
-          });
-          form.append(field('Baseline report', baseline), actions(compare), error);
-        }),
+        btn('Inspect in Inspector', () => navigateWorkspace('inspector', 'run/' + run.id)),
+        btn('Open in Comparisons', () => navigateWorkspace('comparisons', 'run/' + run.id)),
       );
     }
     if (!run.busy && ['ready', 'active'].includes(run.state) && pendingPlans.length) {
@@ -2022,6 +2001,10 @@ export function playground(upload: () => void, heading: HTMLElement) {
             create(
               'p',
               'This file records a previous session. Run a saved scenario on a fresh worker to verify its results.',
+            ),
+            actions(
+              btn('Inspect in Inspector', () => navigateWorkspace('inspector', 'archive/' + id)),
+              btn('Open in Comparisons', () => navigateWorkspace('comparisons', 'archive/' + id)),
             ),
             ...(steps
               ? [

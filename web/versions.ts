@@ -211,8 +211,8 @@ export function versionsView() {
       if (comparison.addressMapping) {
         target.append(details('Generated address mapping', create('pre', JSON.stringify(comparison.addressMapping, null, 2))));
       }
-      const openA = btn('Open report A', () => navigateWorkspace('playground', 'run/' + String(record(runs.a).id)));
-      const openB = btn('Open report B', () => navigateWorkspace('playground', 'run/' + String(record(runs.b).id)));
+      const openA = btn('Open report A', () => navigateWorkspace('inspector', 'run/' + String(record(runs.a).id)));
+      const openB = btn('Open report B', () => navigateWorkspace('inspector', 'run/' + String(record(runs.b).id)));
       target.append(box('actions lab-actions', openA, openB));
     } catch (e) {
       target.replaceChildren();
