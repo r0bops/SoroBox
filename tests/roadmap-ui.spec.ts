@@ -444,7 +444,12 @@ test('M03/M04 live private suite runs through the UI, exports machine reports an
   expect(state.live).toHaveLength(0);
   expect(state.fixtures).toHaveLength(5);
   await page.getByRole('button', { name: 'Share failure', exact: true }).click();
+  const preview = page.waitForResponse(response =>
+    response.url().endsWith('/api/playground/bundles') && response.request().method() === 'POST',
+  );
   await dialog.getByRole('button', { name: 'Preview bundle' }).click();
+  const response = await preview;
+  if (!response.ok()) throw Error('Bundle preview failed: ' + (await response.json()).error?.message);
   await expect(dialog.getByRole('button', { name: 'Download bundle JSON' })).toBeVisible({ timeout: 10000 });
   await dialog.getByRole('button', { name: 'Import as a copy in this project' }).click();
   await expect(dialog).not.toBeVisible();

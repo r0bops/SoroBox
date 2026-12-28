@@ -22,6 +22,7 @@ export const DEBUG_BUNDLE_LIMITS = {
   depth: 48,
   nodes: 200_000,
   stringBytes: 1024 * 1024,
+  ledgerMetadataBytes: 8 * 1024 * 1024,
   wasmBytes: 1024 * 1024,
   artifacts: 16,
 } as const;
@@ -263,15 +264,23 @@ function failureLayerToDomain(layer: string): string {
   return 'unknown';
 }
 
-function boundedJson(value: unknown): string {
+function boundedJson(value: unknown, kind: DebugRecordKind): string {
   let nodes = 0;
   const seen = new Set<unknown>();
-  const visit = (item: unknown, depth: number): void => {
+  const visit = (item: unknown, depth: number, field?: string): void => {
     if (depth > DEBUG_BUNDLE_LIMITS.depth) fail('BUNDLE_TOO_LARGE', 'Bundle content exceeds the nesting limit.', 'Reduce the selection.');
     if (++nodes > DEBUG_BUNDLE_LIMITS.nodes) fail('BUNDLE_TOO_LARGE', 'Bundle content exceeds the object limit.', 'Reduce the selection.');
     if (typeof item === 'number' && !Number.isFinite(item)) fail('INVALID_BUNDLE', 'Bundle contains a non-finite number.', 'Sanitize the selected records.');
-    if (typeof item === 'string' && Buffer.byteLength(item) > DEBUG_BUNDLE_LIMITS.stringBytes)
-      fail('BUNDLE_TOO_LARGE', 'Bundle string exceeds 1 MiB.', 'Reduce logs or select fewer steps.');
+    if (typeof item === 'string' && Buffer.byteLength(item) > DEBUG_BUNDLE_LIMITS.stringBytes) {
+      // Sealed ledger metadata is base64, not log text. Preserve its exact bytes
+      // under the relay response ceiling or the pinned capture hash will change.
+      if (kind !== 'fixture' || field !== 'metadataXdr')
+        fail('BUNDLE_TOO_LARGE', 'Bundle string exceeds 1 MiB.', 'Reduce logs or select fewer steps.');
+      if (Buffer.byteLength(item) > DEBUG_BUNDLE_LIMITS.ledgerMetadataBytes)
+        fail('BUNDLE_TOO_LARGE', 'Ledger metadata exceeds 8 MiB.', 'Capture a smaller ledger or export evidence only.');
+      if (Buffer.from(item, 'base64').toString('base64') !== item)
+        fail('INVALID_BUNDLE', 'Ledger metadata must be canonical base64.', 'Use the original captured fixture.');
+    }
     if (Array.isArray(item)) {
       if (seen.has(item)) fail('INVALID_BUNDLE', 'Bundle contains a cycle.', 'Select plain serializable data.');
       seen.add(item);
@@ -283,7 +292,7 @@ function boundedJson(value: unknown): string {
       for (const [key, child] of Object.entries(item)) {
         if (key === '__proto__' || key === 'prototype' || key === 'constructor')
           fail('INVALID_BUNDLE', 'Bundle contains a forbidden key.', 'Sanitize the selected records.');
-        visit(child, depth + 1);
+        visit(child, depth + 1, key);
       }
       seen.delete(item);
     }
@@ -309,7 +318,7 @@ function makeRecord(
     if (decoded.toString('base64') !== data) fail('INVALID_BUNDLE', `Record ${id} has invalid base64 data.`, 'Re-export the bundle.');
     bytes = decoded.length;
   } else {
-    data = boundedJson(value);
+    data = boundedJson(value, kind);
     bytes = Buffer.byteLength(data);
   }
   if (bytes > DEBUG_BUNDLE_LIMITS.recordBytes)

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { parseFixture } from './fixture.js';
+import { parseFixture, sealFixture } from './fixture.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -261,4 +261,46 @@ test('offline bundles require a matching report, capture and complete dependenci
   run.protocol = fixture.capture.protocol;
   run.authorizationMode = 'trusted-local';
   assert.throws(() => createDebugBundle(matched), /missing required captured WASM/i);
+});
+
+test('large ledger metadata survives debug bundle export without relaxing the log limit', () => {
+  const { contentHash: _, ...body } = parseFixture(JSON.parse(readFileSync('fixtures/examples/add-sum.fixture.json', 'utf8')));
+  const metadata = Buffer.alloc(1250000, 1).toString('base64');
+  for (const obs of body.observations) {
+    if (obs.kind !== 'rpc') continue;
+    if (obs.method === 'getLatestLedger') (obs.result as { metadataXdr: string }).metadataXdr = metadata;
+    if (obs.method === 'getLedgers') {
+      for (const ledger of (obs.result as { ledgers: Array<{ metadataXdr: string }> }).ledgers)
+        ledger.metadataXdr = metadata;
+    }
+  }
+  const fixture = sealFixture(body);
+  const run = sampleRun({
+    setup: fixture.setup,
+    scenario: fixture.scenario,
+    protocol: fixture.capture.protocol,
+    origin: {
+      mode: 'captured-observations', source: 'fixture', liveSourceReachable: false,
+      fixtureId: fixture.id, fixtureHash: fixture.contentHash,
+    },
+  });
+  const input = {
+    name: 'Captured deposit', mode: 'replayable' as const, run, scenario: fixture.scenario, fixture,
+    artifacts: fixture.artifacts.map(a => ({
+      fileName: a.fileName, sha256: a.sha256, bytes: Buffer.from(a.wasmBase64, 'base64'),
+      requiredProtocol: a.protocol ?? fixture.capture.protocol,
+    })),
+  };
+  const bundle = parseDebugBundle(JSON.parse(JSON.stringify(createDebugBundle(input))));
+  assert.equal(parseFixture(decodedRecord(bundle, 'fixture')).contentHash, fixture.contentHash);
+  assert.throws(() => createDebugBundle({
+    ...input, redact: false, run: { ...run, name: metadata },
+  }), /Bundle string exceeds 1 MiB/);
+  const rpc = fixture.observations.find(obs => obs.kind === 'rpc' && obs.method === 'getLatestLedger');
+  assert.ok(rpc?.kind === 'rpc');
+  const result = rpc.result as { metadataXdr: string };
+  result.metadataXdr = metadata + '!';
+  assert.throws(() => createDebugBundle(input), /canonical base64/);
+  result.metadataXdr = 'A'.repeat(8 * 1024 * 1024 + 4);
+  assert.throws(() => createDebugBundle(input), /Ledger metadata exceeds 8 MiB/);
 });
