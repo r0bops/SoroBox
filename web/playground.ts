@@ -393,6 +393,20 @@ export function showArtifactDetail(artifact: PlaygroundArtifact): void {
     ),
   );
   panel.append(stateRow);
+  if (artifact.storedBytesVerified) {
+    const pin = create('button', 'Pin as version');
+    pin.onclick = async () => {
+      pin.disabled = true;
+      try {
+        const { pinArtifact } = await import('./versions');
+        await pinArtifact(artifact.id);
+      } catch (e) {
+        panel.append(create('p', (e as Error).message));
+        pin.disabled = false;
+      }
+    };
+    panel.append(pin);
+  }
   if (artifact.deployment.ready && artifact.storedBytesVerified) {
     const start = create('button', 'Open in playground');
     start.className = 'primary';

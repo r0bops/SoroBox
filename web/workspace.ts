@@ -8,6 +8,7 @@ import {
   isDemoWorkspace,
 } from './routes';
 import './workspace.css';
+import { recordedPreview } from './recorded-preview';
 import { openRegression } from './regression';
 import icons from './icons.json';
 import { appearance, themeKey, themePreference, setTheme } from './theme';
@@ -922,55 +923,24 @@ function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElem
   if (section === 'integrations') return integrationsView(heading);
   const route = workspaceRoute();
   const target = route?.view === 'archive' ? 'archive:' + route.id : route?.view === 'run' ? route.id : undefined;
-  if (section === 'suites') {
+  if (section === 'suites' || section === 'inspector' || section === 'comparisons' || section === 'snapshots') {
+    if (route?.view === 'proof') return recordedPreview(section, route.id);
+    if (!playgroundState().loaded) return create('p', 'Loading workspace…');
     if (!playgroundState().available) {
-      const area = block('listing empty');
-      area.append(
-        icon('check'),
-        create('h2', 'Test suites need the private playground'),
-        create('p', 'Start the local playground server with npm run dev:playground to import, run and report versioned test suites.'),
-      );
-      return area;
+      const preview = recordedPreview(section);
+      if (target) preview.prepend(create('p', 'This run is only available on its local server. The preview below is a separate example.'));
+      return preview;
     }
+    if (section === 'inspector') return inspectorView(target);
+    if (section === 'comparisons') return comparisonsView(target);
+    if (section === 'snapshots') return snapshotsView();
     const candidate = reviewBuild;
     reviewBuild = undefined;
     return suitesView(candidate);
   }
-  if (section === 'inspector') {
-    if (!playgroundState().available) {
-      const area = block('listing empty');
-      area.append(
-        icon('activity'),
-        create('h2', 'Inspector needs the private playground'),
-        create('p', 'Open the private playground to inspect runs, decoded evidence and debugging bundles, or open a saved report file on the playground origin.'),
-      );
-      return area;
-    }
-    return inspectorView(target);
-  }
-  if (section === 'comparisons') {
-    if (!playgroundState().available) {
-      const area = block('listing empty');
-      area.append(
-        icon('sliders-horizontal'),
-        create('h2', 'Comparisons need the private playground'),
-        create('p', 'Compare private run reports by stable step IDs on the playground origin.'),
-      );
-      return area;
-    }
-    return comparisonsView(target);
-  }
-  if (section === 'snapshots') {
-    if (!playgroundState().available) {
-      const area = block('listing empty');
-      area.append(
-        icon('database'),
-        create('h2', 'Snapshots need the private playground'),
-        create('p', 'Durable checkpoints and portable branches are stored by the private playground service.'),
-      );
-      return area;
-    }
-    return snapshotsView();
+  if (section === 'contracts' && route?.view === 'versions') {
+    if (!playgroundState().loaded) return create('p', 'Loading versions…');
+    return playgroundState().available ? versionsView() : recordedPreview('versions');
   }
   if (section === 'environments' && playgroundState().available) return environmentsView();
   if (section === 'contracts' && playgroundState().available) {
@@ -979,7 +949,8 @@ function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElem
     actionsBar.append(
       button('Upload WASM', upload, 'upload', 'primary'),
       button('Import from testnet', importFromTestnet, 'link'),
-      button('Add deployed address', () => add('Reference'), 'link'),
+      button('Versions', () => navigateWorkspace('contracts', 'versions/all'), 'boxes'),
+      button('Save address note in browser', () => add('Reference'), 'link'),
     );
     host.append(actionsBar);
     const artifactRecords = rows('contracts');
@@ -1016,7 +987,7 @@ function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElem
   const [label, id] = sections[section];
   const actions = block('actions');
   const message = {
-    contracts: 'Upload a compiled WASM or add a public contract address to begin.',
+    contracts: 'Upload a compiled WASM or save an address as a browser note. Notes do not import code.',
     environments: 'Save an environment and configure private actors in the playground.',
     actors: 'Add public identities and reusable values to the workspace.',
     integrations: 'No integration packages are installed. You can add a contract directly from the library.',
@@ -1025,8 +996,8 @@ function sectionContent(section: Exclude<Section, 'overview'>, heading: HTMLElem
     case 'contracts':
       actions.append(
         button('Upload WASM', upload, 'upload', 'primary'),
-        ...(playgroundState().available ? [button('Import from testnet', importFromTestnet, 'link')] : []),
-        button('Add deployed address', () => add('Reference'), 'link'),
+        button('Preview versions', () => navigateWorkspace('contracts', 'versions/all'), 'boxes'),
+        button('Save address note in browser', () => add('Reference'), 'link'),
       );
       break;
     case 'environments':

@@ -59,8 +59,13 @@ test('export and reopen a regression on real offline workers without a public wr
   const open = page.waitForEvent('filechooser');
   await dialog.getByRole('button', { name: 'Open regression file' }).click();
   await (await open).setFiles(file);
+  await expect(dialog).toContainText('View only · Not replayed');
+  await dialog.getByRole('button', { name: 'Replay on private worker' }).click();
   await expect(dialog).toContainText('Verified offline · 0 upstream requests', { timeout: 80000 });
   await expect(dialog.getByRole('table')).toContainText('151,645');
+  await dialog.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await expect(page.locator('.recorded-preview')).toContainText('deposit_accepted');
+  await expect(page.locator('h1')).toHaveText('Inspector');
   expect(errors).toEqual([]);
 });
 
@@ -74,4 +79,23 @@ test('local tools remain available if the walkthrough cannot load', async ({ pag
   await expect(dialog.getByLabel('Failed testnet transaction hash')).toBeVisible();
   await dialog.getByRole('button', { name: 'Back' }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('pinning the candidate saves its exact digest in the selected project', async ({ page }) => {
+  await page.goto(local + '/sandbox');
+  await page.locator('.summary').getByRole('button', { name: 'New project' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Project name').fill('Proof candidate');
+  await dialog.getByRole('button', { name: 'Create project' }).click();
+  await expect(page.locator('h1')).toHaveText('Proof candidate', { timeout: 15000 });
+  await page.locator('.proof-link').click();
+  await dialog.getByRole('button', { name: '02 Compare' }).click();
+  await dialog.getByRole('button', { name: 'Pin as version' }).click();
+  await expect(dialog).toHaveAccessibleName('Pin artifact as a contract version');
+  const { result } = JSON.parse(await readFile(sample, 'utf8'));
+  await expect(dialog).toContainText(result.fixed.sha256.slice(0,12));
+  await dialog.getByLabel('Version label').fill('Deposit candidate');
+  await dialog.getByRole('button', {name:'Register version'}).click();
+  await expect(page.locator('.versions-view')).toContainText(result.fixed.sha256);
+  await expect(page.locator('.versions-view')).toContainText('Deposit candidate');
 });

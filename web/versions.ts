@@ -36,6 +36,68 @@ function record(value: unknown): Record<string, unknown> {
   return (value ?? {}) as Record<string, unknown>;
 }
 
+function registerDialog(contracts: ContractWithVersions[], load: () => Promise<void>, artifactId?: string, suggestedContract?: string) {
+  if (!playgroundState().artifacts.length) {
+    notify('Upload or import a verified WASM artifact first.');
+    return;
+  }
+  openPanel('Pin artifact as a contract version', 'Versions pin an immutable SHA-256 artifact, ABI fingerprint and provenance. Re-importing identical bytes opens the existing version.');
+  const artifactChoices = playgroundState().artifacts.map(
+    (artifact) => [artifact.id, `${artifact.fileName} · ${artifact.sha256.slice(0, 12)}… · Protocol ${artifact.requiredProtocol}`] as [string, string],
+  );
+  const artifactSelect = select(artifactChoices, artifactId);
+  const contractChoices: Array<[string, string]> = contracts.map((contract) => [contract.id, contract.name]);
+  const contractSelect = select([['', 'Create a new logical contract…'], ...contractChoices], contracts.find((c) => c.name === suggestedContract)?.id);
+  const newName = input(suggestedContract ?? '');
+  newName.placeholder = 'New contract name';
+  newName.setAttribute('aria-label', 'New contract name');
+  const label = input('');
+  label.placeholder = 'v1 (optional)';
+  label.setAttribute('aria-label', 'Version label');
+  const message = alertBox();
+  const save = btn('Register version', async () => {
+    save.disabled = true;
+    message.textContent = '';
+    try {
+      const artifact = playgroundState().artifacts.find((item) => item.id === artifactSelect.value);
+      if (!artifact) throw Error('Choose a verified artifact.');
+      await send('registerVersion', {
+        ...(contractSelect.value ? { contractId: contractSelect.value } : { contractName: newName.value.trim() }),
+        ...(label.value.trim() ? { label: label.value.trim() } : {}),
+        artifactId: artifact.id,
+        provenance: { kind: 'local-upload', source: 'Contracts page version registration' },
+      });
+      panel.close();
+      notify('Version pinned.');
+      await load();
+    } catch (e) {
+      warn(message, e);
+      save.disabled = false;
+    }
+  });
+  contractSelect.onchange = () => {
+    newName.hidden = Boolean(contractSelect.value);
+  };
+  newName.hidden = Boolean(contractSelect.value);
+  panel.append(
+    field('Artifact', artifactSelect),
+    field('Contract', contractSelect),
+    field('New contract name', newName),
+    field('Version label', label),
+    message,
+    box('actions', save),
+  );
+}
+
+export async function pinArtifact(artifactId: string) {
+  const artifact = playgroundState().artifacts.find(item => item.id === artifactId);
+  if (!artifact) throw Error('The verified artifact is unavailable. Reopen Contracts and try again.');
+  const result = await send('listVersions', {});
+  registerDialog((result.contracts as ContractWithVersions[]) ?? [], async () => {
+    navigateWorkspace('contracts', 'versions/all');
+  }, artifact.id, artifact.fileName.replace(/\.wasm$/i, '').slice(0, 32));
+}
+
 export function versionsView() {
   const root = box('lab versions-view');
   const error = alertBox();
@@ -86,56 +148,7 @@ export function versionsView() {
   }
 
   function openRegisterArtifact(artifactId?: string, suggestedContract?: string) {
-    if (!playgroundState().artifacts.length) {
-      notify('Upload or import a verified WASM artifact first.');
-      return;
-    }
-    openPanel('Pin artifact as a contract version', 'Versions pin an immutable SHA-256 artifact, ABI fingerprint and provenance. Re-importing identical bytes opens the existing version.');
-    const artifactChoices = playgroundState().artifacts.map(
-      (artifact) => [artifact.id, `${artifact.fileName} · ${artifact.sha256.slice(0, 12)}… · Protocol ${artifact.requiredProtocol}`] as [string, string],
-    );
-    const artifactSelect = select(artifactChoices, artifactId);
-    const contractChoices: Array<[string, string]> = contracts.map((contract) => [contract.id, contract.name]);
-    const contractSelect = select([['', 'Create a new logical contract…'], ...contractChoices], contracts.find((c) => c.name === suggestedContract)?.id);
-    const newName = input(suggestedContract ?? '');
-    newName.placeholder = 'New contract name';
-    newName.setAttribute('aria-label', 'New contract name');
-    const label = input('');
-    label.placeholder = 'v1 (optional)';
-    label.setAttribute('aria-label', 'Version label');
-    const message = alertBox();
-    const save = btn('Register version', async () => {
-      save.disabled = true;
-      message.textContent = '';
-      try {
-        const artifact = playgroundState().artifacts.find((item) => item.id === artifactSelect.value);
-        if (!artifact) throw Error('Choose a verified artifact.');
-        await send('registerVersion', {
-          ...(contractSelect.value ? { contractId: contractSelect.value } : { contractName: newName.value.trim() }),
-          ...(label.value.trim() ? { label: label.value.trim() } : {}),
-          artifactId: artifact.id,
-          provenance: { kind: 'local-upload', source: 'Contracts page version registration' },
-        });
-        panel.close();
-        notify('Version pinned.');
-        await load();
-      } catch (e) {
-        warn(message, e);
-        save.disabled = false;
-      }
-    });
-    contractSelect.onchange = () => {
-      newName.hidden = Boolean(contractSelect.value);
-    };
-    newName.hidden = Boolean(contractSelect.value);
-    panel.append(
-      field('Artifact', artifactSelect),
-      field('Contract', contractSelect),
-      field('New contract name', newName),
-      field('Version label', label),
-      message,
-      box('actions', save),
-    );
+    registerDialog(contracts, load, artifactId, suggestedContract);
   }
 
   async function compareAbi(contract: ContractWithVersions, a: string, b: string, scenarioId: string, target: HTMLElement) {

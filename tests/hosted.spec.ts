@@ -107,8 +107,23 @@ for (const width of [1440,390]) {
     expect(JSON.parse(await readFile(await file.path(),'utf8'))).toEqual(
       JSON.parse(await readFile('web/public/failed-tx.sorobox.json','utf8')));
     await dialog.getByLabel('Close',{exact:true}).click();
-    await page.getByRole('button',{name:/Failed TX → Proven Fix/}).click();
+    await page.locator('.steps .proof-link').click();
     await expect(dialog).toContainText('deposit_min failed');
+    const chooser = page.waitForEvent('filechooser');
+    await dialog.getByRole('button', { name: 'Open regression file' }).click();
+    await (await chooser).setFiles(await file.path());
+    await expect(dialog).toContainText('Imported recording · View only · Not replayed');
+    await expect(dialog.getByText('Replay on private worker')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Inspector', exact: true }).click();
+    const evidence = page.locator('.recorded-preview');
+    await expect(evidence).toContainText('deposit_accepted');
+    await expect(evidence).toContainText('Storage change 1');
+    await evidence.getByRole('button', { name: 'Compare both runs' }).click();
+    await expect(page.locator('h1')).toHaveText('Comparisons');
+    await expect(evidence.getByRole('table')).toContainText('151,645');
+    expect(await evidence.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await evidence.getByRole('button', { name: 'Return to proof and export' }).click();
+    await expect(dialog).toContainText('Imported recording · View only · Not replayed');
   });
 }
 

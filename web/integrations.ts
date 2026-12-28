@@ -1,3 +1,4 @@
+import { recordedPreview } from './recorded-preview';
 import { connectCollection } from './environment-recipe';
 import { create, openPanel, notify, panel } from './ui';
 import { alertBox, box, btn, data, details, field, input, select, send, syncLab, warn } from './lab-controls';
@@ -484,18 +485,7 @@ export function integrationsView(heading: HTMLElement) {
     host.append(create('p', 'Loading collections…'));
     return host;
   }
-  if (!playgroundState().available) {
-    host.append(
-      box(
-        'collection-empty',
-        glyph('blocks'),
-        create('h2', 'No collections installed in this project'),
-        create('p', 'Start the local Playground server to browse collections and replay fixtures.'),
-        create('code', 'npm run dev:playground'),
-      ),
-    );
-    return host;
-  }
+  if (!playgroundState().available) return recordedPreview('integrations');
   let view: View = 'Collections';
   let quoteId = '';
   const error = alertBox();

@@ -33,7 +33,7 @@ test('first run starts with zero records even on an origin previously used by th
     await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
     if (section === 'Integrations')
-      await expect(page.getByText(/No collections installed in this project/)).toBeVisible();
+      await expect(page.getByText(/Integration collections require the local Playground/)).toBeVisible();
     else await expect(page.locator('.listing.empty')).toBeVisible();
   }
   expect(requests.some((url) => url.includes('screens') || url.includes('checkpoint'))).toBe(false);

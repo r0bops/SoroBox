@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { StrKey, xdr } from '@stellar/stellar-sdk';
+import { canonicalJson } from './canonical-json.js';
 import type { LabRun, Scenario, Setup } from './lab-types.js';
 import type { PlaygroundProject } from './project-file.js';
 import { PlaygroundError } from './playground-errors.js';
 
+export { canonicalJson };
 export const FIXTURE_FORMAT = 'sorobox-fixture' as const;
 export const FIXTURE_VERSION = 1 as const;
 export const FIXTURE_MAX_BYTES = 32 * 1024 * 1024;
@@ -150,15 +152,6 @@ export interface CaptureLogRecord {
 export function scenarioFingerprint(scenario: Scenario): string {
   const { id, version, setup, steps, teardown, requiredCapabilities } = scenario;
   return canonicalHash({ id, version, setup, steps, teardown: teardown ?? [], requiredCapabilities: requiredCapabilities ?? [] });
-}
-
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return '[' + value.map((item) => canonicalJson(item)).join(',') + ']';
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, item]) => item !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return '{' + entries.map(([key, item]) => JSON.stringify(key) + ':' + canonicalJson(item)).join(',') + '}';
 }
 
 export function sha256Hex(value: string | Buffer): string {

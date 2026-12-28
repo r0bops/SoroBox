@@ -162,3 +162,53 @@ dialog:has(.orbit):not(.maximized) {
   margin-top: 6px;
   overflow-wrap: anywhere;
 }
+.orbit .orbit-links {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.orbit .orbit-links button,
+.workspace .recorded-preview button {
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.orbit p[role='alert']:empty {
+  display: none;
+}
+.workspace .recorded-preview {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(14px, 3vw, 26px);
+  overflow-wrap: anywhere;
+  width: min(100%, 920px);
+  min-width: 0;
+  margin: 0 auto;
+}
+.workspace .recorded-preview .orbit-links {
+  gap: 10px 16px;
+  margin-bottom: 8px;
+}
+.workspace .recorded-preview .orbit-links b {
+  margin-right: auto;
+  color: var(--highlight);
+}
+.workspace .recorded-preview .orbit-content {
+  gap: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.workspace .recorded-preview .orbit-results b {
+  margin-bottom: 6px;
+}
+.workspace .recorded-preview summary {
+  padding-block: 4px;
+}
+@media (max-width: 600px) {
+  .workspace .recorded-preview .orbit-results {
+    flex-direction: column;
+  }
+}
