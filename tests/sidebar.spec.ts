@@ -10,6 +10,7 @@ test('one sidebar keeps the same destinations in both layouts and remembers the 
   await expect(destinations.locator('span')).toHaveText([
     'Overview',
     'Playground',
+    'Failed TX → Proven Fix',
     'Contracts',
     'Files',
     'Environments',
@@ -33,7 +34,7 @@ test('one sidebar keeps the same destinations in both layouts and remembers the 
   await toggle.click();
   await expect(nav.locator('.disclosure:visible')).toHaveCount(0);
   await expect(destinations.locator('span:visible')).toHaveCount(0);
-  await expect(destinations.locator('i:visible')).toHaveCount(16);
+  await expect(destinations.locator('i:visible')).toHaveCount(17);
   expect((await page.locator('.center').boundingBox())!.width).toBeGreaterThan(width + 150);
   await nav.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');

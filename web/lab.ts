@@ -1949,15 +1949,9 @@ export function playground(upload: () => void, heading: HTMLElement) {
           command,
           actions(copyButton(command, 'Copy command'), guide),
         );
-        if (demoMode) {
-          const { previewPresets } = await import('./demo-presets');
-          body.replaceChildren(previewPresets(), local);
-        } else {
-          const demos = create('a', 'Explore demo presets');
-          demos.href = '/demo/playground';
-          local.append(create('p', 'To preview contracts in your browser, try a demo.'), demos);
-          body.replaceChildren(local);
-        }
+        const { previewPresets } = await import('./demo-presets');
+        const { openRegression } = await import('./regression');
+        body.replaceChildren(actions(btn('Failed TX → Proven Fix', openRegression)), previewPresets(), local);
         return;
       }
       await syncLab();

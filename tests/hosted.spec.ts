@@ -144,3 +144,60 @@ test('a later capture labels its state and can display event logs from older exp
   await dialog.getByText('Event log',{exact:true}).click();
   await expect(dialog.locator('.orbit-events code')).toContainText('[Diagnostic Event]');
 });
+
+test('workspace map opens real recorded evidence and personal preset previews', async ({ page }) => {
+  await page.goto('/sandbox');
+  await expect(page.locator('.heading')).toContainText('Can I ship this version of my Soroban contract');
+  const map = page.getByRole('group', { name: 'Workspace tools' });
+  const preview = page.locator('.recorded-preview');
+  for (const [tool, evidence] of [
+    ['Test suites', 'Deposit boundaries'], ['Snapshots', '11 captured reads'],
+    ['Inspector', 'Failure log'], ['Comparisons', 'Ledger changes'],
+    ['Integrations', 'Reflector Oracle'],
+  ]) {
+    await map.getByRole('button', { name: 'Open ' + tool }).click();
+    await expect(preview).toContainText('Recorded preview');
+    await expect(preview).toContainText(evidence);
+    await expect(preview.getByRole('link', { name: 'Docker setup' })).toHaveAttribute('href', '/docs/installation#compose');
+    if (tool === 'Test suites') await expect(preview.locator('details')).toHaveCount(5);
+    await page.goBack();
+  }
+  await map.getByRole('button', { name: 'Open Playground' }).click();
+  await page.getByLabel('Preset', { exact: true }).selectOption('reflector-oracle');
+  await expect(page.locator('.preset-results b')).toHaveText(['Ineligible', 'Eligible', 'Ineligible']);
+  await page.reload();
+  await expect(page.getByLabel('Preset', { exact: true })).toHaveValue('reflector-oracle');
+  await page.locator('.center').getByRole('button', { name: 'Failed TX → Proven Fix' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Recorded walkthrough');
+});
+
+test('hosted viewer refuses a modified regression without contacting the worker', async ({ page }) => {
+  const { readFile } = await import('node:fs/promises');
+  const proof = JSON.parse(await readFile('web/public/failed-tx.sorobox.json', 'utf8'));
+  proof.result.fixed.writes++;
+  await page.goto('/sandbox?flow=failed-tx');
+  const dialog = page.getByRole('dialog');
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Open regression file' }).click();
+  await (await chooser).setFiles({ name: 'changed.sorobox.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(proof)) });
+  await expect(dialog.getByRole('status')).toContainText('digest mismatch');
+});
+
+test('the sidebar, search and project onboarding open the same proof', async ({page}) => {
+  await page.goto('/sandbox');
+  const dialog = page.getByRole('dialog');
+  const proof = 'Failed TX → Proven Fix';
+  await page.getByRole('navigation').getByRole('button', { name: proof }).click();
+  await expect(dialog).toContainText('deposit_min failed');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await dialog.getByPlaceholder('Search tools and saved items').fill('failed tx');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toContainText('deposit_min failed');
+  await page.keyboard.press('Escape');
+  await page.locator('.summary').getByRole('button', { name: 'New project' }).click();
+  await dialog.getByRole('button', { name: new RegExp(proof) }).click();
+  await dialog.getByRole('button', { name: '03 Export' }).click();
+  await dialog.getByRole('button', { name: 'Versions', exact: true }).click();
+  await expect(page.locator('.recorded-preview')).toContainText('compare their ABIs');
+});

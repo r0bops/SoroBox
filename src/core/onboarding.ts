@@ -1,11 +1,11 @@
-// Browser-safe guided startup contracts: five entry paths, readiness reasons,
+// Browser-safe guided startup contracts: entry paths, readiness reasons,
 // bounded dependency previews, role suggestions and deployment review models.
 
 import type { Actor, Argument, Environment, Scenario, Setup, Step } from './lab-types.js';
 import type { PlaygroundArtifact } from './playground-types.js';
 import { tokenDisplay } from './token-units.js';
 
-export type OnboardingPathId = 'empty' | 'local-wasm' | 'testnet-contract' | 'template' | 'restore';
+export type OnboardingPathId = 'empty' | 'local-wasm' | 'testnet-contract' | 'template' | 'restore' | 'failed-tx';
 
 export interface OnboardingPath {
   id: OnboardingPathId;
@@ -42,6 +42,13 @@ export const ONBOARDING_PATHS: readonly OnboardingPath[] = [
     title: 'Bundled template',
     summary: 'Review requirements, licenses, roles and steps, then load verified bundled artifacts.',
     outcome: 'A draft environment and scenario with exact artifact digests.',
+    requiresWorker: false,
+  },
+  {
+    id: 'failed-tx',
+    title: 'Failed TX → Proven Fix',
+    summary: 'Inspect a failed Soroban invocation and compare two builds.',
+    outcome: 'Explore the recorded proof or reproduce your own call locally.',
     requiresWorker: false,
   },
   {

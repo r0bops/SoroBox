@@ -52,9 +52,9 @@ function artifact(overrides: Record<string, unknown> = {}): PlaygroundArtifact {
   return { ...base, ...overrides } as PlaygroundArtifact;
 }
 
-test('five entry paths are distinct and readiness always allows drafting', () => {
-  assert.deepEqual(ONBOARDING_PATHS.map((path) => path.id), ['empty', 'local-wasm', 'testnet-contract', 'template', 'restore']);
-  assert.equal(new Set(ONBOARDING_PATHS.map((path) => path.outcome)).size, 5);
+test('six entry paths are distinct and readiness always allows drafting', () => {
+  assert.deepEqual(ONBOARDING_PATHS.map((path) => path.id), ['empty', 'local-wasm', 'testnet-contract', 'template', 'failed-tx', 'restore']);
+  assert.equal(new Set(ONBOARDING_PATHS.map((path) => path.outcome)).size, 6);
   const notReady = summarizeReadiness([
     { id: 'docker', label: 'Docker engine', ready: false, required: true, detail: 'stopped', repair: { linux: 'Start Docker' } },
   ]);

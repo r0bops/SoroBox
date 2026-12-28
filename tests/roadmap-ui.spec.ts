@@ -65,7 +65,7 @@ async function uploadArtifact(page: Page, project: string, filePath: string, nam
   return response.json();
 }
 
-test('M01 five onboarding paths show readiness, validate inputs, repair missing templates and create clean projects', async ({
+test('M01 six onboarding paths show readiness, validate inputs, repair missing templates and create clean projects', async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -78,6 +78,7 @@ test('M01 five onboarding paths show readiness, validate inputs, repair missing 
     'Upload local WASM',
     'Deployed testnet contract',
     'Bundled template',
+    'Failed TX → Proven Fix',
     'Restore project file',
   ]) {
     await expect(dialog.getByRole('button', { name: new RegExp(path) })).toBeVisible();

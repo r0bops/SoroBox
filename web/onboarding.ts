@@ -174,7 +174,7 @@ function primaryButton(label: string, action: () => void | Promise<void>) {
   return button;
 }
 
-/** Five guided entry paths with readiness, previews and explicit outcomes. */
+/** Six guided entry paths with readiness, previews and explicit outcomes. */
 export function openOnboardingPanel(callbacks: OnboardingCallbacks) {
   openPanel(
     'New project',
@@ -195,9 +195,13 @@ export function openOnboardingPanel(callbacks: OnboardingCallbacks) {
   for (const path of ONBOARDING_PATHS) {
     const button = el('button', path.title);
     button.type = 'button';
-    if (localApiOrigin) button.append(el('small', path.outcome));
+    if (localApiOrigin || path.id === 'failed-tx') button.append(el('small', path.outcome));
     else if (path.id !== 'empty' && path.id !== 'restore') button.append(el('small', 'Requires local playground'));
     button.onclick = () => {
+      if (path.id === 'failed-tx') {
+        void import('./regression').then(({ openRegression }) => openRegression());
+        return;
+      }
       current = path.id;
       for (const [id, item] of buttons) item.setAttribute('aria-pressed', String(id === current));
       if (path.id === 'restore') {

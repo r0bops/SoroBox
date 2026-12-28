@@ -350,6 +350,7 @@ function search() {
       option(sections[key][0], () => go(key)),
       ...rows(key).map((row) => option(row.name, row.open, row.detail)),
     ]);
+  choices.push(option('Failed TX → Proven Fix', openRegression, 'Compare and export a regression test'));
   const none = create('p', 'No results');
   none.hidden = true;
   panel.append(none);
@@ -546,7 +547,8 @@ function sidebar() {
     if (page === key) item.setAttribute('aria-current', 'page');
     return item;
   }
-  main.append(destination('overview'), destination('playground'));
+  main.append(destination('overview'), destination('playground'),
+    button('Failed TX → Proven Fix', () => { closeDrawer(); void openRegression(); }, 'workflow', 'destination'));
   if (demoMode) {
     const stage = destination('stage1', 'Test private sandbox');
     stage.title = 'Test private sandbox (Stage 1)';
@@ -628,7 +630,7 @@ function overview() {
     [
       'contracts',
       'Add a contract',
-      'Inspect a compiled Soroban artifact or save a public contract reference.',
+      'Inspect a compiled WASM or save an address as a browser note. Notes do not import code.',
       upload,
       'Upload WASM',
       'upload',
@@ -645,10 +647,10 @@ function overview() {
     ],
     [
       'scenarios',
-      playgroundState().available ? 'Build your first scenario' : 'Try a browser calculation',
+      playgroundState().available ? 'Build your first scenario' : 'Calculate locally in your browser',
       playgroundState().available
         ? 'Simulate calls, apply private changes and save assertions.'
-        : 'Arrange operations and assertions, then run the calculation locally.',
+        : 'Check values and assertions in this tab. Browser calculations do not run a contract.',
       startScenario,
       'New calculation',
       'workflow',
@@ -674,14 +676,33 @@ function overview() {
     if (count)
       actions.append(button('View ' + sections[key][0].toLowerCase(), () => go(key), 'arrow-up-right'));
     else if (key === 'contracts')
-      actions.append(button('Add deployed address', () => add('Reference'), 'link'));
+      actions.append(button('Save address note in browser', () => add('Reference'), 'link'));
     body.append(actions);
     section.append(num, body);
     steps.append(section);
   }
   const proof = button('Failed TX → Proven Fix', openRegression, 'arrow-up-right', 'proof-link');
   proof.append(create('small', 'Replay a failure · Compare builds · Export a test'));
-  steps.prepend(proof);
+  const map = block('workspace-map');
+  map.setAttribute('role', 'group');
+  map.setAttribute('aria-label', 'Workspace tools');
+  for (const [key, title, caption] of [
+    ['playground', 'Playground', 'Simulate a call'],
+    ['contracts', 'Contracts & versions', 'Inspect code and pin builds'],
+    ['environments', 'Environments', 'Set actors and balances'],
+    ['scenarios', 'Scenarios', 'Compose calls and assertions'],
+    ['suites', 'Test suites', 'Test a range of inputs'],
+    ['inspector', 'Inspector', 'Trace a failure'],
+    ['comparisons', 'Comparisons', 'Compare two reports'],
+    ['snapshots', 'Snapshots', 'Review starting state'],
+    ['integrations', 'Integrations', 'Explore contract collections'],
+  ] as const) {
+    const tile = button(title, () => go(key), sections[key][1]);
+    tile.setAttribute('aria-label', 'Open ' + title);
+    tile.append(create('small', caption));
+    map.append(tile);
+  }
+  steps.prepend(proof, map);
   const summary = create('aside');
   summary.className = 'summary';
   summary.append(create('h2', 'Workspace'));
@@ -695,6 +716,11 @@ function overview() {
   count.className = 'file-count';
   files.append(create('span', 'Files'), count);
   summary.append(files);
+  if (!demoMode) {
+    const projects = block('actions project-shortcuts');
+    projects.append(button('New project', newProject, 'plus'), button('Open project', openProjects, 'folder'));
+    summary.append(projects);
+  }
   const note = block('note');
   note.append(
     icon('database'),
@@ -1098,7 +1124,7 @@ function render() {
     );
   if (page === 'overview')
     heading.append(
-      create('p', fresh ? 'Set up your first contract test.' : 'Manage your local contract tests.'),
+      create('h2', 'Can I ship this version of my Soroban contract, and what changed?'),
     );
   if (page === 'playground') heading.classList.add('bench-heading');
   else center.append(tabs);

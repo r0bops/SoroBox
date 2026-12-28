@@ -14,7 +14,8 @@ test('first run starts with zero records even on an origin previously used by th
   await page.goto('/sandbox');
   await expect(page.getByRole('heading', { name: 'Local workspace' })).toBeVisible();
   await expect(page.locator('.summary small')).toHaveText(Array(7).fill('0'));
-  await expect(page.locator('.summary button')).toHaveCount(0);
+  await expect(page.locator('.summary button')).toHaveText(['New project', 'Open project']);
+  await expect(page.getByRole('group', { name: 'Workspace tools' }).getByRole('button')).toHaveCount(9);
   await expect(page.locator('.steps strong')).toHaveText(['01', '02', '03']);
   await expect(page.locator('main')).not.toContainText('Previous project');
   await expect(page.locator('footer')).toContainText('No active runtime');

@@ -1,4 +1,5 @@
 import type { Setup } from '../src/core/lab-types';
+import { isDemoWorkspace } from './routes';
 import { create } from './ui';
 import { playgroundState, refreshPlayground } from './playground';
 import { alertBox, box, btn, field, select, send, warn } from './lab-controls';
@@ -10,7 +11,7 @@ import { tokenDisplay, tokenUnits } from '../src/core/token-units';
 // Only the expected values are computed here. No worker receipts are generated.
 export function previewPresets() {
   const url = new URL(location.href);
-  const requested = url.searchParams.get('preset');
+  const requested = isDemoWorkspace() ? url.searchParams.get('preset') : history.state?.previewPreset;
   const initial = PRESETS.find((item) => item.id === requested)?.id ?? 'trustless-work-escrow';
   const picker = select(PRESETS.map((p) => [p.id, p.name]), initial);
   const preview = box('lab-stack');
@@ -96,8 +97,10 @@ export function previewPresets() {
     update();
   }
   picker.onchange = () => {
-    url.searchParams.set('preset', picker.value);
-    history.replaceState(history.state, '', url);
+    if (isDemoWorkspace()) {
+      url.searchParams.set('preset', picker.value);
+      history.replaceState(history.state, '', url);
+    } else history.replaceState({ ...history.state, previewPreset: picker.value }, '');
     draw();
   };
   draw();
